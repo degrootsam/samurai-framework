@@ -17,15 +17,24 @@ function* sources(dir: string): Generator<string> {
   }
 }
 
-test("only src/agent imports ai or zod, so the framework loads without them", () => {
-  const offenders = [...sources(SRC)]
-    .filter((file) => !file.startsWith(path.join(SRC, "agent") + path.sep))
-    // test helpers are not part of the build
-    .filter((file) => !file.startsWith(path.join(SRC, "testing") + path.sep))
-    .filter((file) =>
-      /from\s+["'](ai|zod)(\/[^"']*)?["']|import\(\s*["'](ai|zod)/.test(
-        readFileSync(file, "utf8"),
-      ),
-    );
-  assert.deepEqual(offenders, []);
+const inFolder = (file: string, folder: string) =>
+  file.startsWith(path.join(SRC, folder) + path.sep);
+
+/** The source files outside `folders` (and the test helpers, which are not part of the build) that import `peers` */
+function importersOutside(folders: string[], peers: string): string[] {
+  const pattern = new RegExp(
+    `from\\s+["'](${peers})(\\/[^"']*)?["']|import\\(\\s*["'](${peers})`,
+  );
+  return [...sources(SRC)]
+    .filter((file) => !folders.some((folder) => inFolder(file, folder)))
+    .filter((file) => !inFolder(file, "testing"))
+    .filter((file) => pattern.test(readFileSync(file, "utf8")));
+}
+
+test("only src/agent and src/mcp import ai or zod, so the framework loads without them", () => {
+  assert.deepEqual(importersOutside(["agent", "mcp"], "ai|zod"), []);
+});
+
+test("only src/mcp imports the MCP SDK, so the other commands load without it", () => {
+  assert.deepEqual(importersOutside(["mcp"], "@modelcontextprotocol/sdk"), []);
 });

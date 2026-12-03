@@ -83,6 +83,7 @@
   "license": "ISC",
   "type": "module",
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^25.6.0",
     "ai": "^7.0.0",
     "esbuild": "^0.28.2",
@@ -106,11 +107,15 @@
     "samurai": "bin/samurai.mjs"
   },
   "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "ai": "^7.0.0",
     "tsx": "^4.21.0",
     "zod": "^3.25.76 || ^4.1.8"
   },
   "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
     "ai": {
       "optional": true
     },
