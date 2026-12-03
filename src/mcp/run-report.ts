@@ -1,4 +1,6 @@
+import path from "node:path";
 import type { RunEvent } from "../runner/reporter.js";
+import { toPosix } from "../runner/groups.js";
 
 /** One test of a run as `run_tests` reports it */
 interface ReportedTest {
@@ -31,6 +33,10 @@ export interface RunReport {
   /** Lines the run printed that are not its events (a spec's `console.log`), the last ones when there are many */
   output?: string[];
 }
+
+/** A spec file as the tools take it: relative to the project folder, with forward slashes */
+const projectFile = (projectDir: string, file: string) =>
+  toPosix(path.relative(projectDir, file));
 
 /** The most lines of a spec's own output a report carries */
 const MAX_OUTPUT = 50;
@@ -66,6 +72,7 @@ export function splitRunOutput(stdout: string): {
 
 function reported(
   event: Extract<RunEvent, { type: "test-end" }>,
+  projectDir: string,
 ): ReportedTest {
   const result = event.result as unknown as Record<string, unknown>;
   const status = String(result["status"]);
@@ -73,7 +80,7 @@ function reported(
   const retry = result["retry"];
   return {
     name: event.name,
-    file: event.file,
+    file: projectFile(projectDir, event.file),
     browser: event.browser,
     ...(event.group !== undefined && { group: event.group }),
     status: status === "success" ? "passed" : status,
@@ -94,12 +101,15 @@ function reported(
 }
 
 /** The report of a run from its events; undefined when the run never ended (it could not start) */
-export function runReport(stdout: string): RunReport | undefined {
+export function runReport(
+  stdout: string,
+  projectDir: string,
+): RunReport | undefined {
   const { events, output } = splitRunOutput(stdout);
   const end = events.find((event) => event.type === "run-end");
   if (!end) return undefined;
   const tests = events.flatMap((event) =>
-    event.type === "test-end" ? [reported(event)] : [],
+    event.type === "test-end" ? [reported(event, projectDir)] : [],
   );
   const count = (status: string) =>
     tests.filter((test) => test.status === status).length;
@@ -120,6 +130,7 @@ export function runReport(stdout: string): RunReport | undefined {
  */
 export function listReport(
   stdout: string,
+  projectDir: string,
 ): { tests: unknown[]; output?: string[] } | undefined {
   const text = stdout.trimEnd();
   const start = text.startsWith("[") ? 0 : text.lastIndexOf("\n[") + 1;
@@ -136,7 +147,19 @@ export function listReport(
     .split("\n")
     .filter((line) => line.trim() !== "");
   return {
-    tests,
+    tests: tests.map((test) => listedTest(test, projectDir)),
     ...(output.length > 0 && { output: output.slice(-MAX_OUTPUT) }),
   };
+}
+
+/** A listed test with its spec file relative to the project folder; `relativeFile` (relative to srcDir) is left out */
+function listedTest(test: unknown, projectDir: string): unknown {
+  if (typeof test !== "object" || test === null) return test;
+  const { relativeFile: _relativeFile, ...rest } = test as Record<
+    string,
+    unknown
+  >;
+  return typeof rest["file"] === "string"
+    ? { ...rest, file: projectFile(projectDir, rest["file"]) }
+    : rest;
 }

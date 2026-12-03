@@ -22,7 +22,7 @@ const SELECTION = {
   file: oneOrMore
     .optional()
     .describe(
-      "Only the tests of this spec file (or these files), relative to the project folder",
+      "Only the tests of this spec file (or these files), relative to the project folder, as list_tests gives them",
     ),
   group: oneOrMore
     .optional()
@@ -104,7 +104,7 @@ export function runnerTools({
         ],
         { cwd, signal },
       );
-      const listed = code === 0 ? listReport(stdout) : undefined;
+      const listed = code === 0 ? listReport(stdout, cwd) : undefined;
       if (!listed) return errorResult(failure("list_tests", stderr, code));
       return textResult(JSON.stringify(listed, null, 2));
     },
@@ -142,7 +142,7 @@ export function runnerTools({
         { cwd, signal },
       );
       if (signal.aborted) return errorResult("run_tests(): cancelled");
-      const report = runReport(stdout);
+      const report = runReport(stdout, cwd);
       if (!report) return errorResult(failure("run_tests", stderr, code));
       // Failing tests are a result, not a failure of the tool
       return textResult(JSON.stringify(report, null, 2));

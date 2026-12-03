@@ -65,7 +65,7 @@ describe("run report", () => {
   });
 
   it("reports each test with its error, the counts and the verdict", () => {
-    const report = runReport(RUN)!;
+    const report = runReport(RUN, "/p")!;
     assert.equal(report.status, "failed");
     assert.deepEqual(
       [report.passed, report.failed, report.skipped, report.durationMs],
@@ -73,14 +73,14 @@ describe("run report", () => {
     );
     assert.deepEqual(report.tests[0], {
       name: "a",
-      file: "/p/a.spec.ts",
+      file: "a.spec.ts",
       browser: "firefox",
       status: "passed",
       durationMs: 12,
     });
     assert.deepEqual(report.tests[1], {
       name: "b",
-      file: "/p/a.spec.ts",
+      file: "a.spec.ts",
       browser: "firefox",
       group: "smoke",
       status: "failed",
@@ -98,7 +98,7 @@ describe("run report", () => {
   });
 
   it("is undefined for a run that never ended", () => {
-    assert.equal(runReport("not json\n"), undefined);
+    assert.equal(runReport("not json\n", "/p"), undefined);
   });
 
   it("keeps only the last lines of a chatty spec", () => {
@@ -106,7 +106,7 @@ describe("run report", () => {
       ...Array.from({ length: 80 }, (_, i) => `line ${i}`),
       line({ type: "run-end", summary: { status: "success", duration: 1 } }),
     ].join("\n");
-    const report = runReport(chatty)!;
+    const report = runReport(chatty, "/p")!;
     assert.equal(report.status, "passed");
     assert.equal(report.output!.length, 50);
     assert.equal(report.output![49], "line 79");
@@ -115,11 +115,28 @@ describe("run report", () => {
 
 describe("list report", () => {
   it("reads the array samurai list prints last, and keeps what the specs printed before it", () => {
-    assert.deepEqual(listReport('hello\n[\n  {\n    "name": "a"\n  }\n]\n'), {
-      tests: [{ name: "a" }],
-      output: ["hello"],
+    assert.deepEqual(
+      listReport('hello\n[\n  {\n    "name": "a"\n  }\n]\n', "/p"),
+      {
+        tests: [{ name: "a" }],
+        output: ["hello"],
+      },
+    );
+    assert.deepEqual(listReport("[]\n", "/p"), { tests: [] });
+    assert.equal(listReport("no tests here\n", "/p"), undefined);
+  });
+
+  it("gives each spec file relative to the project folder, the form run_tests and list_tests take", () => {
+    const listed = JSON.stringify([
+      {
+        id: "a.spec.ts::a",
+        name: "a",
+        file: "/p/tests/a.spec.ts",
+        relativeFile: "a.spec.ts",
+      },
+    ]);
+    assert.deepEqual(listReport(`${listed}\n`, "/p"), {
+      tests: [{ id: "a.spec.ts::a", name: "a", file: "tests/a.spec.ts" }],
     });
-    assert.deepEqual(listReport("[]\n"), { tests: [] });
-    assert.equal(listReport("no tests here\n"), undefined);
   });
 });
