@@ -220,6 +220,16 @@ Without `--out`, the plan is written to `<plansDir>/<slug-of-goal>.plan.md` (`pl
 
 Same exit codes as `generate`: 0 when the agent finished, 1 when it ended at a limit, was stopped or failed, 2 for a usage or configuration error. The same provider notice is printed before the first model call.
 
+## `samurai mcp`
+
+Serves the project to an AI client (Claude Code, Claude Desktop, Cursor, ...) over the Model Context Protocol on stdin and stdout: the client lists and runs tests and explores pages in a browser the server controls, and writes the specs itself. It needs `@modelcontextprotocol/sdk` and `zod` in the project; without them it exits 2 and says what to install.
+
+```sh
+claude mcp add samurai -- npx samurai mcp --env staging --secret PASSWORD
+```
+
+Options: `--env`, `--browser`, `--headless` / `--no-headless` (default: a window, as `generate`), `--port`, `--yes-origin`, `--secret`, `--secret-field`, `--timeout`, `--expect-timeout`. It writes nothing to stdout but the protocol and runs until the client goes away (exit 0). The tools, the client set-up and the guards are on [MCP server](MCP-server).
+
 ## `samurai flow`
 
 ```sh

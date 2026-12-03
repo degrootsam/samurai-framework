@@ -34,6 +34,7 @@ A spec made of these statements can be read and edited by SAMURAI's step codec (
 | `samurai run --file tests/login.spec.ts --env staging`      | Run one spec in one environment (`--grep`, `--group`, `--browser` also select)      |
 | `samurai record <spec> --new "title" --json`                | Open a browser and record into a spec; one JSON event per step                      |
 | `samurai flow list` / `check` / `run <flow>` (all `--json`) | Flows: graphs of tests                                                              |
+| `samurai mcp --env staging`                                 | The same over MCP: `list_tests`, `run_tests` and a browser to explore pages with    |
 | `samurai browsers install all`                              | Download the pinned Firefox and Chrome                                              |
 
 Exit codes: `0` everything passed, `1` a test failed (or a run ended early), `2` a usage or configuration error. A failing run prints what failed; fix the cause, then run that one spec again.

@@ -24,6 +24,7 @@ Every guide and the code it describes. Start with the [Getting Started](Getting-
 | Recorder                  | [Steps and the recorder](Steps-and-the-recorder#recording)   | `src/recorder/`                                                          |
 | Recorder toolbar          | [Steps and the recorder](Steps-and-the-recorder#the-toolbar) | `src/recorder/toolbar/`, `src/project/`                                  |
 | AI agent                  | [AI agent](AI-agent)                                         | `src/agent/`                                                             |
+| MCP server                | [MCP server](MCP-server)                                     | `src/mcp/`, `src/cli/mcp.ts`                                             |
 | Embedding                 | [Embedding the framework](Embedding-the-framework)           | `package.json` `exports`                                                 |
 | Protocol layer            | [Contributing](Contributing)                                 | `src/transport/`, `src/script/`, `src/types/bidi-modules/`               |
 | CI                        | [Contributing](Contributing)                                 | `.gitlab-ci.yml`                                                         |
