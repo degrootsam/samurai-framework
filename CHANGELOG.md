@@ -1,3 +1,21 @@
+## 0.22.19 (2026-12-03)
+
+### 🚀 Features
+
+- **framework:** samurai mcp serves tests and a browser over MCP
+- **framework:** an MCP server with the runner tools and the agent's browser tools
+
+### 🩹 Fixes
+
+- **framework:** ask the agent for a finish summary of at most 250 characters
+- **framework:** navigate checks a whole URL against the allowed sites when there is no base URL
+- **framework:** list_tests and run_tests give spec files as run_tests takes them
+- **framework:** list_tests reads the list after what the specs print while loading
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.22.18 (2026-11-25)
 
 ### 🩹 Fixes
