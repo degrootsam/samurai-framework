@@ -1,0 +1,42 @@
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+/** What a `samurai` command run in a child process printed, and how it ended */
+export interface CommandOutput {
+  /** The exit code; null when the process was killed */
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs one `samurai` command (`list`, `run`) in the project folder and collects what it prints */
+export type RunSamurai = (
+  args: string[],
+  options: { cwd: string; signal: AbortSignal },
+) => Promise<CommandOutput>;
+
+/** This package's own binary: it hands the command to the project's copy of the framework when it has one */
+const BIN = fileURLToPath(new URL("../../bin/samurai.mjs", import.meta.url));
+
+/**
+ * The command in a child process, never in this one: stdout here is the MCP protocol, which a spec's
+ * `console.log` must not reach, and a fresh process imports the specs and their helpers as they are now
+ */
+export const runSamurai: RunSamurai = (args, { cwd, signal }) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [BIN, ...args], {
+      cwd,
+      env: { ...process.env, NO_COLOR: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+      signal,
+      killSignal: "SIGTERM",
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
+    child.on("error", (error) =>
+      signal.aborted ? resolve({ code: null, stdout, stderr }) : reject(error),
+    );
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+  });
