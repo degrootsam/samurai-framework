@@ -48,7 +48,7 @@ export interface ToolContext {
   secrets: SecretAccess;
   /** The model takes images, so `screenshot` works */
   vision: boolean;
-  /** Time (ms) an action or an assertion waits for the element. @default 5000 */
+  /** Time (ms) an action or an assertion waits for the element, `ACTION_TIMEOUT` in a run */
   actionTimeout: number;
   /** Asks the person and waits for the answer */
   ask(question: string, options?: string[]): Promise<string>;
@@ -60,6 +60,9 @@ export interface ToolContext {
   /** A secret was typed into a field the page shows in plain text: screenshots would show it */
   secretOnScreen: boolean;
 }
+
+/** Time (ms) an action or an assertion of a run waits for the element */
+export const ACTION_TIMEOUT = 5000;
 
 /** What a tool answers the model with. A failure is a result too: the model reads it and tries something else */
 export type ToolResult =
@@ -85,6 +88,14 @@ interface ToolSpec<S extends z.ZodType, C extends ToolContext> {
   description: string;
   inputSchema: S;
   execute(input: z.infer<S>, context: C): Promise<ToolResult>;
+}
+
+/** What a tool answers a call whose arguments do not fit its schema: one sentence, not the validation library's dump */
+export function invalidArguments(tool: string, error: z.ZodError): string {
+  const problems = error.issues
+    .map((issue) => `${issue.path.join(".") || "arguments"}: ${issue.message}`)
+    .join("; ");
+  return `${tool}(): invalid arguments (${problems})`;
 }
 
 /** The first lines of an error message: enough for the model, without a long call log */
@@ -126,17 +137,11 @@ async function runChecked<S extends z.ZodType, C extends ToolContext>(
     args: maskDeep(args),
   });
   const parsed = spec.inputSchema.safeParse(args);
-  if (!parsed.success) {
-    const problems = parsed.error.issues
-      .map(
-        (issue) => `${issue.path.join(".") || "arguments"}: ${issue.message}`,
-      )
-      .join("; ");
+  if (!parsed.success)
     return maskDeep({
       ok: false,
-      error: `${spec.name}(): invalid arguments (${problems})`,
+      error: invalidArguments(spec.name, parsed.error),
     });
-  }
   try {
     return maskDeep(await spec.execute(parsed.data, context));
   } catch (error) {

@@ -21,7 +21,7 @@ import { AgentController } from "./session.js";
 import { Snapshotter } from "./snapshot.js";
 import { OriginPolicy } from "./tools/origins.js";
 import { withNotes } from "./tools/note.js";
-import type { ToolContext } from "./tools/context.js";
+import { ACTION_TIMEOUT, type ToolContext } from "./tools/context.js";
 import type { PersonRecording } from "./take-over.js";
 import type {
   AgentEndReason,
@@ -38,7 +38,6 @@ export interface RunDeps {
   onPage?: (page: Page) => void;
 }
 
-const ACTION_TIMEOUT = 5000;
 const NO_PAGE_OPENING = "No page is open yet: start with navigate.";
 
 async function loadAi(deps: RunDeps): Promise<AiModule> {
