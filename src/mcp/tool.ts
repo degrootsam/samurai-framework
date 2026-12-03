@@ -6,7 +6,7 @@ import {
 } from "../agent/tools/context.js";
 
 /** A block of a tool's answer, as MCP carries it */
-export type McpContent =
+type McpContent =
   | { type: "text"; text: string }
   | { type: "image"; data: string; mimeType: string };
 

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 /** What a `samurai` command run in a child process printed, and how it ended */
-export interface CommandOutput {
+interface CommandOutput {
   /** The exit code; null when the process was killed */
   code: number | null;
   stdout: string;

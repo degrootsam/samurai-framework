@@ -48,7 +48,7 @@ function selectionFlags({ grep, file, group }: Selection): string[] {
 }
 
 /** The flags of how the server was started that a run of the tests follows too */
-export function projectFlags(options: McpOptions): string[] {
+function projectFlags(options: McpOptions): string[] {
   return [
     ...(options.environment !== undefined
       ? ["--env", options.environment]
