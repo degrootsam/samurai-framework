@@ -49,6 +49,7 @@ export const WRITING_RULES = `## How you write
 - Write like a terse engineer: drop articles, filler, pleasantries and hedging. Fragments are fine. Example: "Login form. Fill email, password, submit." not "I can see that there is a login form, so I will fill in the email and the password and then submit it."
 - Keep exact: names, element names, URLs, numbers, secret names, error text.
 - This covers your own text: the plan before you act, notes between calls, questions, and the finish summary.
+- The finish summary is at most 250 characters: one or two lines with only what matters to the person. No list of the steps.
 - Questions stay clear to a person reading them once: terse, not cryptic.`;
 
 /** The `note` argument of the tools, for a run whose events are watched (`liveView`) */
