@@ -1,7 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import type { McpOptions } from "./options.js";
-import { runReport } from "./run-report.js";
+import { listReport, runReport } from "./run-report.js";
 import type { RunSamurai } from "./samurai-process.js";
 import {
   defineMcpTool,
@@ -90,8 +90,9 @@ export function runnerTools({
   const listTests = defineMcpTool({
     name: "list_tests",
     description:
-      "List the project's tests without running them: each with its name, spec file, id (file::name), and any " +
-      "skip/fixme/only marker, inputs and outputs. Takes the same selection as run_tests.",
+      "List the project's tests without running them: `tests`, each with its name, spec file, id (file::name), " +
+      "and any skip/fixme/only marker, inputs and outputs (and `output`, what the specs printed while loading). " +
+      "Takes the same selection as run_tests.",
     inputSchema: z.object(SELECTION),
     async execute(selection, signal) {
       const { code, stdout, stderr } = await runSamurai(
@@ -103,8 +104,9 @@ export function runnerTools({
         ],
         { cwd, signal },
       );
-      if (code !== 0) return errorResult(failure("list_tests", stderr, code));
-      return textResult(stdout.trim());
+      const listed = code === 0 ? listReport(stdout) : undefined;
+      if (!listed) return errorResult(failure("list_tests", stderr, code));
+      return textResult(JSON.stringify(listed, null, 2));
     },
   });
 

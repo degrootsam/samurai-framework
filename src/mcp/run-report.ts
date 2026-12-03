@@ -113,3 +113,30 @@ export function runReport(stdout: string): RunReport | undefined {
     ...(output.length > 0 && { output: output.slice(-MAX_OUTPUT) }),
   };
 }
+
+/**
+ * What `samurai list --json` printed: its one array (the last thing it prints) and the lines before it (a spec's
+ * own output while it was imported). Undefined when there is no array to read
+ */
+export function listReport(
+  stdout: string,
+): { tests: unknown[]; output?: string[] } | undefined {
+  const text = stdout.trimEnd();
+  const start = text.startsWith("[") ? 0 : text.lastIndexOf("\n[") + 1;
+  if (start === 0 && !text.startsWith("[")) return undefined;
+  let tests: unknown;
+  try {
+    tests = JSON.parse(text.slice(start));
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(tests)) return undefined;
+  const output = text
+    .slice(0, start)
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  return {
+    tests,
+    ...(output.length > 0 && { output: output.slice(-MAX_OUTPUT) }),
+  };
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { runReport, splitRunOutput } from "./run-report.js";
+import { listReport, runReport, splitRunOutput } from "./run-report.js";
 
 const line = (value: unknown) => JSON.stringify(value);
 
@@ -110,5 +110,16 @@ describe("run report", () => {
     assert.equal(report.status, "passed");
     assert.equal(report.output!.length, 50);
     assert.equal(report.output![49], "line 79");
+  });
+});
+
+describe("list report", () => {
+  it("reads the array samurai list prints last, and keeps what the specs printed before it", () => {
+    assert.deepEqual(listReport('hello\n[\n  {\n    "name": "a"\n  }\n]\n'), {
+      tests: [{ name: "a" }],
+      output: ["hello"],
+    });
+    assert.deepEqual(listReport("[]\n"), { tests: [] });
+    assert.equal(listReport("no tests here\n"), undefined);
   });
 });

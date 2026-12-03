@@ -90,7 +90,7 @@ describe("the MCP server", () => {
         group: "smoke",
       },
     });
-    assert.equal(textOf(result), '[{"name":"a"}]');
+    assert.deepEqual(JSON.parse(textOf(result)), { tests: [{ name: "a" }] });
     assert.deepEqual(calls, [
       {
         cwd: "/work/shop",
