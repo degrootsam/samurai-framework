@@ -22,7 +22,8 @@ export const navigate = defineTool({
       const current = await context.page.url();
       target = new URL(
         url,
-        /^https?:/.test(current) ? current : context.origins.base,
+        // No allowed site yet means no base: a whole URL still parses and meets the site check below
+        /^https?:/.test(current) ? current : context.origins.base || undefined,
       );
     } catch {
       return {
