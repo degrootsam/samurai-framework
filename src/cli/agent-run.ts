@@ -25,7 +25,8 @@ async function loadAgentEntry(command: string): Promise<AgentEntry> {
   }
 }
 
-function origin(raw: string): string {
+/** The origin of a `--yes-origin` value; a usage error when it is not a URL */
+export function origin(raw: string): string {
   try {
     return new URL(raw).origin;
   } catch {

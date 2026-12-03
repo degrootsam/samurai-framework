@@ -8,6 +8,8 @@ Usage:
   samurai record <spec>       Open a browser and record what you do into a spec file
   samurai plan "<goal>"       Let an AI agent explore a page and write a test plan (Markdown); it submits nothing
   samurai generate "<goal>"   Let an AI agent write a test into a spec file (needs ai, zod and a provider)
+  samurai mcp [options]       Serve the project to an AI client (Claude Code, Cursor, ...) over MCP on
+                              stdio: list and run tests, explore pages (needs @modelcontextprotocol/sdk, zod)
   samurai init [folder]       Scaffold a project: config, an example test, .env.example
   samurai flow <command>      List, check and run the flows in ./flows (see below)
   samurai browsers [command]  List, install and remove the browsers SAMURAI launches
@@ -70,6 +72,16 @@ Options for generate (also --env, --browser, --port, --headless, --json):
   --secret-field <css>        A field whose value is never shown to the model; repeatable
   Questions are asked in the terminal; without one (or with --json) an unknown site is refused
   and any other question ends the run.
+
+Options for mcp (also --env, --timeout, --expect-timeout, --port; the client picks the tests per call):
+  --browser <name>            The browser open_browser starts (default: the first of the config’s browsers)
+  --headless, --no-headless   The browser of open_browser without a window, or with one (default: with
+                              one, as generate); run_tests follows the config unless one is given
+  --yes-origin <origin>       A site the browser may open besides the environment’s baseURL; repeatable.
+                              Any other site is refused: there is no one to ask
+  --secret <NAME>             A secret use_secret may type (the client never sees the value); repeatable
+  --secret-field <css>        A field whose value a snapshot never shows; repeatable
+  Stdout is the protocol; logs go to stderr.
 
   -h, --help                  Show this help
   -v, --version               Show the version
