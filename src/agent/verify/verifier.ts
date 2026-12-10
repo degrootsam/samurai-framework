@@ -91,6 +91,19 @@ export class Verifier {
       context.finish(summary);
       return { ok: true, message: "Finished." };
     };
+    if (steps.fixing && steps.written().length === 0) {
+      if (!wrong)
+        return {
+          ok: false,
+          error:
+            "finish(): you have not written the step again. Write it, or call finish with wrong when the page cannot do it any more.",
+        };
+      this.verdict = {
+        ...(this.verdict ?? { repairs: 0, step: steps.first + 1 }),
+        status: wrong === "app" ? "app" : "failed",
+      };
+      return done();
+    }
     if (steps.count === 0) return done();
     if (this.failed) {
       const missing = missingChecks(this.failed.checks, steps.written());

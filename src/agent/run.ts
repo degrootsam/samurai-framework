@@ -333,6 +333,7 @@ export function startAgent<
       const reason = endReason(controller, tally, done.limit, failed);
       if (!tally.finished) done.verifier?.restore();
       const verdict = done.verifier?.verdict;
+      if (steps) kind.ended?.(steps, verdict);
       const summary = done.summary ?? (done.text.trim() || undefined);
       const ended: AgentResult = maskDeep({
         reason,

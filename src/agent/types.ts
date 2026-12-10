@@ -240,6 +240,13 @@ export interface AgentOptions extends BaseAgentOptions {
         /** Ask before the test is run: a `question` event with `verify`. @default false */
         ask?: boolean;
       };
+  /**
+   * Repair the step at `continueAt` (which it needs) instead of adding steps there: the step is taken out, the agent
+   * writes what does its work now, and the test is run as with `verify`, repaired once more at most. Unless the test
+   * then passes (or could not be run), the file is put back as it was. `error` is what the step failed with. A check
+   * (`expect`), a saved output, a screenshot and custom code are never repaired. @default false
+   */
+  fix?: boolean | { error?: string };
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */
   plan?: string;
   /**

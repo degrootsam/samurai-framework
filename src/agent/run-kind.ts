@@ -9,7 +9,7 @@ import type { PromptInput } from "./prompt.js";
 import type { PersonRecording } from "./take-over.js";
 import type { Snapshotter } from "./snapshot.js";
 import type { AgentTool, ToolContext, ToolSink } from "./tools/context.js";
-import type { AgentEvent, BaseAgentOptions } from "./types.js";
+import type { AgentEvent, AgentVerdict, BaseAgentOptions } from "./types.js";
 
 /** What a run keeps of its work: the spec's steps, or the plan's. `AgentResult` is made from it */
 export interface RunSink extends ToolSink {
@@ -96,6 +96,8 @@ export interface RunKind<
   prompt(input: PromptInput, options: O): string;
   /** The first message after the goal: the page as it is now, or that there is none */
   opening(options: O, first: string, sink: S): string;
+  /** The run is over, however it ended: what the record still has to become */
+  ended?(sink: S, verdict: AgentVerdict | undefined): void;
   /** Names the secrets the written steps read */
   secrets(sink: S): string[];
   /** Runs once the page is open, before the model's first call */
