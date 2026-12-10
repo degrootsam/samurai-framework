@@ -41,7 +41,7 @@ test(
     assert.equal(result.test, "signs in");
     assert.match(
       source,
-      /^import \{ expect, test \} from "@itmetsam\/samurai-framework";/,
+      /^import \{ expect, test \} from "@revektory\/samurai-framework";/,
     );
     assert.deepEqual(
       parseSpec(source)[0]!.steps.map(({ step }) => step.kind),
@@ -60,7 +60,7 @@ test(
   async () => {
     const { dir, config } = project();
     const file = path.join(dir, "tests/a.spec.ts");
-    const start = `import { test } from "@itmetsam/samurai-framework";\n\ntest("t", async ({ page }) => {\n  await page.goto("/one");\n  await page.waitForNetworkIdle();\n});\n`;
+    const start = `import { test } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n  await page.goto("/one");\n  await page.waitForNetworkIdle();\n});\n`;
     mkdirSync(path.dirname(file), { recursive: true });
     const run = async (at?: number) => {
       writeFileSync(file, start);

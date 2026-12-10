@@ -9,7 +9,7 @@ import { buildSystemPrompt } from "./prompt.js";
 import { StepRecorder } from "./recording.js";
 import type { AgentOptions } from "./types.js";
 
-const SPEC = `import { test } from "@itmetsam/samurai-framework";
+const SPEC = `import { test } from "@revektory/samurai-framework";
 
 test("checkout", { inputs: { who: "bob" } }, async ({ page }) => {
   await page.goto("/shop");

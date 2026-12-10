@@ -6,7 +6,7 @@ flow). Start, End, Test, Group, Condition and Parallel are closed: steps can't r
 branch.
 
 ```ts
-import { defineStep } from "@itmetsam/samurai-framework";
+import { defineStep } from "@revektory/samurai-framework";
 
 export const api = defineStep({
   kind: "api",
@@ -43,7 +43,7 @@ and appear in the SAMURAI app's step library, in their `section`, after the buil
 
 ```ts
 // samurai.config.ts
-import { defineConfig } from "@itmetsam/samurai-framework";
+import { defineConfig } from "@revektory/samurai-framework";
 import { slack } from "./steps/slack.js";
 
 export default defineConfig({

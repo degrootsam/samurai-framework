@@ -82,7 +82,7 @@ const data = await page.evaluate(async () => (await fetch("/api/me")).json()); /
 
 `evaluate(fn, arg?)` takes a function, the source of a function (`"(a) => a.x"`, `"async () => 1"`, `"function () {...}"`) or any other string, which is an expression (it takes no argument). A function is called with `arg` as its only argument. The page's own error comes through as a `ScriptError` whose message holds the page's (`Script threw: Error: boom`). For code on an element see [Running code on the element](Locators#running-code-on-the-element).
 
-The result types are exported from `@itmetsam/samurai-framework/browser`, so you can use `instanceof` and type the results: `ScriptError`, `ScriptSerializationError`, `ElementHandle` (what a DOM node comes back as; it has a `sharedId`), `RemoteObject` (a value that cannot be copied, such as a function, kept by its `type`), `UrlTimeoutError` (thrown by `waitForURL`), and the types `PageFunction` and `BoundingBox` (what `boundingBox()` returns).
+The result types are exported from `@revektory/samurai-framework/browser`, so you can use `instanceof` and type the results: `ScriptError`, `ScriptSerializationError`, `ElementHandle` (what a DOM node comes back as; it has a `sharedId`), `RemoteObject` (a value that cannot be copied, such as a function, kept by its `type`), `UrlTimeoutError` (thrown by `waitForURL`), and the types `PageFunction` and `BoundingBox` (what `boundingBox()` returns).
 
 A string counts as a function when it starts with `function`, `async function`, or an arrow function head (`x =>`, `(a, b) =>`, `async () =>`). Anything else, such as `"(() => 1)()"`, is an expression.
 
@@ -366,6 +366,10 @@ Firefox 158.0 is not installed. Run: samurai browsers install firefox
 
 A run with no tests to run does not need a browser.
 
+### Upgrading to 0.23.0
+
+The package has a new name: `@revektory/samurai-framework` (it was `@itmetsam/samurai-framework`). The old name gets no new versions. Move a project with `npx -p @revektory/samurai-framework samurai migrate` in its folder, then install the dependencies again (see [Command line](Command-line#samurai-migrate-folder)). Embedders import the new name too; nothing else in the API changed.
+
 ### Upgrading to 0.21.0
 
 New: [test inputs and outputs](Writing-tests#inputs-and-outputs), wired between tests in [flows](Flows#inputs-and-outputs) (capability `testInputsOutputs`). A project that only writes and runs tests has nothing to change. Flows now run [once per browser](Flows#browsers) (capability `flowPerBrowser`, `flowsApi` 3), which changes the flow API for embedders:
@@ -386,7 +390,7 @@ Escape hatch for the longer run time: `runFlowInProject({ browsers: ["firefox"] 
 
 Additions; nothing to change.
 
-- `@itmetsam/samurai-framework/flows/run` exports `nodeFolder(nodeId)`, the folder of a flow node's screenshots relative to `runFlowInProject`'s `outputDir` (see [Embedding](Embedding-the-framework)). Capability `nodeFolder`.
+- `@revektory/samurai-framework/flows/run` exports `nodeFolder(nodeId)`, the folder of a flow node's screenshots relative to `runFlowInProject`'s `outputDir` (see [Embedding](Embedding-the-framework)). Capability `nodeFolder`.
 
 ### Upgrading to 0.19.0
 
@@ -412,7 +416,7 @@ Only additions; nothing to change.
 
 New, and nothing to change for a project that only writes and runs tests:
 
-- `@itmetsam/samurai-framework/capabilities` and `loadConfig` from `@itmetsam/samurai-framework/project` (see [Capabilities and the resolved config](Embedding-the-framework#capabilities-and-the-resolved-config)).
+- `@revektory/samurai-framework/capabilities` and `loadConfig` from `@revektory/samurai-framework/project` (see [Capabilities and the resolved config](Embedding-the-framework#capabilities-and-the-resolved-config)).
 - `listTests` gives each test an `id` and a `relativeFile`.
 - The codec gives whole-test ranges, `removable`, the `remove-test` edit and `parseSpecFile` (see [the codec](Steps-and-the-recorder#the-codec)). **Changed:** the tests inside a `describe` whose title is built in code (or whose function isn't written in place) are no longer returned by `parseSpec`; they are reported in `parseSpecFile`'s `unparsed` instead.
 - `recordSpec` calls `onStatus` once at the start, right after `onStarted`. An embedder that counted on no call at the start sees one `{ state: "recording", toolbar: true }` first.
@@ -453,7 +457,7 @@ Tests now run at the same time: the default for [`workers`](Configuration#worker
 
 ### Upgrading to 0.11
 
-Embedding apps: `LAUNCHABLE` and `BrowserStatus.launchable` (from `@itmetsam/samurai-framework/browsers`) are gone. They were always true for both managed browsers; both can be launched, so the list of managed browsers (`MANAGED_BROWSERS`) is the list you can launch. `page.captureScreenshot()` (a method that did nothing) was removed in 0.10.x; use `page.screenshot()`. Messages thrown by `Page`, `Locator` and the other public classes now read `name(): what is wrong`; code that matches on message text should match the new text.
+Embedding apps: `LAUNCHABLE` and `BrowserStatus.launchable` (from `@revektory/samurai-framework/browsers`) are gone. They were always true for both managed browsers; both can be launched, so the list of managed browsers (`MANAGED_BROWSERS`) is the list you can launch. `page.captureScreenshot()` (a method that did nothing) was removed in 0.10.x; use `page.screenshot()`. Messages thrown by `Page`, `Locator` and the other public classes now read `name(): what is wrong`; code that matches on message text should match the new text.
 
 ### Upgrading to 0.10
 

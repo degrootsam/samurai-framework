@@ -9,7 +9,7 @@ An `APIRequestContext` sends HTTP requests from the test, without the browser re
 | `await request.newContext(options)`  | Its own, in memory. Import `request` from the package; dispose it with `await api.dispose()` |
 
 ```ts
-import { test, expect } from "@itmetsam/samurai-framework";
+import { test, expect } from "@revektory/samurai-framework";
 
 test("log in through the API, then use the page", async ({ page }) => {
   const login = await page.request.post("/api/login", {

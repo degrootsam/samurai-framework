@@ -9,17 +9,26 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const own = realpathSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), ".."),
 );
+// A project made before 0.23 has the framework under its old name. `migrate` is the command that moves such a project, so
+// it always runs here: the project's older copy does not have it
+const fromProject = createRequire(path.join(process.cwd(), "package.json"));
 let local;
-try {
-  local = path.dirname(
-    createRequire(path.join(process.cwd(), "package.json")).resolve(
-      "@itmetsam/samurai-framework/package.json",
-    ),
-  );
-} catch {
-  local = undefined;
+for (const name of [
+  "@revektory/samurai-framework",
+  "@itmetsam/samurai-framework",
+]) {
+  try {
+    local = path.dirname(fromProject.resolve(`${name}/package.json`));
+    break;
+  } catch {
+    local = undefined;
+  }
 }
-if (local !== undefined && realpathSync(local) !== own) {
+if (
+  local !== undefined &&
+  realpathSync(local) !== own &&
+  process.argv[2] !== "migrate"
+) {
   // That copy's binary runs the command and exits
   await import(pathToFileURL(path.join(local, "bin/samurai.mjs")).href);
 }

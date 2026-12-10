@@ -6,6 +6,7 @@ A `samurai` installed globally (or linked) hands over to the project's own copy 
 
 ```sh
 samurai init [folder]     # scaffold a project
+samurai migrate [folder]  # move a project to the framework's new npm name
 samurai list              # list the tests without running them
 samurai record <spec>     # open a browser and record what you do into a spec
 samurai run               # run the tests (the default: `samurai` alone does the same)
@@ -276,7 +277,16 @@ Creates, in the folder (default: the current one), and never overwrites a file t
 | `.env.example`          | Where secrets go                                                                     |
 | `.gitignore`            | `node_modules`, `result`, `logs`, `browsers`, `.env.*`                               |
 
-Then install the dependencies, run `samurai browsers install firefox` once, and `samurai run`. Without a local install yet, run it as `npx -p @itmetsam/samurai-framework samurai init`.
+Then install the dependencies, run `samurai browsers install firefox` once, and `samurai run`. Without a local install yet, run it as `npx -p @revektory/samurai-framework samurai init`.
+
+## `samurai migrate [folder]`
+
+Up to 0.22 the framework was published as `@itmetsam/samurai-framework`; from 0.23.0 it is `@revektory/samurai-framework`. This command moves a project (default: the current folder) to the new name:
+
+- in `package.json`, the dependency on `@itmetsam/samurai-framework` becomes `@revektory/samurai-framework` at this version's range;
+- in every `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.mts` and `.cts` file, imports of `@itmetsam/samurai-framework` (with or without a subpath) import `@revektory/samurai-framework`. `node_modules`, `result`, `logs`, `browsers`, `dist` and `.git` are left alone.
+
+Only those strings change; every other byte of the files stays. It prints the files it changed. Then install the dependencies again (`npm install`). A project that still has the old version installed has no `migrate` command yet, so run the new one once with `npx -p @revektory/samurai-framework samurai migrate`.
 
 ## Logging
 

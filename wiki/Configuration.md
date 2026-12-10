@@ -1,9 +1,9 @@
 <!-- markdownlint-disable MD041 -->
 
-Configuration lives in `samurai.config.ts` in the directory you run from (or the `projectDir` given to `runTests`). It must export `defineConfig({...})` as the default export; the file is read when the run starts. In a project, `defineConfig` comes from `@itmetsam/samurai-framework`; this repository's own config imports `./src/config/config.js`. An app can read the config with every default filled in through `loadConfig` (see [Embedding](Embedding-the-framework#capabilities-and-the-resolved-config)).
+Configuration lives in `samurai.config.ts` in the directory you run from (or the `projectDir` given to `runTests`). It must export `defineConfig({...})` as the default export; the file is read when the run starts. In a project, `defineConfig` comes from `@revektory/samurai-framework`; this repository's own config imports `./src/config/config.js`. An app can read the config with every default filled in through `loadConfig` (see [Embedding](Embedding-the-framework#capabilities-and-the-resolved-config)).
 
 ```ts
-import { defineConfig } from "@itmetsam/samurai-framework";
+import { defineConfig } from "@revektory/samurai-framework";
 
 export default defineConfig({
   srcDir: "./src/tests",
@@ -88,7 +88,7 @@ import { test as shop } from "./fixtures/shop";
 export default defineConfig({ fixtures: [shop] });
 ```
 
-The fixtures are read from the list without running a test (`listFixtures()` of `@itmetsam/samurai-framework/runner`), and `use.fixtures` may name only these. A name defined twice in the list, or not matching `/^[a-z][A-Za-z0-9]*$/`, stops the run before any test with a message that names both places. Describing fixtures, option fixtures, `use.fixtures`, worker scope and the report: [Your own fixtures](Writing-tests#your-own-fixtures).
+The fixtures are read from the list without running a test (`listFixtures()` of `@revektory/samurai-framework/runner`), and `use.fixtures` may name only these. A name defined twice in the list, or not matching `/^[a-z][A-Za-z0-9]*$/`, stops the run before any test with a message that names both places. Describing fixtures, option fixtures, `use.fixtures`, worker scope and the report: [Your own fixtures](Writing-tests#your-own-fixtures).
 
 ### Browsers
 
@@ -225,7 +225,7 @@ export default defineConfig({
 });
 
 // global-setup.ts
-import type { GlobalHookConfig } from "@itmetsam/samurai-framework";
+import type { GlobalHookConfig } from "@revektory/samurai-framework";
 export default async function (config: GlobalHookConfig) {
   process.env.TEST_USER = await createUser(config.baseURL);
   return async () => deleteUser(process.env.TEST_USER!); // optional: runs as teardown too

@@ -12,11 +12,11 @@ function project(local?: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), "samurai-bin-"));
   writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
   if (local !== undefined) {
-    const copy = path.join(dir, "node_modules/@itmetsam/samurai-framework");
+    const copy = path.join(dir, "node_modules/@revektory/samurai-framework");
     mkdirSync(path.join(copy, "bin"), { recursive: true });
     writeFileSync(
       path.join(copy, "package.json"),
-      '{"name":"@itmetsam/samurai-framework","version":"9.9.9","type":"module","exports":{"./package.json":"./package.json"}}',
+      '{"name":"@revektory/samurai-framework","version":"9.9.9","type":"module","exports":{"./package.json":"./package.json"}}',
     );
     writeFileSync(
       path.join(copy, "bin/samurai.mjs"),

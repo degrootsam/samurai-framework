@@ -184,7 +184,7 @@ describe("scaffold dependency", () => {
       dependencies: Record<string, string>;
     };
     assert.equal(
-      manifest.dependencies["@itmetsam/samurai-framework"],
+      manifest.dependencies["@revektory/samurai-framework"],
       `^${own.version}`,
     );
   });

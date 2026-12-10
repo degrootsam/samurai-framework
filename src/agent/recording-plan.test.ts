@@ -44,7 +44,7 @@ test("a run without a plan writes no annotation", async () => {
 });
 
 test("an existing test keeps its other annotations and gets its plan replaced", async () => {
-  const existing = `import { test } from "@itmetsam/samurai-framework";\n\ntest("t", { annotations: [{ type: "plan", description: "plans/old.plan.md" }, { type: "issue", description: "P-1" }] }, async ({ page }) => {\n});\n`;
+  const existing = `import { test } from "@revektory/samurai-framework";\n\ntest("t", { annotations: [{ type: "plan", description: "plans/old.plan.md" }, { type: "issue", description: "P-1" }] }, async ({ page }) => {\n});\n`;
   const source = await inProject(() => {
     new StepRecorder({
       file: "a.spec.ts",

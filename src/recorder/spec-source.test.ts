@@ -9,7 +9,7 @@ import { addTest, prepareSpec, readSpec, SpecWriter } from "./spec-source.js";
 const dir = mkdtempSync(path.join(tmpdir(), "samurai-spec-source-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-const EXISTING = `import { test } from "@itmetsam/samurai-framework";\n\ntest("a", async ({ page }) => {\n  await page.goto("/");\n});\n`;
+const EXISTING = `import { test } from "@revektory/samurai-framework";\n\ntest("a", async ({ page }) => {\n  await page.goto("/");\n});\n`;
 
 describe("readSpec", () => {
   it("returns the text of a file that exists", () => {

@@ -3,8 +3,9 @@ import path from "node:path";
 import { parseSpec } from "../steps/parse.js";
 import { applyRecorderEvent } from "./apply.js";
 import type { RecorderEvent } from "./normalise.js";
+import { PACKAGE_NAME } from "../package-name.js";
 
-const NEW_SPEC_HEADER = `import { expect, test } from "@itmetsam/samurai-framework";\n\n`;
+const NEW_SPEC_HEADER = `import { expect, test } from "${PACKAGE_NAME}";\n\n`;
 
 /** `source` with an empty test called `title` added (a new file gets the import line first) */
 export function addTest(source: string, title: string): string {

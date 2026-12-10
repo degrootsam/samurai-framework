@@ -11,6 +11,7 @@ import { generateCommand } from "./generate.js";
 import { initProject } from "./init.js";
 import type { Io } from "./io.js";
 import { mcpCommand } from "./mcp.js";
+import { migrateProject } from "./migrate.js";
 import { planCommand } from "./plan.js";
 import { recordCommand } from "./record.js";
 import { USAGE } from "./usage.js";
@@ -45,6 +46,17 @@ export async function main(argv: string[], io: Io): Promise<number> {
       for (const file of skipped) io.out(`kept    ${file} (already there)\n`);
       io.out(
         "\nNext: install the dependencies, then `samurai browsers install firefox`, then `samurai run`.\n",
+      );
+      return 0;
+    }
+
+    if (command === "migrate") {
+      const changed = migrateProject(positionals[0] ?? ".");
+      for (const file of changed) io.out(`changed ${file}\n`);
+      io.out(
+        changed.length === 0
+          ? "Nothing to change: this project does not use @itmetsam/samurai-framework.\n"
+          : "\nNext: install the dependencies again (npm install), so the framework comes from its new name.\n",
       );
       return 0;
     }

@@ -9,7 +9,7 @@ It is the other way round from [`samurai generate`](AI-agent): there, SAMURAI ca
 The server needs two optional packages next to the framework:
 
 ```bash
-npm install --save-dev @itmetsam/samurai-framework @modelcontextprotocol/sdk zod
+npm install --save-dev @revektory/samurai-framework @modelcontextprotocol/sdk zod
 ```
 
 Without them `samurai mcp` stops with exit code 2 and says what to install.
@@ -92,4 +92,4 @@ Everything the framework logs goes to stderr, and a spec's own `console.log` sta
 
 ## Embedding
 
-The server is also an entry point: `@itmetsam/samurai-framework/mcp` exports `serveMcp(options)` (stdio, as the command does) and `createMcpServer(options)`, which returns the SDK's `Server` to connect to a transport of your choice, and `close()`.
+The server is also an entry point: `@revektory/samurai-framework/mcp` exports `serveMcp(options)` (stdio, as the command does) and `createMcpServer(options)`, which returns the SDK's `Server` to connect to a transport of your choice, and `close()`.

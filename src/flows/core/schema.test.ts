@@ -19,7 +19,7 @@ describe("readFlowFile", () => {
   test("a newer version is refused", () => {
     assert.throws(() => readFlowFile({ ...base, version: FLOW_VERSION + 1 }), {
       message:
-        "This flow was saved by a newer SAMURAI. Update @itmetsam/samurai-framework.",
+        "This flow was saved by a newer SAMURAI. Update @revektory/samurai-framework.",
     });
   });
   test("a bad version is refused", () => {

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { applyEdit } from "./edit.js";
 import { parseSpec } from "./parse.js";
 
-const spec = `import { describe, test } from "@itmetsam/samurai-framework";
+const spec = `import { describe, test } from "@revektory/samurai-framework";
 
 // Signs in first
 test("logs in", async ({ page }) => {
@@ -65,7 +65,7 @@ test("logs in", async ({ page }) => {
   });
 
   it("removes skipped and fixme tests, with or without a reason", () => {
-    const marked = `import { test } from "@itmetsam/samurai-framework";
+    const marked = `import { test } from "@revektory/samurai-framework";
 
 test.skip("old flow", async ({ page }) => {
   await page.goto("/old");
@@ -81,7 +81,7 @@ test("kept", async ({ page }) => {
 `;
     assert.equal(
       removeTests(marked, ["old flow", "broken"]),
-      `import { test } from "@itmetsam/samurai-framework";
+      `import { test } from "@revektory/samurai-framework";
 
 test("kept", async ({ page }) => {
   await page.goto("/");

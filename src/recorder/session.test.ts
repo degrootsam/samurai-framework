@@ -40,7 +40,7 @@ describe("pickTest", () => {
 });
 
 describe("toolbarOptions", () => {
-  const source = `import { test } from "@itmetsam/samurai-framework";
+  const source = `import { test } from "@revektory/samurai-framework";
 test("a", async ({ page }) => {
   await page.getByLabel("Pw").fill(secrets.PASSWORD);
   await page.screenshot({ name: "one" });

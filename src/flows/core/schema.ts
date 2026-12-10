@@ -81,7 +81,7 @@ export function readFlowFile(raw: unknown): FlowFile {
   }
   if (version > FLOW_VERSION) {
     throw new Error(
-      "This flow was saved by a newer SAMURAI. Update @itmetsam/samurai-framework.",
+      "This flow was saved by a newer SAMURAI. Update @revektory/samurai-framework.",
     );
   }
   if (!Array.isArray(flow.nodes))

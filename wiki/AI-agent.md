@@ -4,9 +4,9 @@ An AI agent that writes a test for you. You describe a goal; the agent drives a 
 
 ## What it is
 
-- It lives in its own entry point, `@itmetsam/samurai-framework/agent`, and has a command, [`samurai generate`](#the-command). Nothing else in the framework loads it.
+- It lives in its own entry point, `@revektory/samurai-framework/agent`, and has a command, [`samurai generate`](#the-command). Nothing else in the framework loads it.
 - **You bring the model.** The framework never builds a provider and never asks for a key. It takes a model object from an [AI SDK](https://ai-sdk.dev) provider package that you install (`@ai-sdk/anthropic`, `@ai-sdk/openai`, or an OpenAI-compatible endpoint such as Ollama or LM Studio).
-- It needs `ai` (version 7) and `zod` next to the framework. They are **optional peer dependencies**: a project that only runs tests installs nothing new, and importing `@itmetsam/samurai-framework` never loads them.
+- It needs `ai` (version 7) and `zod` next to the framework. They are **optional peer dependencies**: a project that only runs tests installs nothing new, and importing `@revektory/samurai-framework` never loads them.
 
 ```bash
 npm install ai zod @ai-sdk/anthropic   # or @ai-sdk/openai, @ai-sdk/openai-compatible
@@ -32,7 +32,7 @@ Embedding it in code, you pass the model object yourself (and `modelFromSpec` do
 
 ```ts
 import { anthropic } from "@ai-sdk/anthropic";
-import { runAgent } from "@itmetsam/samurai-framework/agent";
+import { runAgent } from "@revektory/samurai-framework/agent";
 
 const session = runAgent({
   model: anthropic("claude-sonnet-4-5"),
@@ -165,7 +165,7 @@ samurai plan "register with the Pro plan" --out plans/register.md --url http://l
 samurai generate "register with the Pro plan" --plan plans/register.md --file tests/register.spec.ts --new "owner registers" --model anthropic:claude-sonnet-4-5
 ```
 
-`samurai plan` takes the same model, limit, origin and secret options as `generate` (see [the command](#the-command)) and `--out <plan.md>`, plus `--force` to replace an existing file (without it an existing file is an error, before a browser opens). Without `--out` the plan goes to `<plansDir>/<slug-of-goal>.plan.md` (`plansDir` in the config, default `plans`), numbered `-2`, `-3` when the name is taken; in code, `defaultPlanFile(goal)` from the agent entry returns that path. The plan is written after every step it records, so a stopped or limited run leaves a usable file. In code: `runPlan(options)` from `@itmetsam/samurai-framework/agent`, with `out` and `force` instead of `file`, `create` and `test`; the events are those of `runAgent` plus `{ type: "plan-step", n, text }`, and the result has no `test`.
+`samurai plan` takes the same model, limit, origin and secret options as `generate` (see [the command](#the-command)) and `--out <plan.md>`, plus `--force` to replace an existing file (without it an existing file is an error, before a browser opens). Without `--out` the plan goes to `<plansDir>/<slug-of-goal>.plan.md` (`plansDir` in the config, default `plans`), numbered `-2`, `-3` when the name is taken; in code, `defaultPlanFile(goal)` from the agent entry returns that path. The plan is written after every step it records, so a stopped or limited run leaves a usable file. In code: `runPlan(options)` from `@revektory/samurai-framework/agent`, with `out` and `force` instead of `file`, `create` and `test`; the events are those of `runAgent` plus `{ type: "plan-step", n, text }`, and the result has no `test`.
 
 ### The plan file
 
@@ -207,9 +207,9 @@ A plan may start with a YAML **front matter** block (a first line of `---`, a cl
   Answer: the Visa ending 4242
 ```
 
-`parsePlan` (exported from `@itmetsam/samurai-framework/agent`) returns `questions` (all of them) and `answers` (`{ question, answer }` for those with a non-empty answer). It also returns `questionList` (`{ text, answer? }` for every question, in order).
+`parsePlan` (exported from `@revektory/samurai-framework/agent`) returns `questions` (all of them) and `answers` (`{ question, answer }` for those with a non-empty answer). It also returns `questionList` (`{ text, answer? }` for every question, in order).
 
-Plan files can be read and written from code with the same format the planner uses, all from `@itmetsam/samurai-framework/agent`: `formatPlan(plan, front?)` renders a `PlanDocument` (`{ title, goal, start, steps: { text, expect? }[], seen, notDone, questions: { text, answer? }[] }`) as Markdown (texts are masked and made one line; an answer is an indented `Answer:` line under its question; an empty list is `- None.`; `front` is a raw front matter block placed first; it throws over `MAX_PLAN_BYTES`, 32 KB), and `parsePlan(formatPlan(plan))` gives the plan back. `splitFrontMatter(text)` returns `{ front, body }`, and `listPlans()` lists the `*.plan.md` files below `plansDir` (relative paths with `/`, sorted). `generate --plan` repeats the answered questions after the plan, telling the agent to use the answers, and lists the unanswered ones as questions it may `ask` instead of guessing.
+Plan files can be read and written from code with the same format the planner uses, all from `@revektory/samurai-framework/agent`: `formatPlan(plan, front?)` renders a `PlanDocument` (`{ title, goal, start, steps: { text, expect? }[], seen, notDone, questions: { text, answer? }[] }`) as Markdown (texts are masked and made one line; an answer is an indented `Answer:` line under its question; an empty list is `- None.`; `front` is a raw front matter block placed first; it throws over `MAX_PLAN_BYTES`, 32 KB), and `parsePlan(formatPlan(plan))` gives the plan back. `splitFrontMatter(text)` returns `{ front, body }`, and `listPlans()` lists the `*.plan.md` files below `plansDir` (relative paths with `/`, sorted). `generate --plan` repeats the answered questions after the plan, telling the agent to use the answers, and lists the unanswered ones as questions it may `ask` instead of guessing.
 
 ### The planner asks before it sends
 

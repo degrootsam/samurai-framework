@@ -1,5 +1,5 @@
 {
-  "name": "@itmetsam/samurai-framework",
+  "name": "@revektory/samurai-framework",
   "version": "0.22.19",
   "description": "Browser test framework over WebDriver BiDi: auto-waiting locators, environments and secrets, a recorder, and a command line.",
   "main": "dist/api.js",

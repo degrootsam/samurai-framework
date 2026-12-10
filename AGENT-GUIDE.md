@@ -1,6 +1,6 @@
 # SAMURAI for coding agents
 
-A short guide for an AI coding agent that writes or runs tests with `@itmetsam/samurai-framework`. It describes what the package does today; the full guides are in the [wiki](https://github.com/degrootsam/samurai-framework/wiki).
+A short guide for an AI coding agent that writes or runs tests with `@revektory/samurai-framework`. It describes what the package does today; the full guides are in the [wiki](https://github.com/degrootsam/samurai-framework/wiki).
 
 ## The project
 
@@ -8,7 +8,7 @@ A short guide for an AI coding agent that writes or runs tests with `@itmetsam/s
 - A spec is a normal TypeScript file:
 
 ```ts
-import { expect, test } from "@itmetsam/samurai-framework";
+import { expect, test } from "@revektory/samurai-framework";
 
 test("signs in", async ({ page, secrets }) => {
   await page.goto("/login");

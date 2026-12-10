@@ -277,7 +277,7 @@ await page.getByTestId("dropzone").dropFiles(["files/a.png", "files/b.png"]);
 `generatedFile({ name, size, type? })` stands in for a big file you don't want in the repository. The bytes are pseudo-random, the same in every run (seeded with the name and size), and written at run time to `result/files/`, then removed when the run ends. `size` is a number of bytes or a string with a unit (`B`, `KB`, `MB`, `GB`, powers of 1024, for example `"60 MB"`).
 
 ```ts
-import { generatedFile } from "@itmetsam/samurai-framework";
+import { generatedFile } from "@revektory/samurai-framework";
 
 await page
   .getByLabel("Upload")

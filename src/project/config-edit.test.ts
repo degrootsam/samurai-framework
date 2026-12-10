@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ConfigEditError, editConfig, hasConfigPath } from "./config-edit.js";
 
-const CONFIG = `import { defineConfig } from "@itmetsam/samurai-framework";
+const CONFIG = `import { defineConfig } from "@revektory/samurai-framework";
 
 export default defineConfig({
   // keep me

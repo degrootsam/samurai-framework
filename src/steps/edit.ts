@@ -6,6 +6,9 @@ import { parseSpec } from "./parse.js";
 import { OUTPUT_MATCHERS } from "./parse/expectation.js";
 import { declareList } from "./test-options.js";
 import { indentOf, lineEnd, lineStart, splice } from "./text.js";
+import { OLD_PACKAGE_NAME, PACKAGE_NAME } from "../package-name.js";
+
+const FRAMEWORK_NAMES = [PACKAGE_NAME, OLD_PACKAGE_NAME];
 
 export type StepEdit =
   | { op: "replace"; test: number; index: number; step: Step }
@@ -177,8 +180,6 @@ const usesGeneratedFile = (step: Step) =>
   (step.kind === "setInputFiles" || step.kind === "dropFiles") &&
   step.files.some((file) => "generate" in file);
 
-const FRAMEWORK = "@itmetsam/samurai-framework";
-
 /** Adds `generatedFile` to the framework import (or a new one) unless the file already imports it under its own name */
 function withGeneratedFileImport(source: string): string {
   const file = ts.createSourceFile(
@@ -193,7 +194,7 @@ function withGeneratedFileImport(source: string): string {
     if (!ts.isImportDeclaration(statement)) continue;
     if (
       !ts.isStringLiteral(statement.moduleSpecifier) ||
-      statement.moduleSpecifier.text !== FRAMEWORK
+      !FRAMEWORK_NAMES.includes(statement.moduleSpecifier.text)
     )
       continue;
     const named = statement.importClause?.namedBindings;
@@ -209,7 +210,7 @@ function withGeneratedFileImport(source: string): string {
     frameworkImport ??= named;
   }
   if (!frameworkImport || frameworkImport.elements.length === 0)
-    return `import { generatedFile } from "${FRAMEWORK}";\n${source}`;
+    return `import { generatedFile } from "${PACKAGE_NAME}";\n${source}`;
   const last = frameworkImport.elements[frameworkImport.elements.length - 1]!;
   return splice(source, last.end, last.end, ", generatedFile");
 }

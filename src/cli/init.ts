@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PACKAGE_NAME } from "../project/index.js";
 import { frameworkVersion } from "./version.js";
-
-const PACKAGE = "@itmetsam/samurai-framework";
 
 /** The files `samurai init` writes, by path relative to the project folder */
 export function scaffold(name: string): Record<string, string> {
@@ -15,13 +14,13 @@ export function scaffold(name: string): Record<string, string> {
           private: true,
           type: "module",
           scripts: { test: "samurai run" },
-          dependencies: { [PACKAGE]: `^${frameworkVersion()}` },
+          dependencies: { [PACKAGE_NAME]: `^${frameworkVersion()}` },
           devDependencies: { tsx: "^4.21.0" },
         },
         null,
         2,
       ) + "\n",
-    "samurai.config.ts": `import { defineConfig } from "${PACKAGE}";
+    "samurai.config.ts": `import { defineConfig } from "${PACKAGE_NAME}";
 
 export default defineConfig({
   srcDir: "./tests",
@@ -33,7 +32,7 @@ export default defineConfig({
   defaultEnvironment: "local",
 });
 `,
-    "tests/example.spec.ts": `import { expect, test } from "${PACKAGE}";
+    "tests/example.spec.ts": `import { expect, test } from "${PACKAGE_NAME}";
 
 test("example.com has its heading", async ({ page }) => {
   await page.goto("https://example.com");

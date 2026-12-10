@@ -96,7 +96,7 @@ describe("file steps", () => {
   });
 
   it("adds generatedFile to the import test comes from, once", () => {
-    const source = `import { expect, test } from "@itmetsam/samurai-framework";\n\ntest("t", async ({ page }) => {\n});\n`;
+    const source = `import { expect, test } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n});\n`;
     const step: Step = {
       kind: "dropFiles",
       locator: input,
@@ -106,13 +106,13 @@ describe("file steps", () => {
     next = applyEdit(next, { op: "insert", test: 0, index: 1, step });
     assert.match(
       next,
-      /^import \{ expect, test, generatedFile \} from "@itmetsam\/samurai-framework";/,
+      /^import \{ expect, test, generatedFile \} from "@revektory\/samurai-framework";/,
     );
     assert.equal(next.match(/generatedFile \}/g)?.length, 1);
   });
 
   it("leaves an existing generatedFile import alone, and adds an import when test isn't imported", () => {
-    const own = `import { test } from "@itmetsam/samurai-framework";\nimport { generatedFile } from "@itmetsam/samurai-framework";\n\ntest("t", async ({ page }) => {\n});\n`;
+    const own = `import { test } from "@revektory/samurai-framework";\nimport { generatedFile } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n});\n`;
     const step: Step = {
       kind: "dropFiles",
       locator: input,
@@ -127,7 +127,7 @@ describe("file steps", () => {
     const bare = `test("t", async ({ page }) => {\n});\n`;
     assert.match(
       applyEdit(bare, { op: "insert", test: 0, index: 0, step }),
-      /^import \{ generatedFile \} from "@itmetsam\/samurai-framework";\n/,
+      /^import \{ generatedFile \} from "@revektory\/samurai-framework";\n/,
     );
   });
 
@@ -141,12 +141,12 @@ describe("file steps", () => {
     const next = applyEdit(other, { op: "insert", test: 0, index: 0, step });
     assert.match(
       next,
-      /^import \{ generatedFile \} from "@itmetsam\/samurai-framework";\nimport \{ test \} from "\.\/fixtures";/,
+      /^import \{ generatedFile \} from "@revektory\/samurai-framework";\nimport \{ test \} from "\.\/fixtures";/,
     );
-    const aliased = `import { test, generatedFile as gf } from "@itmetsam/samurai-framework";\n\ntest("t", async ({ page }) => {\n});\n`;
+    const aliased = `import { test, generatedFile as gf } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n});\n`;
     assert.match(
       applyEdit(aliased, { op: "insert", test: 0, index: 0, step }),
-      /^import \{ test, generatedFile as gf, generatedFile \} from "@itmetsam\/samurai-framework";/,
+      /^import \{ test, generatedFile as gf, generatedFile \} from "@revektory\/samurai-framework";/,
     );
   });
 

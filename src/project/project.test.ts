@@ -8,7 +8,7 @@ import { hasConfigPath } from "./config-edit.js";
 import { isGitIgnored, setSecret } from "./secrets-file.js";
 import { addVariable } from "./variables.js";
 
-const CONFIG = `import { defineConfig } from "@itmetsam/samurai-framework";
+const CONFIG = `import { defineConfig } from "@revektory/samurai-framework";
 
 export default defineConfig({
   // keep me

@@ -23,3 +23,5 @@ export {
   type ResolvedIgnoreError,
   type WrittenConfig,
 } from "../config/resolved-config.js";
+/** The npm names of the framework, the current one and the one projects made before 0.23 still import */
+export { OLD_PACKAGE_NAME, PACKAGE_NAME } from "../package-name.js";

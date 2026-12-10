@@ -83,7 +83,7 @@ after(async () => {
 
 export const OPTIONS = { timeout: 60000 };
 
-export const CONFIG = `import { defineConfig } from "@itmetsam/samurai-framework";
+export const CONFIG = `import { defineConfig } from "@revektory/samurai-framework";
 
 export default defineConfig({
   environments: {

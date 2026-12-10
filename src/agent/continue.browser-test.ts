@@ -22,7 +22,7 @@ function project(): { dir: string; file: string } {
   const file = path.join(dir, "tests/existing.spec.ts");
   writeFileSync(
     file,
-    `import { test, expect } from "@itmetsam/samurai-framework";
+    `import { test, expect } from "@revektory/samurai-framework";
 
 test("shop", async ({ page, secrets }) => {
   await page.goto("${fx.appOrigin()}/");

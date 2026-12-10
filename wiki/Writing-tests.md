@@ -2,10 +2,10 @@
 
 ## Test files
 
-A test file ends in `.spec.ts` and lives under `srcDir` (see [Configuration](Configuration)). Importing `test`, `describe` and `expect` from `@itmetsam/samurai-framework` registers tests when the file is loaded (in this repository's own `src/tests`, the import is `../api.js`):
+A test file ends in `.spec.ts` and lives under `srcDir` (see [Configuration](Configuration)). Importing `test`, `describe` and `expect` from `@revektory/samurai-framework` registers tests when the file is loaded (in this repository's own `src/tests`, the import is `../api.js`):
 
 ```ts
-import { describe, expect, test } from "@itmetsam/samurai-framework";
+import { describe, expect, test } from "@revektory/samurai-framework";
 
 describe("Checkout", () => {
   describe("as a guest", () => {
@@ -98,7 +98,7 @@ test("uses test data", async ({ page, env, secrets }) => {
 `test.extend` returns a `test` that also has the fixtures you define. A fixture is a value, or a function that sets something up, hands it to the test with `use`, and cleans up after `use` returns:
 
 ```ts
-import { test as base, expect } from "@itmetsam/samurai-framework";
+import { test as base, expect } from "@revektory/samurai-framework";
 
 const test = base.extend<{ shop: ShopPage; admin: { token: string } }>({
   shop: async ({ page, baseURL }, use) => {
@@ -153,7 +153,7 @@ import { test as shop } from "./fixtures/shop";
 export default defineConfig({ fixtures: [shop] });
 ```
 
-`listFixtures({ projectDir })` (from `@itmetsam/samurai-framework/runner`) returns, for each fixture, its `name`, `label`, `icon`, `description`, `scope`, `auto`, the fixtures it destructures (`dependencies`), its option fixture (below) and its non-secret `outputs`. The run is refused before any test starts when two listed tests define a fixture of the same name (the message names both places), when a name does not match `/^[a-z][A-Za-z0-9]*$/`, or when the list holds something that is not an extended `test`. A fixture named like a built-in one (`page`, `baseURL`, ...) is listed with `overridesBuiltIn: true`.
+`listFixtures({ projectDir })` (from `@revektory/samurai-framework/runner`) returns, for each fixture, its `name`, `label`, `icon`, `description`, `scope`, `auto`, the fixtures it destructures (`dependencies`), its option fixture (below) and its non-secret `outputs`. The run is refused before any test starts when two listed tests define a fixture of the same name (the message names both places), when a name does not match `/^[a-z][A-Za-z0-9]*$/`, or when the list holds something that is not an extended `test`. A fixture named like a built-in one (`page`, `baseURL`, ...) is listed with `overridesBuiltIn: true`.
 
 ### Option fixtures
 
@@ -373,7 +373,7 @@ A URL starting with `/`, `./` or `../` needs a `baseURL` (config, environment, o
 ## Skipping, focusing and fixing later
 
 ```ts
-import { describe, expect, test } from "@itmetsam/samurai-framework";
+import { describe, expect, test } from "@revektory/samurai-framework";
 
 test.skip("old checkout", async ({ page }) => {}); // registered, never run
 test.fixme("coupon on staging", async ({ page }) => {}); // like skip: known to be broken, fix later
@@ -425,7 +425,7 @@ import {
   beforeEach,
   describe,
   test,
-} from "@itmetsam/samurai-framework";
+} from "@revektory/samurai-framework";
 
 describe("checkout", () => {
   beforeAll(async ({ env }) => {
@@ -467,7 +467,7 @@ When a hook fails:
 `test.use({...})` sets how the browser behaves for the `describe` block it is written in, or for the whole file when it is at the top level (before or after the tests, it makes no difference). The same options can be set for every test in the config's `use` (see [Configuration](Configuration#use-options)). An inner block wins over an outer one, and both win over the config, key by key; an option that is left out keeps the value from further out.
 
 ```ts
-import { test } from "@itmetsam/samurai-framework";
+import { test } from "@revektory/samurai-framework";
 
 test.use({
   locale: "nl-NL",

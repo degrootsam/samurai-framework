@@ -26,8 +26,8 @@ src/
   cli/                   the `samurai` command (see the rule below)
   steps/                 step model, parser, emitter, minimal-diff editor
   recorder/              capture script, locator ranking, normaliser, Recorder, recordSpec
-  agent/                 the AI agent (`@itmetsam/samurai-framework/agent`): `run` and `session` (the loop on the AI SDK and what the person controls), `snapshot`, `tools/` (they write typed steps through the recorder's path), `instructions`, `prompt`, `providers` (loads a provider package from the user's project)
-  mcp/                   the MCP server (`@itmetsam/samurai-framework/mcp`, `samurai mcp`): the runner tools (`samurai list`/`run --json` in a child process), the agent's page tools on one browser session, the `AGENT-GUIDE.md` resource
+  agent/                 the AI agent (`@revektory/samurai-framework/agent`): `run` and `session` (the loop on the AI SDK and what the person controls), `snapshot`, `tools/` (they write typed steps through the recorder's path), `instructions`, `prompt`, `providers` (loads a provider package from the user's project)
+  mcp/                   the MCP server (`@revektory/samurai-framework/mcp`, `samurai mcp`): the runner tools (`samurai list`/`run --json` in a child process), the agent's page tools on one browser session, the `AGENT-GUIDE.md` resource
   recorder/toolbar/      the toolbar shown in the recorded page and its controller
   project/               writing to a project: config edits, variables, .env secrets
   flows/core/            the pure flow model: schema, graph, expressions, checks (no Node APIs)

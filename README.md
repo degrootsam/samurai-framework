@@ -2,7 +2,7 @@
 
 A browser test framework written in TypeScript. It drives a real browser over the [WebDriver BiDi](https://www.w3.org/TR/webdriver-bidi/) protocol, with no Playwright or Puppeteer underneath. Firefox speaks BiDi itself; Chrome is driven through its own `chromedriver`, which the framework starts for you.
 
-[![npm](https://img.shields.io/npm/v/@itmetsam/samurai-framework)](https://www.npmjs.com/package/@itmetsam/samurai-framework)
+[![npm](https://img.shields.io/npm/v/@revektory/samurai-framework)](https://www.npmjs.com/package/@revektory/samurai-framework)
 
 > This repository is a read-only mirror of `packages/framework` in the SAMURAI monorepo. Issues are welcome; pull requests aren't merged here. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -32,16 +32,16 @@ test("Visitor can sign in", async ({ page, env, secrets }) => {
 
 ### In your own project
 
-The package is published on npm as [`@itmetsam/samurai-framework`](https://www.npmjs.com/package/@itmetsam/samurai-framework). In an empty folder:
+The package is published on npm as [`@revektory/samurai-framework`](https://www.npmjs.com/package/@revektory/samurai-framework) (up to 0.22 it was `@itmetsam/samurai-framework`: `npx -p @revektory/samurai-framework samurai migrate` moves a project). In an empty folder:
 
 ```sh
-npx -p @itmetsam/samurai-framework samurai init   # config, an example test, .env.example, .gitignore
+npx -p @revektory/samurai-framework samurai init   # config, an example test, .env.example, .gitignore
 npm install
 npx samurai browsers install firefox             # once per machine
 npx samurai run
 ```
 
-Specs and the config then import from `@itmetsam/samurai-framework` instead of the relative paths used below. See [Command line](https://github.com/degrootsam/samurai-framework/wiki/Command-line).
+Specs and the config then import from `@revektory/samurai-framework` instead of the relative paths used below. See [Command line](https://github.com/degrootsam/samurai-framework/wiki/Command-line).
 
 The rest of this section works in a checkout of this repository.
 

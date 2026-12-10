@@ -2,16 +2,16 @@
 
 ## In your own project
 
-The package is published on npm as [`@itmetsam/samurai-framework`](https://www.npmjs.com/package/@itmetsam/samurai-framework). In an empty folder:
+The package is published on npm as [`@revektory/samurai-framework`](https://www.npmjs.com/package/@revektory/samurai-framework). In an empty folder:
 
 ```sh
-npx -p @itmetsam/samurai-framework samurai init   # config, an example test, .env.example, .gitignore
+npx -p @revektory/samurai-framework samurai init   # config, an example test, .env.example, .gitignore
 npm install
 npx samurai browsers install firefox             # once per machine
 npx samurai run
 ```
 
-Specs and the config then import from `@itmetsam/samurai-framework` instead of the relative paths used below. See [Command line](Command-line).
+Specs and the config then import from `@revektory/samurai-framework` instead of the relative paths used below. See [Command line](Command-line).
 
 The rest of this section works in a checkout of this repository.
 
@@ -23,7 +23,7 @@ The rest of this section works in a checkout of this repository.
 ## 2. Install
 
 ```sh
-npm install -g @itmetsam/samurai-framework
+npm install -g @revektory/samurai-framework
 npx samurai init <project-name>
 cd <project-name>
 bun install

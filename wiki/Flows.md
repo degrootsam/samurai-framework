@@ -260,4 +260,4 @@ jobs:
 
 ## From code
 
-`runFlowInProject` and `checkFlowInProject` from `@itmetsam/samurai-framework/flows/run` do what the command does; see [Embedding](Embedding-the-framework).
+`runFlowInProject` and `checkFlowInProject` from `@revektory/samurai-framework/flows/run` do what the command does; see [Embedding](Embedding-the-framework).

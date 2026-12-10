@@ -11,6 +11,7 @@ Usage:
   samurai mcp [options]       Serve the project to an AI client (Claude Code, Cursor, ...) over MCP on
                               stdio: list and run tests, explore pages (needs @modelcontextprotocol/sdk, zod)
   samurai init [folder]       Scaffold a project: config, an example test, .env.example
+  samurai migrate [folder]    Move a project from @itmetsam/samurai-framework to @revektory/samurai-framework
   samurai flow <command>      List, check and run the flows in ./flows (see below)
   samurai browsers [command]  List, install and remove the browsers SAMURAI launches
 
