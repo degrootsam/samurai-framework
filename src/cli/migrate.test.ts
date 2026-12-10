@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { migrateProject } from "./migrate.js";
+import { filesToMigrate, migrateProject } from "./migrate.js";
 import { frameworkVersion } from "./version.js";
 
 function project(files: Record<string, string>): string {
@@ -54,6 +54,25 @@ describe("migrateProject", () => {
       read(dir, "node_modules/@itmetsam/samurai-framework/index.js"),
       `import "@itmetsam/samurai-framework";\n`,
     );
+  });
+
+  test("lists what it would change without changing it, package.json first", () => {
+    const spec = `import { test } from "@itmetsam/samurai-framework";\n`;
+    const dir = project({
+      "package.json": `{"dependencies":{"@itmetsam/samurai-framework":"0.22.19"}}`,
+      "a.config.ts": spec,
+      "result/copy.ts": spec,
+      "tests/browsers/firefox.spec.ts": spec,
+    });
+    const files = [
+      "package.json",
+      "a.config.ts",
+      path.join("tests", "browsers", "firefox.spec.ts"),
+    ];
+    assert.deepEqual(filesToMigrate(dir), files);
+    assert.equal(read(dir, "a.config.ts"), spec);
+    assert.deepEqual(migrateProject(dir), files);
+    assert.deepEqual(filesToMigrate(dir), []);
   });
 
   test("changes nothing in a project that is already moved, or has no package.json", () => {
