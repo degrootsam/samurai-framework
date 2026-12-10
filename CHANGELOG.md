@@ -1,3 +1,18 @@
+## 0.23.1 (2026-12-10)
+
+### 🚀 Features
+
+- **framework:** shorten the samurai commands and ask for what is missing
+- **framework:** list the files samurai migrate would change
+
+### 🩹 Fixes
+
+- **framework:** make the quick start work in an empty folder
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.23.0 (2026-12-10)
 
 ### 🚀 Features
