@@ -37,6 +37,24 @@ function continueSection(steps: StepRecorder): string {
   return `Continue mode: you are adding steps to the existing test "${steps.testName}". ${replayed}\n\n${later}\n\nYour steps are written right after the replayed ones. The goal is what to add.`;
 }
 
+/** Two tries at a step: the first, and one more when the test still fails */
+const FIX_REPAIRS = 1;
+
+/** The first message when a step of the test is repaired: which, what was replayed, what stays after it */
+function fixSection(steps: StepRecorder, error: string | undefined): string {
+  const n = steps.before.length + 1;
+  return (
+    `Repair mode: step ${n} of the existing test "${steps.testName}" fails, and you repair it: ${stepToSource(steps.fixing!)}\n` +
+    (error ? `It failed with: ${maskText(error)}\n` : "") +
+    `It was taken out of the test, and the browser was brought to where it starts by replaying the ${n - 1} steps before it.\n` +
+    (steps.after.length === 0
+      ? ""
+      : `These steps come after it and stay:\n${steps.after.map((step, i) => `${n + i + 1}. ${stepToSource(step)}`).join("\n")}\n`) +
+    "\nWrite the step that does the same for the person who uses the page: usually the same action on the element as it is now. Add nothing else, unless the page needs a step before it. " +
+    "If the page cannot do it any more, or the application is wrong, write nothing and call finish with wrong, saying in the summary what you looked for and what the page has instead."
+  );
+}
+
 /** The run of `runAgent`: typed steps go into a spec file */
 export const generateKind: RunKind<AgentOptions, StepRecorder> = {
   file: (options) => options.file,
@@ -46,8 +64,11 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       (options.create !== undefined || options.test === undefined)
     )
       throw new Error(CONTINUE_NEEDS_TEST);
+    if (options.fix && options.continueAt === undefined)
+      throw new Error("fix needs continueAt: the step to repair");
     return new StepRecorder({
       at: options.continueAt,
+      fix: Boolean(options.fix),
       file: options.file,
       create: options.create,
       test: options.test,
@@ -89,6 +110,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       inputs,
       onStep: (n, total, text) => emit({ type: "replay", n, total, text }),
     });
+    steps.takeOut();
     return steps.before.flatMap((step) =>
       step.kind === "goto" ? step.url : [],
     );
@@ -102,7 +124,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       planStepCount(options.plan),
     ),
   verifier: (context, steps, options, input) => {
-    if (!options.verify) return undefined;
+    if (!options.verify && !options.fix) return undefined;
     const { page } = input;
     return new Verifier({
       context,
@@ -110,7 +132,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       repairs:
         (typeof options.verify === "object"
           ? options.verify.repairs
-          : undefined) ?? DEFAULT_REPAIRS,
+          : undefined) ?? (options.fix ? FIX_REPAIRS : DEFAULT_REPAIRS),
       ...(typeof options.verify === "object" &&
         options.verify.ask && {
           mayRun: () =>
@@ -153,14 +175,27 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       ...(options.plan !== undefined && { hasPlan: true }),
       planSteps: planStepCount(options.plan),
       ...(options.continueAt !== undefined && { hasContinue: true }),
-      ...(options.verify && { verifies: true }),
+      ...((options.verify || options.fix) && { verifies: true }),
     }),
   opening: (options, first, steps) => {
     const goal = `Goal: ${options.goal}\n\n`;
-    const resume = steps.continuing ? `${continueSection(steps)}\n\n` : "";
+    const resume = steps.fixing
+      ? `${fixSection(steps, typeof options.fix === "object" ? options.fix.error : undefined)}\n\n`
+      : steps.continuing
+        ? `${continueSection(steps)}\n\n`
+        : "";
     if (options.plan === undefined) return `${goal}${resume}${first}`;
     const questions = questionsSection(options.plan);
     return `${goal}${resume}Plan (written earlier by another agent; follow it, but check each step on the live page):\n${options.plan.trim()}\n\n${questions === "" ? "" : `${questions}\n\n`}${first}`;
+  },
+  ended: (steps, verdict) => {
+    // Only a repair that is known to work, or that nobody could try, stays
+    if (
+      steps.fixing &&
+      verdict?.status !== "passed" &&
+      verdict?.status !== "not-run"
+    )
+      steps.putBack();
   },
   secrets: (steps) => resultSecrets(steps.events, []),
   person: ({ page, sink, snapshots, baseURL }) =>

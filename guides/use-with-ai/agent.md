@@ -349,6 +349,23 @@ With `liveView`, the tools (all but `finish` and `ask`) take an optional `note`:
 - Never a secret: the prompt tells the agent so, and the run removes the value of every secret it holds (and, for `act` with `fill`, the typed text) from the note before it is sent.
 - Without `liveView` the tools have no `note` and no `narration` is sent, so existing callers and the command line are unchanged.
 
+## Repairing a step of an existing test
+
+With `fix`, `continueAt` names the step to repair (counting from 0) instead of where to add steps:
+
+```ts
+runAgent({
+  model,
+  goal: "Repair the step that fails",
+  file: "checkout.spec.ts",
+  test: "checkout > pays",
+  continueAt: 8, // step 9
+  fix: { error: "getByTestId('pay-btn') matched 0 elements within 5000 ms" },
+});
+```
+
+The steps before it are replayed, the step is taken out, and the agent writes what does its work now. Then the test is run, as with `verify`, and the agent gets one more try when it fails. Unless the test passes (or could not be run), the file is put back as it was. A check (`expect`), a saved output, a screenshot or custom code is never repaired: the run ends with an error.
+
 ## Why a test failed
 
 `explainFailure` asks a model why a failed test failed. It opens no browser and runs nothing: the model reads only what you give it.

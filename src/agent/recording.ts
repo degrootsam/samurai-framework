@@ -13,6 +13,7 @@ import {
   type Declared,
 } from "./recording-declared.js";
 import { stepToSource } from "../steps/emit.js";
+import { applyEdit } from "../steps/edit.js";
 import { parseSpec } from "../steps/parse.js";
 import type { Step, TestInput } from "../steps/model.js";
 
@@ -27,6 +28,8 @@ export interface StepRecorderOptions {
   planFile?: string | undefined;
   /** Continue the test: the steps are written at this index, and the ones from it on stay after them */
   at?: number | undefined;
+  /** Repair the step at `at`: see `takeOut` */
+  fix?: boolean | undefined;
   /** Relative URLs are written against this */
   baseURL?: string | undefined;
   /** Called after each event is written, with the statement it produced and the file's new content */
@@ -35,6 +38,24 @@ export interface StepRecorderOptions {
     code: string | undefined,
     source: string,
   ) => void;
+}
+
+/** The steps that say what the application should do, or are not steps the agent can write */
+const NOT_FIXABLE: readonly Step["kind"][] = [
+  "expect",
+  "expectPage",
+  "saveOutput",
+  "screenshot",
+  "custom",
+];
+
+function fixable(step: Step | undefined, at: number): Step {
+  if (!step) throw new Error(`fix: the test has no step ${at + 1}`);
+  if (NOT_FIXABLE.includes(step.kind))
+    throw new Error(
+      `fix: step ${at + 1} (${stepToSource(step)}) is not one the agent may change`,
+    );
+  return step;
 }
 
 /** The statement an event wrote, `undefined` for a removal */
@@ -70,6 +91,10 @@ export class StepRecorder {
   public readonly after: readonly Step[];
   /** The agent continues an existing test: `before` was replayed, `after` stays behind its steps */
   public readonly continuing: boolean;
+  /** The step at that index, when the agent is to repair it */
+  public readonly fixing: Step | undefined;
+  /** The spec before the agent changed anything */
+  private readonly original: string;
   /** The inputs the test declares, with their defaults */
   public readonly inputs: readonly TestInput[];
   /** The fixtures its function destructures, as written */
@@ -84,7 +109,9 @@ export class StepRecorder {
     const test = parseSpec(spec.source)[spec.testIndex]!;
     const written = test.steps.map(({ step }) => step);
     this.before = written.slice(0, spec.at);
-    this.after = written.slice(spec.at);
+    this.fixing = options.fix ? fixable(written[spec.at], spec.at) : undefined;
+    this.original = spec.source;
+    this.after = written.slice(spec.at + (this.fixing ? 1 : 0));
     this.inputs = test.inputs ?? [];
     this.fixtureNames = test.fixtures?.names ?? [];
     this.continuing = options.at !== undefined;
@@ -112,6 +139,11 @@ export class StepRecorder {
   }
 
   /** Steps in the test now */
+  public get total(): number {
+    return this.parsed().length;
+  }
+
+  /** Steps in the test up to where the agent writes the next one */
   public get count(): number {
     return this.steps;
   }
@@ -157,6 +189,25 @@ export class StepRecorder {
     const before = this.parsed().length;
     this.writer.rewrite(() => source);
     this.steps += this.parsed().length - before;
+    this.normaliser = this.fresh();
+  }
+
+  /** Takes the step to repair out of the test, for the agent to write again */
+  public takeOut(): void {
+    if (this.fixing)
+      this.writer.rewrite((source) =>
+        applyEdit(source, {
+          op: "remove",
+          test: this.testIndex,
+          index: this.first,
+        }),
+      );
+  }
+
+  /** The step was not repaired: the spec goes back to how it was before the run */
+  public putBack(): void {
+    this.writer.rewrite(() => this.original);
+    this.steps = this.first;
     this.normaliser = this.fresh();
   }
 
