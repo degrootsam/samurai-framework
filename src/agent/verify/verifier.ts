@@ -24,7 +24,9 @@ export interface VerifierInput {
   /** How often the agent may repair the test */
   repairs: number;
   /** Runs the test as it is in the spec now */
-  run(): Promise<WrittenRun>;
+  run(onLine: (line: number) => void): Promise<WrittenRun>;
+  /** Asks whether the test may be run at all; undefined when it needs no yes */
+  mayRun?(): Promise<boolean>;
   /** Plays the steps on the agent's page, from a visitor's first visit when the test starts from one */
   replay(steps: readonly Step[]): Promise<void>;
 }
@@ -100,16 +102,23 @@ export class Verifier {
       if (wrong) {
         this.verdict = {
           ...this.verdict!,
-          status: wrong,
+          status: wrong === "app" ? "app" : "failed",
         };
         return done();
       }
+    }
+    if (this.runs === 0 && (await this.input.mayRun?.()) === false) {
+      this.verdict = { status: "not-run", repairs: 0 };
+      return done();
     }
     this.runs++;
     const of = repairs + 1;
     const told = { type: "verify" as const, run: this.runs, of };
     context.emit({ ...told, state: "running" });
-    const result = await this.input.run();
+    const result = await this.input.run((line) => {
+      const step = steps.stepAt(line);
+      if (step !== undefined) context.emit({ ...told, state: "running", step });
+    });
     const repaired = this.runs - 1;
     if (result.status !== "failed") {
       this.verdict = {

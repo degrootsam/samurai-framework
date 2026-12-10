@@ -24,6 +24,7 @@ import type { PreparedRun } from "./prepare-run.js";
 import type { TestEndExtras, TestSink } from "./reporter.js";
 import { captureFailure, keepsEvidence } from "./failure-evidence.js";
 import { runOutput } from "./output.js";
+import { reportsLines, watchLines } from "./step-lines.js";
 import { testDirOf } from "./test-dir.js";
 import { toTestError } from "./test-error.js";
 import { runInTestScope, TestInfoImpl } from "./test-info.js";
@@ -149,6 +150,7 @@ export async function runOneTest(
   const timeoutController = new AbortController();
   let browserGone: () => void = () => {};
   let testFolder = "";
+  let unwatch: (() => void) | undefined;
   const keepFailure = async () => {
     outcome.failure = await captureFailure(page, resultDir, testFolder);
   };
@@ -271,6 +273,16 @@ export async function runOneTest(
       let failure: unknown;
       let failed = false;
       try {
+        if (reportsLines())
+          unwatch = watchLines(test.file, (line) =>
+            options.onEvent?.({
+              type: "test-line",
+              name: test.name,
+              file: test.file,
+              browser: browserName,
+              line,
+            }),
+          );
         await runInTestScope({ info, fixtures }, () =>
           runWithEachHooks(
             test.suite,
@@ -340,6 +352,7 @@ export async function runOneTest(
     await Promise.race([limit, gone, runBody()]);
   } finally {
     // A test cut short (timeout, abort) did not get to its own cleanup: its fixtures are torn down before the browser
+    unwatch?.();
     const late = await customFixtures?.teardown(timeout);
     if (late) logger.debug("A fixture failed after the test ended", { late });
     await requestFixture?.dispose();

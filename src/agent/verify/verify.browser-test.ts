@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import type { AgentOptions } from "../types.js";
 import type { RunSamurai } from "../../runner/samurai-process.js";
 import {
   agentRunFixture,
@@ -15,12 +16,14 @@ const { start } = agentRunFixture(9618);
 /** A `samurai run` that answers each call with the next outcome: "passed", or the line of the spec it fails on */
 function outcomes(...list: ("passed" | { line: number } | "broken")[]) {
   const calls: { args: string[]; env?: Record<string, string> }[] = [];
-  const run: RunSamurai = async (args, { cwd, env }) => {
+  const run: RunSamurai = async (args, { cwd, env, onLine }) => {
     const outcome = list[Math.min(calls.length, list.length - 1)]!;
     calls.push({ args, ...(env && { env }) });
     if (outcome === "broken")
       return { code: 2, stdout: "", stderr: "Unknown environment\n" };
     const file = args[args.indexOf("--file") + 1]!;
+    onLine?.(JSON.stringify({ type: "test-line", file, line: 4 }));
+    onLine?.("a spec's own output");
     const failed = outcome !== "passed";
     const lines = [
       {
@@ -83,7 +86,7 @@ const BUTTON = /\[(e\d+)\] button "Continue"/;
 const run = (
   turns: ScriptedTurn[],
   fake: ReturnType<typeof outcomes>,
-  verify: boolean | { repairs?: number } = true,
+  verify: AgentOptions["verify"] = true,
 ) => start(turns, { verify }, undefined, undefined, fake.run);
 
 test("a test that passes ends the run", OPTIONS, async () => {
@@ -94,7 +97,11 @@ test("a test that passes ends the run", OPTIONS, async () => {
   assert.deepEqual(result.verdict, { status: "passed", repairs: 0 });
   assert.deepEqual(
     events.flatMap((e) => (e.type === "verify" ? [e.state] : [])),
-    ["running", "passed"],
+    ["running", "running", "passed"],
+  );
+  assert.deepEqual(
+    events.find((e) => e.type === "verify" && e.step !== undefined),
+    { type: "verify", run: 1, of: 3, state: "running", step: 1 },
   );
   const [{ args, env }] = fake.calls as [(typeof fake.calls)[0]];
   assert.ok(args.includes("--headless"));
@@ -228,6 +235,30 @@ test(
     );
   },
 );
+
+test("a run that has to ask runs the test only on a yes", OPTIONS, async () => {
+  for (const [answer, status, runs] of [
+    ["run", "passed", 1],
+    ["not now", "not-run", 0],
+  ] as const) {
+    const fake = outcomes("passed");
+    const { session, events } = start(
+      [finish()],
+      { verify: { ask: true } },
+      (event, current) => {
+        if (event.type === "question") current().answer(event.id, answer);
+      },
+      undefined,
+      fake.run,
+    );
+    const result = await session.result;
+    ended(result, "finished");
+    assert.deepEqual(result.verdict, { status, repairs: 0 });
+    assert.equal(fake.calls.length, runs);
+    const question = events.find((e) => e.type === "question");
+    assert.equal(question?.type === "question" && question.verify, true);
+  }
+});
 
 test(
   "without verify the test is not run and there is no verdict",

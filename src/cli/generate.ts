@@ -138,8 +138,6 @@ function verdictLine({ verdict }: AgentResult): string | undefined {
       return `The test could not be run: ${verdict.error ?? "unknown error"}`;
     case "app":
       return `The test fails${where}, and the agent thinks the application is wrong: ${verdict.error ?? ""}`;
-    case "check":
-      return `The test fails${where}, and the agent thinks a check it wrote is wrong: ${verdict.error ?? ""}`;
     case "failed":
       return `The test still fails${where}${repaired}: ${verdict.error ?? ""}`;
   }

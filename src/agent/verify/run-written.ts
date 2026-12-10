@@ -20,11 +20,24 @@ export interface RunWrittenOptions {
   port: number;
   environment: string | undefined;
   signal: AbortSignal;
+  headless: boolean;
+  /** Called with the line of the spec the test gets to */
+  onLine(line: number): void;
 }
 
 /** The last lines of what the command wrote to stderr: why it could not start */
 const lastLines = (text: string) =>
   text.trim().split("\n").slice(-5).join("\n").trim();
+
+/** The line of the spec a `test-line` event names, undefined for anything else the command prints */
+function lineOf(text: string): number | undefined {
+  if (!text.startsWith('{"type":"test-line"')) return undefined;
+  try {
+    return (JSON.parse(text) as { line?: number }).line;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Runs one test of a spec once, in a browser and a profile of its own, in a process of its own */
 export async function runWritten({
@@ -35,13 +48,15 @@ export async function runWritten({
   port,
   environment,
   signal,
+  headless,
+  onLine,
 }: RunWrittenOptions): Promise<WrittenRun> {
   const cwd = projectDir();
   const { code, stdout, stderr } = await run(
     [
       "run",
       "--json",
-      "--headless",
+      headless ? "--headless" : "--no-headless",
       "--workers",
       "1",
       "--retries",
@@ -59,7 +74,14 @@ export async function runWritten({
     {
       cwd,
       signal,
-      env: { SAMURAI_DATA_DIR: path.join(browsersDir(), "verify") },
+      env: {
+        SAMURAI_DATA_DIR: path.join(browsersDir(), "verify"),
+        SAMURAI_STEP_LINES: "1",
+      },
+      onLine: (text) => {
+        const line = lineOf(text);
+        if (line !== undefined) onLine(line);
+      },
     },
   );
   signal.throwIfAborted();

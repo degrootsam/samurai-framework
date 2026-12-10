@@ -40,6 +40,8 @@ interface ReplayInput {
 /** What running the written test needs from the run, besides what replaying steps needs */
 interface VerifyInput extends Omit<ReplayInput, "emit"> {
   run: RunSamurai;
+  /** Asks the person whether the written test may be run */
+  mayRun(question: string): Promise<boolean>;
   browserName: SupportedBrowser;
   environment: string | undefined;
   signal: AbortSignal;

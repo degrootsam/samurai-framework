@@ -135,7 +135,7 @@ When the agent says it is done, SAMURAI runs the test once in a fresh browser, w
 
 **A repair never makes the test ask for less.** A check that was in the test when it failed has to be there in the same words when the agent finishes: SAMURAI refuses to end the run otherwise. When the agent thinks the application is wrong, or a check it wrote is, it leaves the test failing and says so.
 
-The result's `verdict` tells how it ended: `status` is `passed`, `failed`, `app` (the agent thinks the application is wrong), `check` (one of its checks), or `not-run`; with `repairs`, the `error` and the `step`. A run that ends in the middle of a repair leaves the test as it was when it ran.
+The result's `verdict` tells how it ended: `status` is `passed`, `failed`, `app` (the agent thinks the application is wrong) or `not-run`; with `repairs`, the `error` and the `step`. A run that ends in the middle of a repair leaves the test as it was when it ran.
 
 ## Continuing a test
 

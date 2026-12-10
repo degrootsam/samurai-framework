@@ -42,6 +42,14 @@ export type RunEvent =
       /** The attempt, counting from 1, when the test is run again after a failure; absent for the first */
       retry?: number;
     }
+  /** Only with `SAMURAI_STEP_LINES=1`, in a run without worker processes: the test got to this line of its spec */
+  | {
+      type: "test-line";
+      name: string;
+      file: string;
+      browser: SupportedBrowser;
+      line: number;
+    }
   | {
       type: "test-end";
       name: string;

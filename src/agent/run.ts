@@ -250,6 +250,17 @@ export function startAgent<
           variables: settings.variables,
           secret: (name) => run.secrets.get(name),
           run: deps.runSamurai ?? runSamurai,
+          mayRun: async (question) =>
+            (
+              await controller.ask(
+                question,
+                ["run", "not now"],
+                undefined,
+                true,
+              )
+            )
+              .trim()
+              .toLowerCase() === "run",
           browserName: prepared,
           environment: options.environment,
           signal: controller.signal,

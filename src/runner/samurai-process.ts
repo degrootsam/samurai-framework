@@ -17,6 +17,8 @@ export type RunSamurai = (
     signal: AbortSignal;
     /** On top of this process's environment */
     env?: Record<string, string>;
+    /** Called with each line of stdout as it comes */
+    onLine?: (line: string) => void;
   },
 ) => Promise<CommandOutput>;
 
@@ -27,7 +29,7 @@ const BIN = fileURLToPath(new URL("../../bin/samurai.mjs", import.meta.url));
  * The command in a child process, never in this one: stdout here is the MCP protocol, which a spec's
  * `console.log` must not reach, and a fresh process imports the specs and their helpers as they are now
  */
-export const runSamurai: RunSamurai = (args, { cwd, signal, env }) =>
+export const runSamurai: RunSamurai = (args, { cwd, signal, env, onLine }) =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [BIN, ...args], {
       cwd,
@@ -43,7 +45,13 @@ export const runSamurai: RunSamurai = (args, { cwd, signal, env }) =>
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
+    let told = 0;
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      stdout += chunk;
+      if (!onLine) return;
+      for (let end; (end = stdout.indexOf("\n", told)) >= 0; told = end + 1)
+        onLine(stdout.slice(told, end));
+    });
     child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
     child.on("error", (error) =>
       signal.aborted ? resolve({ code: null, stdout, stderr }) : reject(error),

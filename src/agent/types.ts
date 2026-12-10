@@ -24,6 +24,8 @@ export type AgentEvent =
       question: string;
       options?: string[];
       send?: PlanSendQuestion;
+      /** It asks whether the written test may be run (`verify`): answer `run` to let it, anything else not to */
+      verify?: true;
     }
   /** Tokens used by one model call */
   | {
@@ -49,7 +51,7 @@ export type AgentEvent =
       of: number;
       /** With `failed`: the error. With `not-run`: why it could not run */
       error?: string;
-      /** With `failed`: the 1-based number of the step it failed at, when known */
+      /** The 1-based number of the step it is at (`running`) or failed at, when known */
       step?: number;
     }
   | { type: "ended"; result: AgentResult }
@@ -126,10 +128,10 @@ export interface LiveViewOptions {
 /** What running the written test showed */
 export interface AgentVerdict {
   /**
-   * `passed`, or `failed` in spite of the repairs (or the run ended before them). `app` and `check`: it failed and the
-   * agent thinks the application, or a check it wrote, is wrong. `not-run`: the test could not be run
+   * `passed`, or `failed` in spite of the repairs (or the run ended before them). `app`: it failed and the agent thinks
+   * the application is wrong. `not-run`: the test could not be run (`error` says why), or the person said no
    */
-  status: "passed" | "failed" | "app" | "check" | "not-run";
+  status: "passed" | "failed" | "app" | "not-run";
   /** How often the agent repaired the test and it was run again */
   repairs: number;
   /** The error of the last run that failed, or why it could not run */
@@ -231,7 +233,13 @@ export interface AgentOptions extends BaseAgentOptions {
    * most `repairs` times, 2 by default): `verify` events and the result's `verdict` tell how that went. The test runs
    * in a child process, through the project's `samurai` command. @default false
    */
-  verify?: boolean | { repairs?: number };
+  verify?:
+    | boolean
+    | {
+        repairs?: number;
+        /** Ask before the test is run: a `question` event with `verify`. @default false */
+        ask?: boolean;
+      };
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */
   plan?: string;
   /**

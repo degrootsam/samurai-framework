@@ -200,6 +200,7 @@ export class AgentController {
     question: string,
     options?: string[],
     send?: PlanSendQuestion,
+    verify?: true,
   ): Promise<string> {
     const id = `q${++this.asked}`;
     return new Promise<string>((resolve, reject) => {
@@ -214,6 +215,7 @@ export class AgentController {
         question,
         ...(options && options.length > 0 && { options }),
         ...(send && { send }),
+        ...(verify && { verify }),
       });
     }).finally(() => {
       this.questions.delete(id);

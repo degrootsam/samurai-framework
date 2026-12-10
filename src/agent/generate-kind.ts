@@ -111,7 +111,12 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         (typeof options.verify === "object"
           ? options.verify.repairs
           : undefined) ?? DEFAULT_REPAIRS,
-      run: () =>
+      ...(typeof options.verify === "object" &&
+        options.verify.ask && {
+          mayRun: () =>
+            input.mayRun("The test is written. Run it to check that it works?"),
+        }),
+      run: (onLine) =>
         runWritten({
           run: input.run,
           file: steps.file,
@@ -120,6 +125,8 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
           port: (options.port ?? DEFAULT_PORT) + 1,
           environment: input.environment,
           signal: input.signal,
+          headless: options.headless ?? false,
+          onLine,
         }),
       replay: async (written) => {
         // The test starts as a new visitor; one that is continued may start from its fixtures' session instead
