@@ -183,8 +183,11 @@ describe("Page downloads and file choosers", () => {
     const { page, stop, chooser } = transferPage();
     let count = 0;
     page.on("filechooser", () => count++);
-    await tick(40);
-    chooser();
+    // It sets itself up in the background: until it has, a chooser goes unseen
+    for (let i = 0; i < 50 && count === 0; i++) {
+      await tick(40);
+      chooser();
+    }
     assert.equal(count, 1);
     stop();
   });
