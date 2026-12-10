@@ -9,7 +9,7 @@ import { isPassthroughKey } from "./variables.js";
 const PREFIX = "SAMURAI_SECRET_";
 const NAME = /^[A-Z][A-Z0-9_]*$/;
 
-/** Thrown when a test reads a secret that has no value in its environment; where the value comes from is in the wiki ("Environments and secrets") */
+/** Thrown when a test reads a secret that has no value in its environment; where the value comes from is in the guides ("Environments and secrets") */
 export class SecretMissingError extends Error {
   constructor(name: string, environment: string) {
     super(`Secret ${name} has no value for ${environment}.`);

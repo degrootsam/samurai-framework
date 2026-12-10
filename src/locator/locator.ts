@@ -395,7 +395,7 @@ export default class Locator extends LocatorElementMethods {
     );
   }
 
-  /** Drags this element onto `target` with real pointer input; `sourcePosition`, `targetPosition` and `steps` shape the gesture. Firefox needs synthetic drop events, see the wiki */
+  /** Drags this element onto `target` with real pointer input; `sourcePosition`, `targetPosition` and `steps` shape the gesture. Firefox needs synthetic drop events, see the guide "Act on elements" */
   public async dragTo(target: Locator, options?: DragOptions): Promise<void> {
     await dragElement(this.access, target.access, options);
   }

@@ -11,7 +11,7 @@ import { cookiesOf } from "./storage-state.js";
 import { loadStorageState } from "../config/storage-state-file.js";
 import type { StorageState } from "../types/use.js";
 
-/** The `use` options a browser applies to its contexts and pages, by what each browser can do (see the wiki's support matrix) */
+/** The `use` options a browser applies to its contexts and pages, by what each browser can do (see the guide "Browsers") */
 export class UseApplier {
   private readonly state: StorageState | undefined;
   private readonly chrome: boolean;

@@ -1,6 +1,6 @@
 # SAMURAI for coding agents
 
-A short guide for an AI coding agent that writes or runs tests with `@revektory/samurai-framework`. It describes what the package does today; the full guides are in the [wiki](https://github.com/degrootsam/samurai-framework/wiki).
+A short guide for an AI coding agent that writes or runs tests with `@revektory/samurai-framework`. It describes what the package does today; the full guides are at [docs.samuraitesting.com](https://docs.samuraitesting.com/llms.txt).
 
 ## The project
 

@@ -121,21 +121,20 @@ describe("the command line", () => {
   });
 });
 
-describe("the reference pages", () => {
-  for (const page of ["guides/reference/cli.md", "wiki/Command-line.md"])
-    it(`${page} names every command and its flags`, () => {
-      const text = readFileSync(page, "utf8");
-      for (const name of NAMES) {
-        const start = text.search(new RegExp(`^## \`samurai ${name}\\b`, "m"));
-        assert.notEqual(start, -1, `${page} has no "## samurai ${name}"`);
-        const rest = text.slice(start + 3);
-        const end = rest.search(/^## /m);
-        const section = end === -1 ? rest : rest.slice(0, end);
-        for (const flag of flagsOf(name))
-          assert.ok(
-            section.includes(flag),
-            `${page}: the section of samurai ${name} does not name ${flag}`,
-          );
-      }
-    });
+describe("the reference page", () => {
+  it("names every command and its flags", () => {
+    const text = readFileSync("guides/reference/cli.md", "utf8");
+    for (const name of NAMES) {
+      const start = text.search(new RegExp(`^## \`samurai ${name}\\b`, "m"));
+      assert.notEqual(start, -1, `cli.md has no "## samurai ${name}"`);
+      const rest = text.slice(start + 3);
+      const end = rest.search(/^## /m);
+      const section = end === -1 ? rest : rest.slice(0, end);
+      for (const flag of flagsOf(name))
+        assert.ok(
+          section.includes(flag),
+          `cli.md: the section of samurai ${name} does not name ${flag}`,
+        );
+    }
+  });
 });
