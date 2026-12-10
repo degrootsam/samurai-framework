@@ -1,6 +1,6 @@
 ---
 title: "Pages and navigation"
-description: "Open pages, wait, take screenshots and handle dialogs"
+description: "Navigation, waiting, viewport, screenshots, PDF, dialogs, downloads, file uploads and extra tabs"
 ---
 
 Everything here is on `page` (the fixture), `browser` or a browser context. `page.close()` closes the tab; calls on a page that was closed throw `page closed`.

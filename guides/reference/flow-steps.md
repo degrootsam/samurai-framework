@@ -1,6 +1,6 @@
 ---
 title: "Flow steps"
-description: "The steps of a flow, and your own"
+description: "The built-in steps of a flow, and your own with defineStep"
 ---
 
 A flow step is one node with one way in and one way out. You describe it once with

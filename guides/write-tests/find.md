@@ -1,6 +1,6 @@
 ---
 title: "Find elements"
-description: "Point at the button, field or text a test needs"
+description: "Locators and selectors: by role, label, text, test id, CSS or XPath, with filters and fallbacks"
 ---
 
 A locator describes how to find an element. It is lazy: nothing is searched when you create one, and the search is repeated on every action, so a locator keeps working when the page re-renders.

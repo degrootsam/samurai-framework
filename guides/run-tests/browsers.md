@@ -1,6 +1,6 @@
 ---
 title: "Browsers"
-description: "Choose, install and manage browsers"
+description: "Firefox and Chrome: install them, choose them, run headless, and what each supports"
 ---
 
 Tests run in Firefox, Chrome or both. The framework downloads the browsers itself, so every computer tests with the same version.

@@ -1,6 +1,6 @@
 ---
 title: "Check results"
-description: "Check what is on the page"
+description: "Assertions on visibility, text, values, counts, URLs and titles, which retry until they pass"
 ---
 
 `expect(...)` has three forms, chosen by what you pass in: a locator, the page, or a plain value.

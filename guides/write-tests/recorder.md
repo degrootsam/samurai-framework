@@ -1,6 +1,6 @@
 ---
 title: "Recorder"
-description: "Record a test, and what each control does"
+description: "The recorder: its toolbar, assertions, files, and the code it writes"
 ---
 
 Record a test by using your site. The recorder writes each action as a step in an ordinary spec file.

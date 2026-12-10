@@ -1,6 +1,6 @@
 ---
 title: "Flows"
-description: "Chain tests with conditions and variables"
+description: "Chain tests into a graph with conditions, variables and parallel branches; its steps are in Flow steps"
 ---
 
 A flow is a graph of nodes that runs tests, groups of tests and a few helper steps in an order you draw: run the login test, wait, branch on a variable, run the checkout group. Flows are edited in the Samurai app and run by the framework, on your machine or in CI, with `samurai flow`.

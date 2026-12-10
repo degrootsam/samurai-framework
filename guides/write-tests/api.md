@@ -1,6 +1,6 @@
 ---
 title: "API requests"
-description: "Call an API from a test"
+description: "HTTP requests from a test, sharing cookies with the page"
 ---
 
 An `APIRequestContext` sends HTTP requests from the test, without the browser rendering anything: log in through the API, set test data up, check a backend. It runs on Node's `http` and `https` and has no dependencies. There are three ways to get one:

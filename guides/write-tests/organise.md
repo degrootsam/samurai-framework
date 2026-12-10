@@ -1,6 +1,6 @@
 ---
 title: "Organise tests"
-description: "Files, groups, steps, inputs and outputs, and skipping tests"
+description: "Test files, describe groups, serial mode, steps, inputs and outputs, and skip or only"
 ---
 
 A test is a function in a file that ends in `.spec.ts`. This page covers how to group tests, skip some and pass values between them.

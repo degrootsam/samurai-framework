@@ -1,6 +1,6 @@
 ---
 title: "In CI"
-description: "Run tests on every change"
+description: "GitHub Actions and other CI: the commands, caching the browsers, secrets and exit codes"
 ---
 
 Run your tests on every change. A pipeline needs three things: the dependencies, the browser, and the secrets your tests read.

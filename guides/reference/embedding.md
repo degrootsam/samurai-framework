@@ -1,6 +1,6 @@
 ---
 title: "Embedding in your own app"
-description: "Use the framework from code"
+description: "The TypeScript API for your own program: run tests, follow events, and read and edit specs as steps"
 ---
 
 Use the framework from your own program, such as a script, a CI tool or an editor.

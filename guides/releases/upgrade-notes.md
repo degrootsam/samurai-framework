@@ -1,6 +1,6 @@
 ---
 title: "Upgrade notes"
-description: "What to change when you update"
+description: "What to change in your project when you update"
 ---
 
 Updating a project? Read the notes from your version up to the newest. A version that is not here needs no changes.

@@ -1,6 +1,6 @@
 ---
 title: "Come from Playwright"
-description: "Bring the tests you already have"
+description: "Playwright's config, test API and locators mapped to SAMURAI, and what has no equivalent"
 ---
 
 SAMURAI is not a copy of Playwright, but its test API is close enough that most specs port with few edits. This page maps a Playwright project to a SAMURAI one and lists what has no equivalent. The one structural difference is `projects`: SAMURAI has no `projects` matrix. You translate each Playwright project by hand into a [group](/framework/reference/configuration/#groups) with its own [`use`](/framework/reference/configuration/#group-use) and `browsers`.

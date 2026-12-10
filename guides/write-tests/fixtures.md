@@ -1,6 +1,6 @@
 ---
 title: "Fixtures and hooks"
-description: "Share set-up between tests"
+description: "Fixtures, beforeEach and afterEach hooks, and browser options such as locale and colour scheme"
 ---
 
 A fixture gives a test something it needs, such as the page or a signed-in user, and cleans it up afterwards. A hook runs code before or after tests.

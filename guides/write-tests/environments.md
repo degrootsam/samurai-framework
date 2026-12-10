@@ -1,6 +1,6 @@
 ---
 title: "Environments and secrets"
-description: "Run the same tests on staging, with passwords kept out of your code"
+description: "A base URL and variables per environment, and secrets that are masked in logs and reports"
 ---
 
 One spec runs against several targets (local, staging, production) by choosing an environment when you start the run.

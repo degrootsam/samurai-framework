@@ -1,6 +1,6 @@
 ---
 title: "Configuration"
-description: "Every option of samurai.config.ts"
+description: "Every option of samurai.config.ts, with its default"
 ---
 
 Configuration lives in `samurai.config.ts` in the folder you run from. It exports `defineConfig({...})` as the default export; the file is read when the run starts.

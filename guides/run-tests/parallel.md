@@ -1,6 +1,6 @@
 ---
 title: "Parallel runs and retries"
-description: "Run tests side by side, over machines, and again when they fail"
+description: "Workers, sharding over machines, retries and flaky tests"
 ---
 
 Tests run side by side in worker processes, so a suite finishes sooner. A failing test can be run again by itself.

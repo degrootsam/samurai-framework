@@ -1,6 +1,6 @@
 ---
 title: "MCP server"
-description: "Let your AI assistant write and run tests"
+description: "Connect Claude Code, Cursor or another MCP client: it explores your site, writes tests and runs them"
 ---
 
 Connect an AI assistant such as Claude Code or Cursor to your project. It explores your site in a real browser, writes the tests and runs them. The connection is the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), and `samurai mcp` is the server.

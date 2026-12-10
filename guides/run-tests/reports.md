@@ -1,6 +1,6 @@
 ---
 title: "Reports"
-description: "What a run writes down"
+description: "The JSON report of a run, its events, screenshots and page logs"
 ---
 
 Every run prints its results and writes a full report to `result/report.json`.

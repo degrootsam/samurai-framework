@@ -1,6 +1,6 @@
 ---
 title: "Debug a failing test"
-description: "Find out why a test fails"
+description: "Find out why a test fails: its message, a screenshot, the page log and the timeouts"
 ---
 
 Start with the message of the failing test. It says what was expected and what the page showed.

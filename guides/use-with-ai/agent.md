@@ -1,6 +1,6 @@
 ---
 title: "AI agent"
-description: "Describe a goal and get a test"
+description: "Generate a test from a goal, plan one first or continue one, with your own AI model"
 ---
 
 Describe a goal, and the agent writes the test. It drives a real browser, explains what it does, asks when it is unsure and leaves an ordinary spec file for you to review and keep.

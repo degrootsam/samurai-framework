@@ -1,6 +1,6 @@
 ---
 title: "Network"
-description: "Wait for traffic, and mock or block it"
+description: "Wait for requests and responses, and mock, block or change network traffic"
 ---
 
 The framework follows every request of a page from the moment it opens (config `network.track`, on by default). That powers waiting for traffic, mocking, and reading responses.

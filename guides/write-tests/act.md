@@ -1,6 +1,6 @@
 ---
 title: "Act on elements"
-description: "Click, type, choose, drag and read"
+description: "Click, type, press keys, select, check, hover and drag, with auto-waiting; read what an element shows"
 ---
 
 Click, type, choose and drag on the elements you [found](/framework/write-tests/find/), or read what they show.

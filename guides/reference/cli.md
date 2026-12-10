@@ -1,6 +1,6 @@
 ---
 title: "Command line"
-description: "Every command and option"
+description: "Every samurai command and option, and the exit codes"
 ---
 
 The package installs a `samurai` command. Run it in the project folder, the one holding `samurai.config.ts`.

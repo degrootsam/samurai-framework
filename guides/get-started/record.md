@@ -1,6 +1,6 @@
 ---
 title: "Record a test"
-description: "Click through your site and get a test"
+description: "Record a test by clicking through your site"
 ---
 
 The recorder opens your site in a browser and writes a test while you use it. You need a project first: see [Install and run a first test](/framework/get-started/install/).

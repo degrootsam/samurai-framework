@@ -1,6 +1,6 @@
 ---
 title: "Install and run a first test"
-description: "Make a project and run its example test"
+description: "Install, make a project with samurai init and run its example test"
 ---
 
 Install SAMURAI, run a first test and write one for your own site. You need [Node.js](https://nodejs.org) 24 or newer.
