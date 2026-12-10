@@ -10,7 +10,7 @@ const LIMIT_MS = 3000;
 
 /** Whether failed tests leave evidence behind: the environment says so, which the run's workers inherit */
 export const keepsEvidence = (): boolean =>
-  process.env.SAMURAI_FAILURE_EVIDENCE === "1";
+  ["1", "text"].includes(process.env.SAMURAI_FAILURE_EVIDENCE ?? "");
 
 async function capture(
   page: Page,
@@ -32,8 +32,9 @@ async function capture(
   const evidence: TestFailureEvidence = {
     page: await save("page.txt", masked),
   };
-  // A secret's value is on the page in plain sight: a picture would show it
-  if (masked !== text) return evidence;
+  // No picture was asked for, or it would show a secret's value that is on the page in plain sight
+  if (masked !== text || process.env.SAMURAI_FAILURE_EVIDENCE === "text")
+    return evidence;
   try {
     evidence.screenshot = await save(
       "page.png",

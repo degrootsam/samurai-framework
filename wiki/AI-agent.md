@@ -346,6 +346,27 @@ With `liveView`, the tools (all but `finish` and `ask`) take an optional `note`:
 - Never a secret: the prompt tells the agent so, and the run removes the value of every secret it holds (and, for `act` with `fill`, the typed text) from the note before it is sent.
 - Without `liveView` the tools have no `note` and no `narration` is sent, so existing callers and the command line are unchanged.
 
+## Why a test failed
+
+`explainFailure` asks a model why a failed test failed. It opens no browser and runs nothing: the model reads only what you give it.
+
+```ts
+import { explainFailure } from "@revektory/samurai-framework/agent";
+
+const result = await explainFailure({
+  model,
+  test: {
+    name: "checkout > pays",
+    error: "getByTestId('pay-btn') matched 0 elements within 5000 ms",
+    page, // the page as text when it failed: the result's evidence
+    console: ["POST /api/checkout answered 500"],
+  },
+});
+if (result.ok) console.log(result.explanation.verdict, result.explanation.text);
+```
+
+`explanation` holds a `verdict` (`app`, `test`, `environment` or `unknown`), a `text` of a few sentences, and the `evidence` it was told from. A model that fails is a result too: `{ ok: false, error }`.
+
 ## Safety rules
 
 - **The agent sees secret names, never values.** `useSecret(NAME)` fills the focused field with `secrets.NAME`, resolved locally, only for the secrets you allowed, and the spec gets `fill(secrets.NAME)`. The value is in no tool result, event or file, and it is masked if it shows up anywhere.
