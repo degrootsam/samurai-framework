@@ -1,3 +1,32 @@
+## 0.24.0 (2026-12-10)
+
+### 🚀 Features
+
+- **framework:** let the agent repair a step of an existing test
+- **web:** say more in the docs site's llms.txt
+- **web:** send people to the docs site
+- **framework:** report the steps that needed a fallback locator
+- **framework:** explain why a test failed
+- **framework:** say which step the test the agent wrote is at, and ask before running it
+- **framework:** run the test the agent wrote and let it repair a failure
+- **framework:** give coding agents the evidence of a failed test and a skill
+- ⚠️ **framework:** keep the agent's thinking, show page changes and guard secrets
+
+### 🩹 Fixes
+
+- **framework:** count every step of a test that was continued in its middle
+
+### ⚠️ Breaking Changes
+
+- **framework:** keep the agent's thinking, show page changes and guard secrets
+  the MCP tool use_secret types only into password, one-time-code
+  and card fields and the --secret-field ones; the agent asks the person before it
+  types a secret into any other field or on a site allowed during the run.
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.23.1 (2026-12-10)
 
 ### 🚀 Features
