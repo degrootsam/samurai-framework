@@ -2,7 +2,7 @@ import { flagGrants, withConfigGrants } from "./ai-grants.js";
 import { askEnvironment, showSame } from "./ask.js";
 import { parseRunnerFlags, parseRunOverrides } from "./args.js";
 import type { ParsedCommandLine } from "./parse.js";
-import type { AgentResult, AgentSession } from "../agent/index.js";
+import type { AgentEvent, AgentResult, AgentSession } from "../agent/index.js";
 import type { Io } from "./io.js";
 
 /** The agent entry, loaded when `generate` or `plan` runs: it needs the optional packages `ai` and `zod` */
@@ -121,6 +121,21 @@ function summaryOf(args: unknown): string {
   return text.length > 100 ? `${text.slice(0, 99)}…` : text;
 }
 
+type VerifyEvent = Extract<AgentEvent, { type: "verify" }>;
+
+function verifyLine({ state, run, of, error, step }: VerifyEvent): string {
+  switch (state) {
+    case "running":
+      return `  > Running the test${run > 1 ? ` again (${run} of ${of})` : ""}\n`;
+    case "passed":
+      return "  > It passes\n";
+    case "failed":
+      return `  > It fails${step === undefined ? "" : ` at step ${step}`}: ${error ?? ""}\n`;
+    case "not-run":
+      return `  > It could not be run: ${error ?? ""}\n`;
+  }
+}
+
 /**
  * Prints a run's events (or each as a JSON line) and answers its questions in the terminal. Returns the exit code:
  * 0 for a run that finished, 1 for any other end. `summarise` prints the closing text of the command.
@@ -148,6 +163,9 @@ export async function followRun(
           io.out(
             `  ${event.event.op === "insert" ? "+" : "~"} ${event.code}\n`,
           );
+        break;
+      case "verify":
+        if (!json) io.out(verifyLine(event));
         break;
       case "plan-step":
         if (!json) io.out(`  + ${event.n}. ${event.text}\n`);

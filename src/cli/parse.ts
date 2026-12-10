@@ -31,7 +31,7 @@ export function commandValues(command: Command): CommandValues {
   const values: Record<string, unknown> = {};
   for (const name of FLAG_NAMES) {
     const value = given[flagOptions(name)[0]!.attributeName()];
-    if (name === "no-input") {
+    if (name.startsWith("no-")) {
       // commander reads `--no-input` as `input: false`
       if (value === false) values[name] = true;
     } else if (value !== undefined) values[name] = value;

@@ -15,7 +15,7 @@ type Series = "snapshot" | "screenshot";
 type Item = { series: Series; message: number; part: number };
 
 /** Tools whose answer may carry the whole page */
-const PAGE_TOOLS = new Set(["act", "navigate"]);
+const PAGE_TOOLS = new Set(["act", "navigate", "rewind"]);
 
 /** A tool's text without the page it carried: what was done stays, the page goes */
 function withoutPage(text: string): string {

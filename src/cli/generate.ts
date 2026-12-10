@@ -66,6 +66,7 @@ export async function generateCommand(
     model,
     goal: about,
     file,
+    verify: values["no-verify"] !== true,
     ...(test !== undefined && { test }),
     ...(continueAt !== undefined && { continueAt }),
     ...(create !== undefined && { create }),
@@ -122,6 +123,28 @@ function readPlanFlag(
   }
 }
 
+/** What running the test showed, in a sentence; undefined when it was not run */
+function verdictLine({ verdict }: AgentResult): string | undefined {
+  if (!verdict) return undefined;
+  const repaired =
+    verdict.repairs === 0
+      ? ""
+      : `, after ${verdict.repairs === 1 ? "1 repair" : `${verdict.repairs} repairs`}`;
+  const where = verdict.step === undefined ? "" : ` at step ${verdict.step}`;
+  switch (verdict.status) {
+    case "passed":
+      return `The test was run and passes${repaired}.`;
+    case "not-run":
+      return `The test could not be run: ${verdict.error ?? "unknown error"}`;
+    case "app":
+      return `The test fails${where}, and the agent thinks the application is wrong: ${verdict.error ?? ""}`;
+    case "check":
+      return `The test fails${where}, and the agent thinks a check it wrote is wrong: ${verdict.error ?? ""}`;
+    case "failed":
+      return `The test still fails${where}${repaired}: ${verdict.error ?? ""}`;
+  }
+}
+
 function summarise(io: Io, result: AgentResult): void {
   const base = `"${result.test}" has ${result.steps} ${result.steps === 1 ? "step" : "steps"} in ${result.file}.`;
   if (result.reason === "error")
@@ -134,7 +157,9 @@ function summarise(io: Io, result: AgentResult): void {
     io.out(
       `Set ${result.secrets.map((name) => `SAMURAI_SECRET_${name}`).join(", ")} (environment variable or .env.<environment>) before running it.\n`,
     );
+  const ran = verdictLine(result);
+  if (ran) io.out(`${ran}\n`);
   io.out(
-    `${result.tokens} tokens used. Review the steps before you run the test.\n`,
+    `${result.tokens} tokens used. Review the steps${ran ? "" : " before you run the test"}.\n`,
   );
 }

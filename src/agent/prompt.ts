@@ -17,6 +17,8 @@ export interface PromptInput {
   hasContinue?: boolean;
   /** The number of steps of the plan the run follows, when they can be read: the agent reports each with `planStep` */
   planSteps?: number;
+  /** `finish` runs the test first, and a test that fails is repaired */
+  verifies?: boolean;
   /** The tools take an optional `note`: a short sentence for the person watching */
   narrate?: boolean;
 }
@@ -114,6 +116,14 @@ The goal comes with a plan, written earlier by another agent from the pages it s
     sections.push(
       `## Reporting the plan's step
 The plan has ${input.planSteps} numbered steps. Call planStep(step) with the plan's own step number (1 to ${input.planSteps}) when you start working on that step, before its first act or navigate, and again for the next one. It changes nothing in the test; it only tells the person where you are. Report the step you are on, not one you skip ahead to, and never invent a number: a number outside the plan is ignored.`,
+    );
+  if (input.verifies)
+    sections.push(
+      `## The test is run before you are done
+finish runs the test once in a fresh browser, as a new visitor. If it fails you are told where and why. Find out whether the test or the application is wrong before you change anything.
+- The test is wrong: rewind to the step to write again from, do it differently, call finish.
+- The application is wrong, or a check you wrote expects the wrong thing: call finish with wrong, and say in the summary what you expected and what you saw.
+- Never remove or change a check to make the test pass.`,
     );
   if (input.narrate) sections.push(NARRATION_RULES);
   if (input.hasContinue)

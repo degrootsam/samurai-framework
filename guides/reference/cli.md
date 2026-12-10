@@ -232,6 +232,7 @@ The goal names the new spec file (`<srcDir>/<slug-of-goal>.spec.ts`, with `-2`, 
 | `--plan <plan.md>`                                         | A plan from `samurai plan`: followed, but each step is checked on the live page; the test gets a `plan` annotation naming the file                                               |
 | `-u`, `--url <url>`                                        | Page to start on (default: the environment's `baseURL`)                                                                                                                          |
 | `--model <provider:name>`                                  | `anthropic`, `openai` or `openai-compatible`; default `SAMURAI_AI_MODEL`, then `ai.model`                                                                                        |
+| `--no-verify`                                              | Do not run the test once it is written; see [The test is run](/framework/use-with-ai/agent/#the-test-is-run)                                                                     |
 | `--max-steps <n>`                                          | Most model calls (default 40)                                                                                                                                                    |
 | `--yes-origin <origin>`                                    | A site the agent may open without asking, besides `ai.origins`. Repeatable                                                                                                       |
 | `--secret <NAME>`                                          | A secret the agent may type, besides `ai.secrets`; it never sees the value. Repeatable                                                                                           |
@@ -359,7 +360,7 @@ At a terminal it asks for the folder and the address of the site to test, and th
 | `.mcp.json`                          | Connects Claude Code to the [MCP server](/framework/use-with-ai/mcp-server/)                                    |
 | `.claude/skills/`, `.agents/skills/` | The `samurai-tests` [skill](/framework/use-with-ai/mcp-server/#the-skill)                                       |
 
-Without a person to ask, it only writes the files and prints what to run next. In a folder that has a `package.json` already, that includes adding the framework and `tsx` to it. It uses the package manager it was started with (npm, pnpm, yarn or bun).
+Without a person to ask, it only writes the files and prints what to run next. In a folder that has a `package.json` already, that includes adding the framework, `tsx` and what the MCP server needs to it. It uses the package manager it was started with (npm, pnpm, yarn or bun).
 
 ## `samurai migrate [folder]`
 

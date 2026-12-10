@@ -102,6 +102,11 @@ export const FLAGS = {
     kind: "value",
     help: "a plan from samurai plan to follow",
   },
+  "no-verify": {
+    usage: "--no-verify",
+    kind: "switch",
+    help: "do not run the test once it is written (it is run, and repaired when it fails)",
+  },
   out: {
     usage: "--out <plan.md>",
     kind: "value",

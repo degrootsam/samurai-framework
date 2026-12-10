@@ -6,8 +6,8 @@ import type {
   TestFailureEvidence,
   TestLogEntry,
 } from "../types/test.js";
-import type { RunEvent } from "../runner/reporter.js";
-import { toPosix } from "../runner/groups.js";
+import type { RunEvent } from "./reporter.js";
+import { toPosix } from "./groups.js";
 
 /** One test of a run as `run_tests` reports it */
 interface ReportedTest {

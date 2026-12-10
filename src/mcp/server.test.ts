@@ -5,7 +5,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { startOf } from "./browser-session.js";
 import { OriginPolicy } from "../agent/tools/origins.js";
 import { createMcpServer } from "./server.js";
-import type { RunSamurai } from "./samurai-process.js";
+import type { RunSamurai } from "../runner/samurai-process.js";
 
 const calls: { args: string[]; cwd: string }[] = [];
 let answer = { code: 0 as number | null, stdout: "[]", stderr: "" };

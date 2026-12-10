@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import type Page from "../browser/page.js";
+import type { RunSamurai } from "../runner/samurai-process.js";
 import { resetSecrets } from "../config/mask.js";
 import { startAgent } from "../agent/run.js";
 import type {
@@ -90,6 +91,7 @@ export function agentRunFixture(port: number) {
     extra: Partial<AgentOptions> = {},
     on?: (event: AgentEvent, session: () => AgentSession) => void,
     onPage?: (page: Page) => void,
+    runSamurai?: RunSamurai,
   ) {
     const dir =
       extra.projectDir ?? mkdtempSync(path.join(os.tmpdir(), "agent-run-"));
@@ -118,7 +120,10 @@ export function agentRunFixture(port: number) {
     // Continuing an existing test names it instead of creating one
     if (extra.test !== undefined && extra.create === undefined)
       delete options.create;
-    session = startAgent(options, onPage ? { onPage } : {});
+    session = startAgent(options, {
+      ...(onPage && { onPage }),
+      ...(runSamurai && { runSamurai }),
+    });
     const file = path.join(dir, relative);
     const steps = () =>
       parseSpec(readFileSync(file, "utf8"))[0]!.steps.map(({ step }) => step);

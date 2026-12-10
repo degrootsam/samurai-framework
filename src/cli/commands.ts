@@ -100,7 +100,7 @@ Exit code: 0 when the agent finished, 1 when it stopped early or failed, 2 for a
   generate: {
     summary: "let an AI agent write a test, from a goal or a plan file",
     usage: '["goal" | <plan.md>] [options]',
-    flags: ["file", "new", "test", "at", "plan", ...AGENT],
+    flags: ["file", "new", "test", "at", "plan", "no-verify", ...AGENT],
     older: ["continue-at"],
     help: {
       file: "the spec file to write into (default: named after the goal)",

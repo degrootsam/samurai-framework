@@ -57,7 +57,7 @@ export class StepRecorder {
   private readonly writer: SpecWriter;
   private steps: number;
   /** Steps the test had before the agent wrote any: `undo` never goes below them */
-  private readonly first: number;
+  public readonly first: number;
   /** What the test declared before the agent wrote anything: `undo` leaves these */
   private readonly declared: Declared;
   private readonly testIndex: number;
@@ -114,6 +114,50 @@ export class StepRecorder {
   /** Steps in the test now */
   public get count(): number {
     return this.steps;
+  }
+
+  /** The spec as it is now */
+  public get source(): string {
+    return this.writer.rewrite((source) => source);
+  }
+
+  private parsed() {
+    return parseSpec(this.source)[this.testIndex]!.steps;
+  }
+
+  /** All the test's steps now, the ones after the agent's included */
+  public all(): Step[] {
+    return this.parsed().map(({ step }) => step);
+  }
+
+  /** The steps up to where the agent writes the next one */
+  public upToOwn(): Step[] {
+    return this.all().slice(0, this.steps);
+  }
+
+  /** The steps the agent wrote */
+  public written(): Step[] {
+    return this.upToOwn().slice(this.first);
+  }
+
+  /** The 1-based number of the step on `line` (1-based) of the spec, undefined when there is none */
+  public stepAt(line: number | undefined): number | undefined {
+    if (line === undefined) return undefined;
+    const { source } = this;
+    const lineOf = (offset: number) =>
+      source.slice(0, offset).split("\n").length;
+    const found = this.parsed().findIndex(
+      ({ start, end }) => lineOf(start) <= line && line <= lineOf(end),
+    );
+    return found < 0 ? undefined : found + 1;
+  }
+
+  /** Puts the spec back to `source`, a version of it from this run */
+  public restore(source: string): void {
+    const before = this.parsed().length;
+    this.writer.rewrite(() => source);
+    this.steps += this.parsed().length - before;
+    this.normaliser = this.fresh();
   }
 
   /** The events written so far */

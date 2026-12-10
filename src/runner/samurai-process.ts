@@ -12,7 +12,12 @@ interface CommandOutput {
 /** Runs one `samurai` command (`list`, `run`) in the project folder and collects what it prints */
 export type RunSamurai = (
   args: string[],
-  options: { cwd: string; signal: AbortSignal },
+  options: {
+    cwd: string;
+    signal: AbortSignal;
+    /** On top of this process's environment */
+    env?: Record<string, string>;
+  },
 ) => Promise<CommandOutput>;
 
 /** This package's own binary: it hands the command to the project's copy of the framework when it has one */
@@ -22,11 +27,16 @@ const BIN = fileURLToPath(new URL("../../bin/samurai.mjs", import.meta.url));
  * The command in a child process, never in this one: stdout here is the MCP protocol, which a spec's
  * `console.log` must not reach, and a fresh process imports the specs and their helpers as they are now
  */
-export const runSamurai: RunSamurai = (args, { cwd, signal }) =>
+export const runSamurai: RunSamurai = (args, { cwd, signal, env }) =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [BIN, ...args], {
       cwd,
-      env: { ...process.env, NO_COLOR: "1", SAMURAI_FAILURE_EVIDENCE: "1" },
+      env: {
+        ...process.env,
+        NO_COLOR: "1",
+        SAMURAI_FAILURE_EVIDENCE: "1",
+        ...env,
+      },
       stdio: ["ignore", "pipe", "pipe"],
       signal,
       killSignal: "SIGTERM",

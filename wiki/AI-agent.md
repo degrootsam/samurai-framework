@@ -67,6 +67,7 @@ samurai generate "sign in as the owner and check the dashboard"
 | `--plan <plan.md>`                           | A plan from [`samurai plan`](#planning-a-test): the agent follows it and checks each step on the live page                                                      |
 | `--url <url>`                                | Where the browser starts. Default: the environment's base URL                                                                                                   |
 | `--model <provider:name>`                    | See above                                                                                                                                                       |
+| `--no-verify`                                | Do not run the test once it is written; see [The test is run](#the-test-is-run)                                                                                 |
 | `--max-steps <n>`                            | Most model calls in the run (default 40)                                                                                                                        |
 | `--yes-origin <origin>`                      | A site the agent may open without asking. Repeatable                                                                                                            |
 | `--secret <NAME>`                            | A secret the agent may type (it never sees the value). Repeatable                                                                                               |
@@ -127,6 +128,14 @@ Every tool checks its arguments and answers with one sentence the model can act 
 - a step is written **only after the action worked**, one edit at a time, so the spec file is valid after every call and stopping at any moment leaves a usable test;
 - the agent cannot write a `custom` statement, `setInputFiles`, `dropFiles` or `saveOutput` steps: there is no tool for them. Asked for one, it says so and tells you to add that step in the editor.
 - tool calls run **one at a time**, in the order the model made them, even when it asks for several in one turn: they share one page and one spec file, so two actions never race each other.
+
+## The test is run
+
+When the agent says it is done, SAMURAI runs the test once in a fresh browser, with the project's own `samurai run`. If it fails, the agent gets the error, the step and the page at that moment, goes back to the step it has to write again, and the test is run again, at most three times in all. `samurai generate` does this unless you give `--no-verify`; in code it is `verify: true` (or `{ repairs: 1 }`) in the options of `runAgent`.
+
+**A repair never makes the test ask for less.** A check that was in the test when it failed has to be there in the same words when the agent finishes: SAMURAI refuses to end the run otherwise. When the agent thinks the application is wrong, or a check it wrote is, it leaves the test failing and says so.
+
+The result's `verdict` tells how it ended: `status` is `passed`, `failed`, `app` (the agent thinks the application is wrong), `check` (one of its checks), or `not-run`; with `repairs`, the `error` and the `step`. A run that ends in the middle of a repair leaves the test as it was when it ran.
 
 ## Continuing a test
 
@@ -283,6 +292,7 @@ A running session (`runAgent` returns it at once) can be controlled:
 | `replay`                | Continue mode: step `n` of `total` is being replayed, with its statement (nothing is written for it)                                                                                       |
 | `plan-step`             | `samurai plan` only: the number and text of a step written to the plan file (no `step` events in a planning run)                                                                           |
 | `question`              | An `id`, the question and optional answers; in a planning run a `send` field when it asks about a held request (see [the planner asks before it sends](#the-planner-asks-before-it-sends)) |
+| `verify`                | The written test is being run (`state: \"running\"`) or how that went (`passed`, `failed`, `not-run`), with `run` and `of`, and for a failure the `error` and the `step`                   |
 | `usage`                 | Tokens of one model call: `inputTokens`, `outputTokens`, `totalTokens`, and `cachedInputTokens` when the provider reports input read from its cache                                        |
 | `frame`, `url`, `acted` | Only with `liveView`: see [Watching the agent](#watching-the-agent-the-live-view)                                                                                                          |
 | `narration`             | Only with `liveView`: `text`, `at`: the agent's own one-line comment, see [Narration](#narration)                                                                                          |

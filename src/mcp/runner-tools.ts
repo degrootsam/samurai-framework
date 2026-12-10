@@ -1,8 +1,8 @@
 import path from "node:path";
 import { z } from "zod";
 import type { McpOptions } from "./options.js";
-import { listReport, runReport } from "./run-report.js";
-import type { RunSamurai } from "./samurai-process.js";
+import { listReport, runReport } from "../runner/command-report.js";
+import type { RunSamurai } from "../runner/samurai-process.js";
 import {
   defineMcpTool,
   errorResult,

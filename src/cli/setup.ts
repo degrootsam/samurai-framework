@@ -1,3 +1,4 @@
+import { MCP_PACKAGES } from "./agent-files.js";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,6 +48,10 @@ function missingPackages(folder: string): string[] {
   return [
     ...(has(PACKAGE_NAME) ? [] : [`${PACKAGE_NAME}@${frameworkVersion()}`]),
     ...(has("tsx") ? [] : ["tsx"]),
+    // What the `.mcp.json` it wrote starts
+    ...Object.entries(MCP_PACKAGES).flatMap(([name, version]) =>
+      has(name) ? [] : [`${name}@${/\d+/.exec(version)![0]}`],
+    ),
   ];
 }
 

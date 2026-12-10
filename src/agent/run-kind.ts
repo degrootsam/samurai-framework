@@ -2,6 +2,8 @@ import type { Browser } from "../browser/browser.js";
 import type Page from "../browser/page.js";
 import type { PreparedRun } from "../runner/prepare-run.js";
 import type { SupportedBrowser } from "../types/browser.js";
+import type { RunSamurai } from "../runner/samurai-process.js";
+import type { Verifier } from "./verify/verifier.js";
 import type { PlanSendQuestion } from "./plan/send-question.js";
 import type { PromptInput } from "./prompt.js";
 import type { PersonRecording } from "./take-over.js";
@@ -33,6 +35,14 @@ interface ReplayInput {
   /** The value of a secret in the run's environment; read locally, never shown */
   secret(name: string): string | undefined;
   emit(event: AgentEvent): void;
+}
+
+/** What running the written test needs from the run, besides what replaying steps needs */
+interface VerifyInput extends Omit<ReplayInput, "emit"> {
+  run: RunSamurai;
+  browserName: SupportedBrowser;
+  environment: string | undefined;
+  signal: AbortSignal;
 }
 
 /** What setting up the test's fixtures needs from the run */
@@ -74,6 +84,13 @@ export interface RunKind<
   /** The page is open on `url`: a first step may be recorded */
   opened?(sink: S, url: string): void;
   tools(context: ToolContext, sink: S, options: O): AgentTool[];
+  /** Puts running the written work in front of `finish`; undefined when the run does not */
+  verifier?(
+    context: ToolContext,
+    sink: S,
+    options: O,
+    input: VerifyInput,
+  ): Verifier | undefined;
   prompt(input: PromptInput, options: O): string;
   /** The first message after the goal: the page as it is now, or that there is none */
   opening(options: O, first: string, sink: S): string;

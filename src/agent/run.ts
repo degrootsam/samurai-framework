@@ -7,6 +7,7 @@ import {
 } from "../recorder/session-browser.js";
 import { fixtureCatalog } from "../runner/fixture-registry.js";
 import { withProject } from "../runner/project.js";
+import { runSamurai, type RunSamurai } from "../runner/samurai-process.js";
 import { LiveView } from "./live-view.js";
 import { loadInstructions } from "./instructions.js";
 import { resolveLimits } from "./limits.js";
@@ -20,6 +21,7 @@ import { toSdkTools, type AiModule } from "./sdk-tools.js";
 import { AgentController } from "./session.js";
 import { Snapshotter } from "./snapshot.js";
 import { OriginPolicy } from "./tools/origins.js";
+import type { Verifier } from "./verify/verifier.js";
 import { withNotes } from "./tools/note.js";
 import { ACTION_TIMEOUT, type ToolContext } from "./tools/context.js";
 import type { PersonRecording } from "./take-over.js";
@@ -36,6 +38,8 @@ export interface RunDeps {
   importAi?: () => Promise<AiModule>;
   /** Called with the page once the browser is open (a test plays the person with it) */
   onPage?: (page: Page) => void;
+  /** Runs the project's `samurai` command, for `verify` */
+  runSamurai?: RunSamurai;
 }
 
 const NO_PAGE_OPENING = "No page is open yet: start with navigate.";
@@ -123,6 +127,7 @@ export function startAgent<
   const done: {
     steps?: S;
     summary?: string;
+    verifier?: Verifier;
     error?: string;
     refusal?: ModelRefusal;
     limit?: "step-limit" | "token-limit";
@@ -240,6 +245,16 @@ export function startAgent<
             controller.ask(question, choices, send),
           emit: (event) => controller.emit(event),
         });
+        const verifier = kind.verifier?.(context, steps, options, {
+          page,
+          variables: settings.variables,
+          secret: (name) => run.secrets.get(name),
+          run: deps.runSamurai ?? runSamurai,
+          browserName: prepared,
+          environment: options.environment,
+          signal: controller.signal,
+        });
+        if (verifier) done.verifier = verifier;
         const system = kind.prompt(
           {
             instructions: instructions.text,
@@ -255,10 +270,11 @@ export function startAgent<
           ? `The browser is open on ${current}. This is the page now:\n\n${maskText((await snapshots.take()).text)}`
           : undefined;
         const first = openingPage === undefined ? NO_PAGE_OPENING : "";
+        const own = kind.tools(context, steps, options);
         const tools = toSdkTools(
           ai,
           withNotes(
-            kind.tools(context, steps, options),
+            verifier?.wrap(own) ?? own,
             context,
             Boolean(options.liveView),
           ),
@@ -304,6 +320,8 @@ export function startAgent<
       await controller.settle();
       const steps = done.steps;
       const reason = endReason(controller, tally, done.limit, failed);
+      if (!tally.finished) done.verifier?.restore();
+      const verdict = done.verifier?.verdict;
       const summary = done.summary ?? (done.text.trim() || undefined);
       const ended: AgentResult = maskDeep({
         reason,
@@ -321,6 +339,7 @@ export function startAgent<
         file: steps?.file ?? kind.file(options),
         test: steps?.testName ?? "",
         steps: steps?.count ?? 0,
+        ...(verdict && { verdict }),
         secrets: steps ? kind.secrets(steps) : [],
         tokens: tally.tokens,
       });

@@ -75,7 +75,7 @@ export async function runLoop(input: LoopInput): Promise<LoopOutcome> {
     abortSignal: controller.signal,
     stopWhen: [
       ai.isStepCount(limits.maxSteps),
-      ai.hasToolCall("finish"),
+      () => tally.finished,
       () => tally.counted >= limits.maxTokens,
     ],
     prepareStep: async ({ messages }) => {

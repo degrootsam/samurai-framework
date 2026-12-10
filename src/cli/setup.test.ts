@@ -56,7 +56,7 @@ describe("samurai init", () => {
         const { out } = await init(dir, []);
         assert.match(
           out,
-          /npm install --save-dev @revektory\/samurai-framework@\d+\.\d+\.\d+\n/,
+          /npm install --save-dev @revektory\/samurai-framework@\d+\.\d+\.\d+ @modelcontextprotocol\/sdk@1 zod@4\n/,
         );
         assert.doesNotMatch(out, /cd |tsx@|-framework@\S+ tsx/);
       },
@@ -91,7 +91,7 @@ describe("samurai init", () => {
       assert.deepEqual(asked, []);
       assert.match(
         ran[0]!,
-        /^pnpm add -D @revektory\/samurai-framework@\S+ tsx$/,
+        /^pnpm add -D @revektory\/samurai-framework@\S+ tsx @modelcontextprotocol\/sdk@1 zod@4$/,
       );
     }));
 

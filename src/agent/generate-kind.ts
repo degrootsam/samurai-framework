@@ -5,7 +5,10 @@ import { StepRecorder } from "./recording.js";
 import type { RunKind } from "./run-kind.js";
 import { maskText } from "../config/mask.js";
 import { setUpPageFixtures } from "../runner/page-fixtures.js";
+import { DEFAULT_PORT } from "../runner/ports.js";
 import { ReplayError, replaySteps } from "./replay.js";
+import { runWritten } from "./verify/run-written.js";
+import { DEFAULT_REPAIRS, Verifier } from "./verify/verifier.js";
 import { stepToSource } from "../steps/emit.js";
 import { personRecording } from "./take-over.js";
 import { createTools } from "./tools/index.js";
@@ -98,12 +101,52 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       Object.assign(context, { showPage: true }),
       planStepCount(options.plan),
     ),
+  verifier: (context, steps, options, input) => {
+    if (!options.verify) return undefined;
+    const { page } = input;
+    return new Verifier({
+      context,
+      steps,
+      repairs:
+        (typeof options.verify === "object"
+          ? options.verify.repairs
+          : undefined) ?? DEFAULT_REPAIRS,
+      run: () =>
+        runWritten({
+          run: input.run,
+          file: steps.file,
+          testName: steps.testName,
+          browser: input.browserName,
+          port: (options.port ?? DEFAULT_PORT) + 1,
+          environment: input.environment,
+          signal: input.signal,
+        }),
+      replay: async (written) => {
+        // The test starts as a new visitor; one that is continued may start from its fixtures' session instead
+        if (!steps.continuing) {
+          await page.context().clearCookies();
+          await page
+            .evaluate("localStorage.clear(), sessionStorage.clear(), null")
+            .catch(() => undefined);
+        }
+        await replaySteps(page, written, {
+          timeout: REPLAY_TIMEOUT,
+          variables: input.variables,
+          secret: input.secret,
+          inputs: Object.fromEntries(
+            steps.inputs.map(({ name, default: value }) => [name, value]),
+          ),
+        });
+      },
+    });
+  },
   prompt: (input, options) =>
     buildSystemPrompt({
       ...input,
       ...(options.plan !== undefined && { hasPlan: true }),
       planSteps: planStepCount(options.plan),
       ...(options.continueAt !== undefined && { hasContinue: true }),
+      ...(options.verify && { verifies: true }),
     }),
   opening: (options, first, steps) => {
     const goal = `Goal: ${options.goal}\n\n`;

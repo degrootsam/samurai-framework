@@ -38,6 +38,20 @@ export type AgentEvent =
   | { type: "replay"; n: number; total: number; text: string }
   /** A planning run recorded step `n` of the plan file */
   | { type: "plan-step"; n: number; text: string }
+  /**
+   * Only with `verify`: the test the agent wrote is being run, for the `run`th time of at most `of`, or how that
+   * went. After `failed` the agent repairs it, unless it was the last run
+   */
+  | {
+      type: "verify";
+      state: "running" | "passed" | "failed" | "not-run";
+      run: number;
+      of: number;
+      /** With `failed`: the error. With `not-run`: why it could not run */
+      error?: string;
+      /** With `failed`: the 1-based number of the step it failed at, when known */
+      step?: number;
+    }
   | { type: "ended"; result: AgentResult }
   /**
    * Only with `liveView`: the page as the browser shows it now. Frames are not part of the recorded event log:
@@ -109,6 +123,21 @@ export interface LiveViewOptions {
   quality?: number;
 }
 
+/** What running the written test showed */
+export interface AgentVerdict {
+  /**
+   * `passed`, or `failed` in spite of the repairs (or the run ended before them). `app` and `check`: it failed and the
+   * agent thinks the application, or a check it wrote, is wrong. `not-run`: the test could not be run
+   */
+  status: "passed" | "failed" | "app" | "check" | "not-run";
+  /** How often the agent repaired the test and it was run again */
+  repairs: number;
+  /** The error of the last run that failed, or why it could not run */
+  error?: string;
+  /** The 1-based number of the step it failed at, when known */
+  step?: number;
+}
+
 export type AgentEndReason =
   | "finished"
   | "stopped"
@@ -141,6 +170,8 @@ export interface AgentResult {
   /** Full name of the test the steps went into */
   test: string;
   steps: number;
+  /** With `verify`: what running the test showed; absent when the run ended before it was run */
+  verdict?: AgentVerdict;
   /** Names the written steps read with `secrets.<NAME>` */
   secrets: string[];
   tokens: number;
@@ -195,6 +226,12 @@ export interface AgentOptions extends BaseAgentOptions {
    * Between 0 (nothing replayed, new steps go first) and the number of steps of the test.
    */
   continueAt?: number;
+  /**
+   * Run the test once the agent has written it, in a browser of its own, and let the agent repair it when it fails (at
+   * most `repairs` times, 2 by default): `verify` events and the result's `verdict` tell how that went. The test runs
+   * in a child process, through the project's `samurai` command. @default false
+   */
+  verify?: boolean | { repairs?: number };
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */
   plan?: string;
   /**
@@ -218,7 +255,7 @@ export interface PlanOptions extends BaseAgentOptions {
 }
 
 /** How a planning run ended: `file` is the plan, `steps` the plan steps */
-export type PlanResult = Omit<AgentResult, "test">;
+export type PlanResult = Omit<AgentResult, "test" | "verdict">;
 
 /** A planning run in progress; the same controls as an `AgentSession` */
 export type PlanSession = Omit<AgentSession, "result"> & {

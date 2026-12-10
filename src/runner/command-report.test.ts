@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { listReport, runReport, splitRunOutput } from "./run-report.js";
+import { listReport, runReport, splitRunOutput } from "./command-report.js";
 
 const line = (value: unknown) => JSON.stringify(value);
 

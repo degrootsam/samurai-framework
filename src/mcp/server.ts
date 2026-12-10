@@ -11,7 +11,7 @@ import { browserTools } from "./browser-tools.js";
 import { GUIDE, INSTRUCTIONS, readGuide } from "./guide.js";
 import type { McpOptions } from "./options.js";
 import { runnerTools } from "./runner-tools.js";
-import { runSamurai, type RunSamurai } from "./samurai-process.js";
+import { runSamurai, type RunSamurai } from "../runner/samurai-process.js";
 import { errorResult, type McpTool } from "./tool.js";
 
 /** What a server needs from outside, replaced in tests */
