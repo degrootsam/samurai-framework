@@ -59,6 +59,10 @@ export interface ToolContext {
   live?: LiveHooks;
   /** A secret was typed into a field the page shows in plain text: screenshots would show it */
   secretOnScreen: boolean;
+  /** `act` and `navigate` answer with what changed on the page */
+  showPage?: boolean;
+  /** What the person allowed `useSecret` in this run: a secret, the site and, for a plain field, the field */
+  allowedSecretUses?: Set<string>;
 }
 
 /** Time (ms) an action or an assertion of a run waits for the element */

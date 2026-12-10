@@ -100,7 +100,7 @@ test(
   "a secret in a visible field is masked in the next snapshot even when the caller did not mark it",
   OPTIONS,
   async () => {
-    const run = await setup();
+    const run = await setup({ answers: ["allow"] });
     await run.call("navigate", { url: "/" });
     await run.call("act", {
       kind: "click",
@@ -142,5 +142,48 @@ test(
 
     await page().evaluate("document.getElementById('key').value = ''");
     assert.equal((await run.call("screenshot", {})).ok, true);
+  },
+);
+
+test(
+  "a secret goes into a plain field only when the person allows it, asked once for each field",
+  OPTIONS,
+  async () => {
+    const run = await setup({ answers: ["deny", "allow"] });
+    await run.call("navigate", { url: "/" });
+    await run.call("act", {
+      kind: "click",
+      target: await run.ref(/\[(e\d+)\] textbox "Email"/),
+    });
+    const refused = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(refused.ok, false);
+    assert.match(text(refused), /did not allow the secret PASSWORD in textbox/);
+    assert.equal(await page().getByLabel("Email").inputValue(), "");
+    assert.match(
+      run.questions[0]!,
+      /type the secret PASSWORD into textbox "Email" on http.*not a password field\. Allow it\?/,
+    );
+    for (let i = 0; i < 2; i++)
+      assert.equal(
+        (await run.call("useSecret", { name: "PASSWORD" })).ok,
+        true,
+      );
+    assert.equal(run.questions.length, 2);
+  },
+);
+
+test(
+  "a secret is not typed on a site the person let the agent onto until they allow that too",
+  OPTIONS,
+  async () => {
+    const run = await setup({ answers: ["allow", "deny"] });
+    const opened = await run.call("navigate", { url: fx.otherOrigin() });
+    assert.equal(opened.ok, true, text(opened));
+    await page().evaluate(
+      "document.body.innerHTML = '<input type=password id=p>'; document.getElementById('p').focus()",
+    );
+    const refused = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(refused.ok, false);
+    assert.match(run.questions[1]!, /a site you allowed during this run/);
   },
 );

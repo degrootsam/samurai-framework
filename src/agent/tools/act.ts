@@ -3,6 +3,7 @@ import type { Observation } from "../../recorder/normalise.js";
 import type { Located } from "../snapshot.js";
 import { writtenText } from "../recording.js";
 import { leftAllowedOrigins } from "./origin-guard.js";
+import { pageAfter } from "./page-after.js";
 import { defineTool, type ToolContext } from "./context.js";
 
 const KINDS = [
@@ -24,6 +25,17 @@ const VALUE_OF: Partial<Record<Kind, string>> = {
   select: "the option's value or visible text",
   press: 'the key, for example "Enter" or "Control+A"',
 };
+
+/** The kinds that may change more of the page than the field they act on */
+const SHOWS_PAGE: ReadonlySet<Kind> = new Set<Kind>([
+  "click",
+  "dblclick",
+  "select",
+  "check",
+  "uncheck",
+  "hover",
+  "press",
+]);
 
 const PAST: Record<Kind, string> = {
   click: "Clicked",
@@ -125,7 +137,7 @@ export const act = defineTool({
   description:
     "Do one thing to an element of the latest snapshot: click, fill (type text), select (an option of a dropdown), " +
     "check, uncheck, hover, dblclick, clear or press (a key). Each success is written to the test as a step; " +
-    "a failure writes nothing. Take a new snapshot after the page changes.",
+    "a failure writes nothing. The answer says what changed on the page; take a snapshot when you need more of it.",
   inputSchema: z.object({
     kind: z.enum(KINDS),
     target: z
@@ -167,9 +179,10 @@ export const act = defineTool({
         context.steps.count !== undefined && { step: context.steps.count }),
       before: boxBefore,
     });
+    const after = SHOWS_PAGE.has(kind) ? await pageAfter(context) : "";
     return {
       ok: true,
-      message: `${PAST[kind]} ${located.ref} (${located.description}).${writtenText(events)}`,
+      message: `${PAST[kind]} ${located.ref} (${located.description}).${writtenText(events)}${after}`,
     };
   },
 });

@@ -366,6 +366,10 @@ Firefox 158.0 is not installed. Run: samurai browsers install firefox
 
 A run with no tests to run does not need a browser.
 
+### Upgrading to 0.24.0
+
+Secrets typed for an AI go only where secrets go. With `samurai mcp`, `use_secret` refuses a field that is not a password, one-time-code or card field: start the server with `--secret-field <css>` for each other field that takes one (an API key, a user name kept as a secret). With `samurai generate` and in the app the person is asked instead, once for each field (see [AI agent](AI-agent#safety-rules)).
+
 ### Upgrading to 0.23.0
 
 The package has a new name: `@revektory/samurai-framework` (it was `@itmetsam/samurai-framework`). The old name gets no new versions. Move a project with `npx -p @revektory/samurai-framework samurai migrate` in its folder, then install the dependencies again (see [Command line](Command-line#samurai-migrate-folder)). Embedders import the new name too; nothing else in the API changed.

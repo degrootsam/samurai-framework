@@ -187,3 +187,24 @@ test(
     );
   },
 );
+
+test(
+  "use_secret refuses a field that is not made for a secret, and says how to allow it",
+  OPTIONS,
+  async (t) => {
+    t.after(() => call("close_browser"));
+    const opened = await call("open_browser");
+    await call("act", {
+      kind: "click",
+      target: refOf(opened.text, /\[(e\d+)\] textbox "Email"/),
+    });
+    const refused = await call("use_secret", { name: "PASSWORD" });
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /--secret-field <css>/);
+    const clicked = await call("act", {
+      kind: "click",
+      target: refOf(opened.text, /\[(e\d+)\] button "Continue"/),
+    });
+    assert.match(clicked.text, /Spec code: .*[^]*\+ \[e\d+\] text "Sent"/);
+  },
+);

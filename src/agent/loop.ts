@@ -10,6 +10,8 @@ import type { AgentController } from "./session.js";
 export interface RunTally {
   modelCalls: number;
   tokens: number;
+  /** Tokens as the limit counts them: one read from the provider's cache is a tenth of one */
+  counted: number;
   finished: boolean;
 }
 
@@ -32,6 +34,12 @@ export interface LoopOutcome {
   /** The loop stopped because of a limit while the model still had work to do */
   limit?: "step-limit" | "token-limit";
 }
+
+/**
+ * How much of pages the conversation has moved on from may stay in it (characters, about 8,000 tokens). Removing
+ * them costs the model its earlier thinking and the provider's cache, so it is done now and then, not every call.
+ */
+export const STALE_PAGE_CHARS = 32_000;
 
 /**
  * The AI SDK's tool loop with SAMURAI's guards: model calls and tokens are counted after every step (and a
@@ -68,12 +76,13 @@ export async function runLoop(input: LoopInput): Promise<LoopOutcome> {
     stopWhen: [
       ai.isStepCount(limits.maxSteps),
       ai.hasToolCall("finish"),
-      () => tally.tokens >= limits.maxTokens,
+      () => tally.counted >= limits.maxTokens,
     ],
     prepareStep: async ({ messages }) => {
       await controller.gate();
       const pruned = pruneStalePages(messages, {
         openingPage: input.page !== undefined,
+        keepChars: STALE_PAGE_CHARS,
       });
       return {
         messages: isAnthropic(input.model)
@@ -85,15 +94,17 @@ export async function runLoop(input: LoopInput): Promise<LoopOutcome> {
       tally.modelCalls++;
       const inputTokens = step.usage.inputTokens ?? 0;
       const outputTokens = step.usage.outputTokens ?? 0;
-      tally.tokens += step.usage.totalTokens ?? inputTokens + outputTokens;
+      const total = step.usage.totalTokens ?? inputTokens + outputTokens;
+      const cached = step.usage.inputTokenDetails?.cacheReadTokens;
+      tally.tokens += total;
+      tally.counted += total - Math.floor((cached ?? 0) * 0.9);
       if (step.text.trim() !== "")
         controller.emit({ type: "plan", text: step.text.trim() });
-      const cached = step.usage.inputTokenDetails?.cacheReadTokens;
       controller.emit({
         type: "usage",
         inputTokens,
         outputTokens,
-        totalTokens: step.usage.totalTokens ?? inputTokens + outputTokens,
+        totalTokens: total,
         ...(typeof cached === "number" ? { cachedInputTokens: cached } : {}),
       });
     },
@@ -103,6 +114,6 @@ export async function runLoop(input: LoopInput): Promise<LoopOutcome> {
   if (tally.finished || !unfinished) return { text: result.text };
   return {
     text: result.text,
-    limit: tally.tokens >= limits.maxTokens ? "token-limit" : "step-limit",
+    limit: tally.counted >= limits.maxTokens ? "token-limit" : "step-limit",
   };
 }

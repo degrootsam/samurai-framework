@@ -34,7 +34,7 @@ async function chosenModel(
   if (!spec && ask) {
     spec = await ask.text(
       "Which AI model? (provider:name)",
-      "anthropic:claude-sonnet-4-5",
+      "anthropic:claude-sonnet-5-5",
     );
     out(
       `To skip this question, add ai: { model: ${JSON.stringify(spec)} } to samurai.config.ts\n`,

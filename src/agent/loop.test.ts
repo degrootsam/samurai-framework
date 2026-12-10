@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ModelMessage } from "ai";
 import { MAX_OUTPUT_TOKENS } from "./limits.js";
-import { runLoop, type LoopInput } from "./loop.js";
+import { runLoop, STALE_PAGE_CHARS, type LoopInput } from "./loop.js";
 import { STALE_SNAPSHOT_NOTE } from "./prune-history.js";
 
 type Options = {
@@ -27,7 +27,7 @@ function setup(gate: () => Promise<void> = async () => undefined) {
     hasToolCall: () => () => false,
   };
   const events: Record<string, unknown>[] = [];
-  const tally = { modelCalls: 0, tokens: 0, finished: false };
+  const tally = { modelCalls: 0, tokens: 0, counted: 0, finished: false };
   const input = (page?: string, model: unknown = {}): LoopInput =>
     ({
       ai,
@@ -60,6 +60,9 @@ const snapResult = (id: string, value: string): ModelMessage =>
     ],
   }) as unknown as ModelMessage;
 
+/** A page heavy enough to be pruned once it is stale */
+const LONG = "x".repeat(STALE_PAGE_CHARS + 1);
+
 test("the opening page is its own part", async () => {
   const { captured, input } = setup();
   await runLoop(input("page 0"));
@@ -83,7 +86,7 @@ test("prepareStep returns pruned messages", async () => {
   const { captured, input } = setup();
   await runLoop(input());
   const out = (await captured.options!.prepareStep({
-    messages: [snapResult("1", "A"), snapResult("2", "B")],
+    messages: [snapResult("1", LONG), snapResult("2", "B")],
   })) as { messages: { content: { output: { value: string } }[] }[] };
   assert.equal(out.messages[0]?.content[0]?.output.value, STALE_SNAPSHOT_NOTE);
   assert.equal(out.messages[1]?.content[0]?.output.value, "B");
@@ -99,7 +102,7 @@ test("prepareStep drops reasoning once it prunes", async () => {
   };
   const out = (await captured.options!.prepareStep({
     messages: [
-      snapResult("1", "A"),
+      snapResult("1", LONG),
       { role: "assistant", content: [thinking, { type: "text", text: "x" }] },
       snapResult("2", "B"),
     ] as ModelMessage[],
@@ -165,6 +168,8 @@ test("usage reports cached input", async () => {
     cachedInputTokens: 80,
   });
   assert.equal(tally.tokens, 110);
+  // the limit counts the 80 cached tokens as 8
+  assert.equal(tally.counted, 38);
 });
 
 test("no cache field, no cachedInputTokens key", async () => {

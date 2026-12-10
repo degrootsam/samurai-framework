@@ -55,7 +55,7 @@ function parseSpec(spec: string): { provider: Provider; name: string } {
   const name = at > 0 ? spec.slice(at + 1).trim() : "";
   if (!provider || name === "")
     throw new ModelSetupError(
-      `--model must look like provider:name with a provider of ${NAMES}, for example anthropic:claude-sonnet-4-5 (got "${spec}")`,
+      `--model must look like provider:name with a provider of ${NAMES}, for example anthropic:claude-sonnet-5-5 (got "${spec}")`,
     );
   return { provider, name };
 }

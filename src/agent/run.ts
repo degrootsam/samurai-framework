@@ -114,7 +114,12 @@ export function startAgent<
     once: true,
   });
   if (options.signal?.aborted) controller.stop();
-  const tally: RunTally = { modelCalls: 0, tokens: 0, finished: false };
+  const tally: RunTally = {
+    modelCalls: 0,
+    tokens: 0,
+    counted: 0,
+    finished: false,
+  };
   const done: {
     steps?: S;
     summary?: string;

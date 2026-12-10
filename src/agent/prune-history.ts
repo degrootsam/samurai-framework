@@ -5,8 +5,25 @@ export const STALE_SNAPSHOT_NOTE =
 export const STALE_SCREENSHOT_NOTE =
   "[old screenshot removed: call screenshot to see the page now]";
 
+/** Stands between what `act` or `navigate` did and the whole page it left behind */
+export const PAGE_NOW = "\n\nThe page now:\n\n";
+
+/** What an image weighs next to text, in characters */
+const IMAGE_CHARS = 6000;
+
 type Series = "snapshot" | "screenshot";
 type Item = { series: Series; message: number; part: number };
+
+/** Tools whose answer may carry the whole page */
+const PAGE_TOOLS = new Set(["act", "navigate"]);
+
+/** A tool's text without the page it carried: what was done stays, the page goes */
+function withoutPage(text: string): string {
+  const at = text.indexOf(PAGE_NOW);
+  return at < 0
+    ? STALE_SNAPSHOT_NOTE
+    : `${text.slice(0, at)}\n\n${STALE_SNAPSHOT_NOTE}`;
+}
 
 function isToolResult(part: unknown): part is ToolResultPart {
   return (part as { type?: string } | null)?.type === "tool-result";
@@ -14,7 +31,13 @@ function isToolResult(part: unknown): part is ToolResultPart {
 
 function seriesOf(part: ToolResultPart): Series | undefined {
   const { output } = part;
-  if (part.toolName === "snapshot" && output.type === "text") return "snapshot";
+  if (
+    output.type === "text" &&
+    (part.toolName === "snapshot"
+      ? output.value !== STALE_SNAPSHOT_NOTE
+      : PAGE_TOOLS.has(part.toolName) && output.value.includes(PAGE_NOW))
+  )
+    return "snapshot";
   if (
     output.type === "content" &&
     output.value.some((item) => item.type === "file")
@@ -38,7 +61,9 @@ function collectItems(
       Array.isArray(message.content)
     ) {
       const last = message.content.map((part) => part.type).lastIndexOf("text");
-      if (last >= 0) items.push({ series: "snapshot", message: m, part: last });
+      const text = message.content[last];
+      if (text?.type === "text" && text.text !== STALE_SNAPSHOT_NOTE)
+        items.push({ series: "snapshot", message: m, part: last });
     }
     if (message.role !== "tool") return;
     message.content.forEach((part, p) => {
@@ -47,6 +72,15 @@ function collectItems(
     });
   });
   return items;
+}
+
+/** How much of the conversation a page takes up */
+function charsOf(messages: readonly ModelMessage[], item: Item): number {
+  if (item.series === "screenshot") return IMAGE_CHARS;
+  const part = (messages[item.message]!.content as unknown[])[item.part] as
+    ToolResultPart | { type: "text"; text: string };
+  if (part.type === "text") return part.text.length;
+  return part.output.type === "text" ? part.output.value.length : 0;
 }
 
 const THINKING_PARTS = new Set(["reasoning", "reasoning-file"]);
@@ -82,17 +116,22 @@ function withoutReasoning(messages: readonly ModelMessage[]): ModelMessage[] {
  * thinking block (signature) to the exact content before it, so editing earlier
  * content makes the next request fail with "Invalid signature in thinking block".
  * With nothing replaced the messages are returned untouched, which keeps the
- * prompt cache prefix intact.
+ * prompt cache prefix intact, and the model its earlier thinking. So stale pages stay
+ * until they hold more than `keepChars` characters together, and then all go at once:
+ * the AI SDK carries the messages a step was sent into the next one, so what was
+ * replaced stays replaced and the thinking that comes after it stays valid.
  */
 export function pruneStalePages(
   messages: readonly ModelMessage[],
-  options: { openingPage?: boolean } = {},
+  options: { openingPage?: boolean; keepChars?: number } = {},
 ): ModelMessage[] {
   const items = collectItems(messages, options.openingPage ?? false);
   const lastOfSeries = new Map<Series, Item>();
   for (const item of items) lastOfSeries.set(item.series, item);
   const stale = items.filter((item) => lastOfSeries.get(item.series) !== item);
-  if (stale.length === 0) return [...messages];
+  const weight = stale.reduce((sum, item) => sum + charsOf(messages, item), 0);
+  if (stale.length === 0 || weight <= (options.keepChars ?? 0))
+    return [...messages];
 
   const out = [...messages];
   const copied = new Set<number>();
@@ -115,9 +154,11 @@ export function pruneStalePages(
             output: {
               type: "text",
               value:
-                series === "snapshot"
-                  ? STALE_SNAPSHOT_NOTE
-                  : STALE_SCREENSHOT_NOTE,
+                series === "screenshot"
+                  ? STALE_SCREENSHOT_NOTE
+                  : old.output.type === "text" && old.toolName !== "snapshot"
+                    ? withoutPage(old.output.value)
+                    : STALE_SNAPSHOT_NOTE,
             },
           }
         : { ...old, text: STALE_SNAPSHOT_NOTE };

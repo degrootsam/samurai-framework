@@ -308,3 +308,46 @@ test(
     assert.match(text(await run.call("finish", {})), /invalid arguments/);
   },
 );
+
+test(
+  "act and navigate answer with what changed on the page, in a run that shows pages",
+  OPTIONS,
+  async () => {
+    const run = await setup({ showPage: true });
+    const opened = await run.call("navigate", { url: "/" });
+    assert.match(
+      text(opened),
+      /\n\nThe page now:\n\nurl: http[^]*button "Continue"/,
+    );
+    const ref = (name: string) =>
+      new RegExp(`\\[(e\\d+)\\] ${name}`).exec(text(opened))![1]!;
+    await page().evaluate(
+      "document.getElementById('go').onclick = () => { document.getElementById('note').textContent = 'Sent'; }",
+    );
+    const clicked = await run.call("act", {
+      kind: "click",
+      target: ref('button "Continue"'),
+    });
+    assert.match(
+      text(clicked),
+      /Changed on the page [^\n]*:\n- \[e\d+\] text "Ready to go"\n\+ \[e\d+\] text "Sent"$/,
+    );
+    const again = await run.call("act", {
+      kind: "click",
+      target: ref('button "Continue"'),
+    });
+    assert.match(text(again), /Nothing changed on the page yet\.$/);
+    // typing only changes its own field: no page in the answer
+    const filled = await run.call("act", {
+      kind: "fill",
+      target: ref('textbox "Email"'),
+      value: "a@b.c",
+    });
+    assert.doesNotMatch(text(filled), /on the page/);
+    const moved = await run.call("act", {
+      kind: "click",
+      target: ref('link "Next page"'),
+    });
+    assert.match(text(moved), /The page now:\n\nurl: http[^]*heading "Next"/);
+  },
+);

@@ -5,6 +5,10 @@ description: "What to change when you update"
 
 Updating a project? Read the notes from your version up to the newest. A version that is not here needs no changes.
 
+## To 0.24.0
+
+Secrets typed for an AI go only where secrets go. With `samurai mcp`, `use_secret` refuses a field that is not a password, one-time-code or card field: start the server with `--secret-field <css>` for each other field that takes one (an API key, a user name kept as a secret). With `samurai generate` and in the app the person is asked instead, once for each field (see [AI agent](/framework/use-with-ai/agent/#safety-rules)).
+
 ## To 0.23.0
 
 The package has a new name: `@revektory/samurai-framework` (it was `@itmetsam/samurai-framework`). The old name gets no new versions. Move a project with `npx -p @revektory/samurai-framework samurai migrate` in its folder, then install the dependencies again (see [Command line](/framework/reference/cli/#samurai-migrate-folder)). Embedders import the new name too; nothing else in the API changed.

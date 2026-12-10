@@ -213,7 +213,7 @@ export interface SamuraiTestConfig {
   /** The AI commands: `samurai generate`, `samurai plan` and `samurai mcp` */
   ai?: {
     /**
-     * A `provider:name` pair, such as `anthropic:claude-sonnet-4-5`; never a key (keys come from the environment).
+     * A `provider:name` pair, such as `anthropic:claude-sonnet-5-5`; never a key (keys come from the environment).
      * The `--model` flag and `SAMURAI_AI_MODEL` win over it
      */
     model?: string;

@@ -2,7 +2,7 @@
 export interface AgentLimits {
   /** Model calls (loop turns). A tool call is not a turn */
   maxSteps: number;
-  /** Input plus output tokens, summed over the run */
+  /** Input plus output tokens, summed over the run; input read from the provider's cache counts for a tenth */
   maxTokens: number;
   /** Wall-clock time of the run in ms */
   timeoutMs: number;

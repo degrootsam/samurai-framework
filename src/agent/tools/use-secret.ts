@@ -1,7 +1,42 @@
 import { z } from "zod";
 import { registerSecret } from "../../config/mask.js";
 import { writtenText } from "../recording.js";
-import { defineTool } from "./context.js";
+import type { Located } from "../snapshot.js";
+import { defineTool, type ToolContext } from "./context.js";
+
+/**
+ * A secret goes by itself only into a field made for one (a password input, or one the caller marked) on a site
+ * the run was started for. Anywhere else a page may have talked the model into it, so the person is asked, once
+ * for each place. Returns why not, or undefined when it may be typed.
+ */
+async function refusal(
+  context: ToolContext,
+  name: string,
+  located: Located,
+): Promise<string | undefined> {
+  const url = new URL(await context.page.url());
+  const known = context.origins.isGiven(url);
+  if (known && located.secret) return undefined;
+  const place = `${located.description} on ${url.origin}`;
+  const uses = (context.allowedSecretUses ??= new Set());
+  const use = JSON.stringify([
+    name,
+    url.origin,
+    located.secret ? "" : located.spec,
+  ]);
+  if (uses.has(use)) return undefined;
+  const why = located.secret
+    ? "a site you allowed during this run"
+    : "not a password field";
+  const answer = await context.ask(
+    `The agent wants to type the secret ${name} into ${place}, which is ${why}. Allow it?`,
+    ["allow", "deny"],
+  );
+  if (answer.trim().toLowerCase() !== "allow")
+    return `the person did not allow the secret ${name} in ${place}`;
+  uses.add(use);
+  return undefined;
+}
 
 export const useSecret = defineTool({
   name: "useSecret",
@@ -24,8 +59,10 @@ export const useSecret = defineTool({
         ok: false,
         error: `useSecret(): the secret ${name} has no value in this environment; ask the person to set it`,
       };
-    registerSecret(name, value);
     const located = await context.snapshots.locateFocused();
+    const refused = await refusal(context, name, located);
+    if (refused) return { ok: false, error: `useSecret(): ${refused}` };
+    registerSecret(name, value);
     await located.locator.fill(value, { timeout: context.actionTimeout });
     // Written as `secrets.NAME`, not the value
     const events = context.steps.observe({

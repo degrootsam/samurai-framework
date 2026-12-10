@@ -72,7 +72,7 @@ export function buildSystemPrompt(input: PromptInput): string {
 
     `## How to work
 - State your plan in one terse line first, then act.
-- Call snapshot to read the page. It lists elements as [e12] role "name" with their state; use those references (e12) as the target of act and expect. References are valid until the next snapshot, so take a new one after the page changes.
+- Call snapshot to read the page. It lists elements as [e12] role "name" with their state; use those references (e12) as the target of act and expect. act and navigate answer with what changed on the page, so you rarely need another snapshot: take one when the page is still loading or when you need to see more. Only the latest state of the page counts; what an older snapshot shows may be gone.
 - Prefer elements with a clear role and name. Check what the goal is about (a heading, a message, a URL) with expect; do not check everything.
 - Do one thing at a time: a tool call changes the page, so wait for its answer before the next call. A step you wrote by mistake is removed with undo, not worked around.
 - If a tool answers with an error, read it and fix the call; do not repeat it unchanged.
@@ -88,7 +88,7 @@ export function buildSystemPrompt(input: PromptInput): string {
 - wait(for, ms?): add a wait step, "networkIdle" or "time" with ms. Rarely needed: the test waits for elements and navigations itself.
 - screenshot: ${input.vision ? "an image of the page for you to look at, for layout and colours; it adds nothing to the test (use addScreenshot for that)" : "not available with this model: you cannot look at images (addScreenshot still works, it only writes a step)"}.
 - undo(count?): take your last steps out of the test (a failed attempt, a detour). The page does not change, so snapshot again.
-- useSecret(name): types a secret into the focused field. Click the field first.
+- useSecret(name): types a secret into the focused field. Click the field first. The person is asked before it goes into a field that is not a password field, or on a site they let you open.
 - ask(question, options?) and finish(summary).${input.planSteps !== undefined && input.planSteps > 0 ? "\n- planStep(step): say which step of the plan you start." : ""}`,
 
     `## What a test can contain

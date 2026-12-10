@@ -16,6 +16,9 @@ import type { McpOptions } from "./options.js";
 const NO_ONE_TO_ASK =
   "No one can allow a new site during an MCP session: start samurai mcp with --yes-origin <origin> for each site it may open";
 
+/** The same, for a question of any tool: a new site, or a secret in a field that is not made for one */
+const NO_ANSWER = `${NO_ONE_TO_ASK}, and --secret-field <css> for each field, besides password fields, that takes a secret`;
+
 /** What `open_browser` asks for */
 interface OpenRequest {
   url?: string | undefined;
@@ -116,10 +119,11 @@ export class BrowserSession {
           },
           vision: true,
           actionTimeout: ACTION_TIMEOUT,
-          ask: () => Promise.reject(new Error(NO_ONE_TO_ASK)),
+          ask: () => Promise.reject(new Error(NO_ANSWER)),
           finish: () => undefined,
           emit: () => undefined,
           secretOnScreen: false,
+          showPage: true,
         };
         if (start) {
           await page.goto(start.href);

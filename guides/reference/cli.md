@@ -248,7 +248,7 @@ What `generate`, `plan` and `mcp` need on every run goes in `samurai.config.ts`,
 ```ts
 export default defineConfig({
   ai: {
-    model: "anthropic:claude-sonnet-4-5",
+    model: "anthropic:claude-sonnet-5-5",
     secrets: ["PASSWORD"], // names only, never values
     origins: ["https://login.example"],
   },

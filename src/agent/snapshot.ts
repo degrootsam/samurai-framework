@@ -28,6 +28,25 @@ export interface Snapshot {
   omitted: number;
 }
 
+/** What is different from the snapshot before: nothing, some lines (`text` lists them), or a page to read anew */
+export type PageChange =
+  { kind: "none" } | { kind: "lines" | "page"; text: string };
+
+/** A change of more than this part of the page is read as a new page */
+const NEW_PAGE_SHARE = 0.4;
+
+/** The lines that tell the two texts apart, `-` for the old and `+` for the new ones; where the focus is does not count */
+function changedLines(before: string, after: string): string[] {
+  const lines = (text: string) =>
+    text.split("\n").map((line) => line.replace(/ focused\b/, ""));
+  const [old, now] = [lines(before), lines(after)];
+  const [oldSet, nowSet] = [new Set(old), new Set(now)];
+  return [
+    ...old.filter((line) => !nowSet.has(line)).map((line) => `- ${line}`),
+    ...now.filter((line) => !oldSet.has(line)).map((line) => `+ ${line}`),
+  ];
+}
+
 /** An element of the latest snapshot, ready to act on */
 export interface Located {
   ref: string;
@@ -72,6 +91,7 @@ type Resolved =
 export class Snapshotter {
   private readonly secretFields: readonly string[];
   private readonly maxChars: number;
+  private last: { url: string; text: string } | undefined;
 
   constructor(
     private readonly page: Page,
@@ -100,11 +120,26 @@ export class Snapshotter {
       found.omitted > 0
         ? `\n… [snapshot truncated: ${found.omitted} more elements not shown]`
         : "";
+    const text = header + found.text + marker;
+    this.last = { url: found.url, text };
     return {
-      text: header + found.text + marker,
+      text,
       elements: found.count,
       omitted: found.omitted,
     };
+  }
+
+  /** Takes a snapshot and tells it apart from the one before. The references are those of the new one */
+  public async change(): Promise<PageChange> {
+    const before = this.last;
+    const { text } = await this.take();
+    if (!before || before.url !== this.last?.url) return { kind: "page", text };
+    const changed = changedLines(before.text, text);
+    if (changed.length === 0) return { kind: "none" };
+    const list = changed.join("\n");
+    return list.length > text.length * NEW_PAGE_SHARE && changed.length > 10
+      ? { kind: "page", text }
+      : { kind: "lines", text: list };
   }
 
   /** The first caller-marked selector that matches a visible field showing its value in plain text, else undefined */

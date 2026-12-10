@@ -94,7 +94,10 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     if (steps.count === 0) steps.observe({ type: "goto", url });
   },
   tools: (context, _steps, options) =>
-    createTools(context, planStepCount(options.plan)),
+    createTools(
+      Object.assign(context, { showPage: true }),
+      planStepCount(options.plan),
+    ),
   prompt: (input, options) =>
     buildSystemPrompt({
       ...input,

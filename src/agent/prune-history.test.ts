@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ModelMessage } from "ai";
 import {
+  PAGE_NOW,
   pruneStalePages,
   STALE_SCREENSHOT_NOTE,
   STALE_SNAPSHOT_NOTE,
@@ -247,4 +248,39 @@ test("an assistant message left empty is dropped", () => {
     out.some((m) => m.role === "assistant"),
     false,
   );
+});
+
+test("stale pages and the thinking stay until the pages are heavy together", () => {
+  const messages = [
+    assistant(thinking(), call("1")),
+    toolMessage(snap("1", "x".repeat(60))),
+    assistant(thinking(), call("2")),
+    toolMessage(snap("2", "y".repeat(60))),
+  ];
+  assert.deepEqual(pruneStalePages(messages, { keepChars: 60 }), messages);
+  const more = [...messages, toolMessage(snap("3", "z"))];
+  const out = pruneStalePages(more, { keepChars: 60 });
+  assert.deepEqual(
+    outputs(out).map((o) => o.value),
+    [STALE_SNAPSHOT_NOTE, STALE_SNAPSHOT_NOTE, "z"],
+  );
+  // carried into the next step with new thinking, nothing is stale again and the thinking stays
+  const next = [...out, assistant(thinking("new"), call("4"))];
+  assert.deepEqual(pruneStalePages(next, { keepChars: 60 }), next);
+});
+
+test("the page an action left behind is pruned and what it did stays", () => {
+  const acted = result("act", "1", {
+    type: "text",
+    value: `Clicked e5.${PAGE_NOW}url: http://x`,
+  });
+  const out = pruneStalePages([
+    toolMessage(acted),
+    toolMessage(snap("2", "B")),
+  ]);
+  assert.deepEqual(
+    outputs(out).map((o) => o.value),
+    [`Clicked e5.\n\n${STALE_SNAPSHOT_NOTE}`, "B"],
+  );
+  assert.deepEqual(pruneStalePages(out), out);
 });

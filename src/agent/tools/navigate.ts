@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineTool } from "./context.js";
+import { pageAfter } from "./page-after.js";
 import { writtenText } from "../recording.js";
 import { leftAllowedOrigins } from "./origin-guard.js";
 
@@ -55,7 +56,7 @@ export const navigate = defineTool({
     const events = context.steps.observe({ type: "goto", url: target.href });
     return {
       ok: true,
-      message: `Opened ${await context.page.url()}.${writtenText(events)}`,
+      message: `Opened ${await context.page.url()}.${writtenText(events)}${await pageAfter(context)}`,
     };
   },
 });

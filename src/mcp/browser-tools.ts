@@ -36,7 +36,7 @@ const SHARED: { factory: ToolFactory; name: string; description: string }[] = [
     description:
       "Do one thing to an element of the latest snapshot: click, fill (type text), select (an option of a " +
       "dropdown), check, uncheck, hover, dblclick, clear or press (a key). The answer gives the spec code the " +
-      "action stands for (nothing is written to a file). Take a new snapshot after the page changes.",
+      "action stands for (nothing is written to a file) and what changed on the page; take a snapshot to see all of it.",
   },
   {
     factory: expectTool,
@@ -66,7 +66,7 @@ const SHARED: { factory: ToolFactory; name: string; description: string }[] = [
     description:
       "Type a secret (a password, a token) into the field that has focus; click the field first. You only see " +
       "the secret's name: the value is filled in locally and never sent to you. Only the secrets samurai mcp " +
-      "was started with (--secret) exist. In a spec, write secrets.NAME.",
+      "was started with (--secret) exist, and they go into password fields and --secret-field fields only. In a spec, write secrets.NAME.",
   },
 ];
 
