@@ -73,6 +73,9 @@ const SHARED: { factory: ToolFactory; name: string; description: string }[] = [
 /** Only the schema and name of an agent tool are read from this; it is never run */
 const UNBOUND = {} as ToolContext;
 
+/** The page tools that only look at the page */
+const LOOKS = new Set(["snapshot", "expect", "screenshot"]);
+
 const NOT_OPEN = "no browser is open: call open_browser first";
 
 /** `open_browser`, the agent's page tools on the session's browser, and `close_browser` */
@@ -120,6 +123,7 @@ export function browserTools(session: BrowserSession): McpTool[] {
       name,
       description,
       inputSchema,
+      readOnly: LOOKS.has(name),
       async call(args) {
         const context = session.tools;
         if (!context) return errorResult(`${name}(): ${NOT_OPEN}`);

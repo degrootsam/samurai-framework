@@ -10,6 +10,7 @@ import type {
   PartialTestResult,
   RegisteredTestCase,
   TestError,
+  TestFailureEvidence,
   TestLogEntry,
   TestResult,
   TestRetries,
@@ -106,6 +107,8 @@ export interface TestEndExtras extends TestRetries {
   logs?: TestLogEntry[];
   logsDropped?: number;
   screenshots?: { name: string; path: string }[];
+  /** What the page of a failed test looked like, when the run keeps it */
+  evidence?: TestFailureEvidence;
   /** The test's inputs, when it declares any */
   inputs?: Record<string, string>;
   /** The test's saved outputs, when it declares any */
@@ -315,6 +318,7 @@ export default class TestReporter implements TestSink {
       ...(extras?.logs && { logs: extras.logs }),
       ...(extras?.logsDropped && { logsDropped: extras.logsDropped }),
       ...(extras?.screenshots?.length && { screenshots: extras.screenshots }),
+      ...(error && extras?.evidence && { evidence: extras.evidence }),
       ...(extras?.inputs && { inputs: extras.inputs }),
       ...(extras?.outputs && { outputs: extras.outputs }),
       ...(extras?.attachments && { attachments: extras.attachments }),

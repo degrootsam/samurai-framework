@@ -111,7 +111,8 @@
   "files": [
     "dist",
     "bin",
-    "AGENT-GUIDE.md"
+    "AGENT-GUIDE.md",
+    "skills"
   ],
   "bin": {
     "samurai": "bin/samurai.mjs"

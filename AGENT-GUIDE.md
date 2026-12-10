@@ -43,11 +43,12 @@ Exit codes: `0` everything passed, `1` a test failed (or a run ended early), `2`
 
 ## Reading results
 
-`samurai run` writes `result/report.json` and prints the same events with `--json` (`run-start`, `test-start`, `test-end` with a `result`, `run-end` with a `summary`). A test result has a `status` (`success`, `failed` or `skipped`), a `duration` and, for a failure, a flat `type` (`error`, `assertion` or `timeout`), `message` and `stack`; a test that passed on a retry is marked `flaky`. Secrets are masked in everything written.
+`samurai run` writes `result/report.json` and prints the same events with `--json` (`run-start`, `test-start`, `test-end` with a `result`, `run-end` with a `summary`). A test result has a `status` (`success`, `failed` or `skipped`), a `duration` and, for a failure, a flat `type` (`error`, `assertion` or `timeout`), `message` and `stack`; a test that passed on a retry is marked `flaky`. With `SAMURAI_FAILURE_EVIDENCE=1` in the environment a failed test also has `evidence`: files with its page as text and as a picture, below `result/`. Secrets are masked in everything written.
 
 ## Rules of thumb
 
 - Open pages with a path (`page.goto("/login")`); the base URL comes from the environment.
 - Assertions retry on their own; do not add fixed waits. Use `waitForNetworkIdle` only when nothing on the page can be asserted.
 - Keep tests short and independent; share setup with fixtures, not with the order of tests.
+- A failing test may have found a bug in the application. Never remove or loosen a check to make it pass.
 - Run `samurai list` after writing a spec to see that it was read, then run it.

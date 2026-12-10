@@ -56,6 +56,12 @@ describe("the MCP server", () => {
         "close_browser",
       ],
     );
+    assert.deepEqual(
+      tools
+        .filter((tool) => tool.annotations?.readOnlyHint)
+        .map((tool) => tool.name),
+      ["list_tests", "snapshot", "expect", "screenshot"],
+    );
     const act = tools.find((tool) => tool.name === "act")!;
     assert.equal(act.inputSchema.type, "object");
     assert.deepEqual(act.inputSchema.required, ["kind", "target"]);

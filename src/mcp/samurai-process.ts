@@ -26,7 +26,7 @@ export const runSamurai: RunSamurai = (args, { cwd, signal }) =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [BIN, ...args], {
       cwd,
-      env: { ...process.env, NO_COLOR: "1" },
+      env: { ...process.env, NO_COLOR: "1", SAMURAI_FAILURE_EVIDENCE: "1" },
       stdio: ["ignore", "pipe", "pipe"],
       signal,
       killSignal: "SIGTERM",

@@ -277,6 +277,8 @@ interface TestResultSuccess extends TestResultIdentity, TestRetries {
 interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   status: "failed";
   duration: number;
+  /** What the page looked like; absent unless the run keeps it */
+  evidence?: TestFailureEvidence;
   logs?: TestLogEntry[];
   logsDropped?: number;
   /** Named screenshots the test saved, relative to the result folder */
@@ -293,6 +295,14 @@ interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   steps?: TestStepEntry[];
   /** The fixtures the test set up and how each went; absent when it used none */
   fixtures?: TestFixtureEntry[];
+}
+
+/** What the page of a failed test looked like, as files relative to the result folder (`SAMURAI_FAILURE_EVIDENCE=1`) */
+export interface TestFailureEvidence {
+  /** The page as text, as the AI agent reads it, with secrets masked */
+  page: string;
+  /** A picture of it; absent when the page shows a secret's value */
+  screenshot?: string;
 }
 
 /** What a result says about the retries of its test; absent when it passed or failed on the first attempt */

@@ -348,13 +348,16 @@ At a terminal it asks for the folder and the address of the site to test, and th
 | `-y`, `--yes`       | Install everything and run the example, without asking                    |
 | `--no-input`        | Never ask a question; only write the files                                |
 
-| File                    | Content                                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| `package.json`          | ES module project, `npm test` runs `samurai run`, depends on the framework and `tsx` |
-| `samurai.config.ts`     | `srcDir: "./tests"`, one `local` environment                                         |
-| `tests/example.spec.ts` | A first test                                                                         |
-| `.env.example`          | Where secrets go                                                                     |
-| `.gitignore`            | `node_modules`, `result`, `logs`, `browsers`, `.env.*`                               |
+| File                                 | Content                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `package.json`                       | ES module project, `npm test` runs `samurai run`, depends on the framework, `tsx` and what the MCP server needs |
+| `samurai.config.ts`                  | `srcDir: "./tests"`, one `local` environment                                                                    |
+| `tests/example.spec.ts`              | A first test                                                                                                    |
+| `.env.example`                       | Where secrets go                                                                                                |
+| `.gitignore`                         | `node_modules`, `result`, `logs`, `browsers`, `.env.*`                                                          |
+| `AGENTS.md`                          | What a coding agent has to know about the project; add your own notes to it                                     |
+| `.mcp.json`                          | Connects Claude Code to the [MCP server](/framework/use-with-ai/mcp-server/)                                    |
+| `.claude/skills/`, `.agents/skills/` | The `samurai-tests` [skill](/framework/use-with-ai/mcp-server/#the-skill)                                       |
 
 Without a person to ask, it only writes the files and prints what to run next. In a folder that has a `package.json` already, that includes adding the framework and `tsx` to it. It uses the package manager it was started with (npm, pnpm, yarn or bun).
 

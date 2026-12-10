@@ -23,6 +23,30 @@ describe("scaffold", () => {
     assert.doesNotMatch(scaffold("shop")["tests/example.spec.ts"]!, /https?:/);
   });
 
+  it("is ready for a coding agent: the MCP server, its packages and the skill", () => {
+    const files = scaffold("shop");
+    const manifest = JSON.parse(files["package.json"]!) as {
+      devDependencies: Record<string, string>;
+    };
+    const own = JSON.parse(readFileSync("package.json", "utf8")) as {
+      peerDependencies: Record<string, string>;
+      files: string[];
+    };
+    assert.equal(
+      manifest.devDependencies["@modelcontextprotocol/sdk"],
+      own.peerDependencies["@modelcontextprotocol/sdk"],
+    );
+    assert.ok(manifest.devDependencies["zod"]);
+    assert.deepEqual(JSON.parse(files[".mcp.json"]!), {
+      mcpServers: { samurai: { command: "npx", args: ["samurai", "mcp"] } },
+    });
+    assert.match(files["AGENTS.md"]!, /AGENT-GUIDE\.md/);
+    const skill = files[".claude/skills/samurai-tests/SKILL.md"]!;
+    assert.match(skill, /^---\nname: samurai-tests\ndescription: /);
+    assert.equal(files[".agents/skills/samurai-tests/SKILL.md"], skill);
+    assert.ok(own.files.includes("skills"), "the skill ships in the package");
+  });
+
   it("names the package after the folder, safely", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "My Shop!-"));
     initProject(dir);

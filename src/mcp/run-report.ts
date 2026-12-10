@@ -1,4 +1,11 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type {
+  TestError,
+  TestFailureEvidence,
+  TestLogEntry,
+} from "../types/test.js";
 import type { RunEvent } from "../runner/reporter.js";
 import { toPosix } from "../runner/groups.js";
 
@@ -19,7 +26,21 @@ interface ReportedTest {
     type: string;
     expected?: unknown;
     actual?: unknown;
+    /** The line of the project it failed on, such as `tests/login.spec.ts:12:9` */
+    at?: string;
   };
+  /** What the failed test's page looked like */
+  page?: {
+    /** The page as text, only of the first failures */
+    text?: string;
+    /** The files with all of it, relative to the project folder */
+    textFile: string;
+    screenshotFile?: string;
+  };
+  /** The errors the page logged, the last ones when there are many */
+  pageErrors?: string[];
+  /** The errors of the attempts before this one, when the test is run again after a failure */
+  previousErrors?: string[];
 }
 
 /** What `run_tests` answers: the verdict, the counts, each test with its error, and what the specs printed */
@@ -40,6 +61,60 @@ const projectFile = (projectDir: string, file: string) =>
 
 /** The most lines of a spec's own output a report carries */
 const MAX_OUTPUT = 50;
+
+/** The most errors a page logged that one test's report carries */
+const MAX_PAGE_ERRORS = 10;
+/** The failures whose page is in the report itself, and how much of each */
+const MAX_PAGES = 3;
+const MAX_PAGE_CHARS = 6000;
+
+/** Reads a file the run wrote, undefined when it is not there */
+export type ReadText = (file: string) => string | undefined;
+
+const readText: ReadText = (file) => {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
+/** The first place in the project's own code a stack names, relative to the project folder */
+function placeOf(stack: unknown, projectDir: string): string | undefined {
+  if (typeof stack !== "string") return undefined;
+  for (const line of stack.split("\n")) {
+    const found = /\(?((?:file:\/\/)?\/?[^()\s][^()]*):(\d+):(\d+)\)?\s*$/.exec(
+      line.replace(/^\s*at (?:async )?/, ""),
+    );
+    if (!found) continue;
+    let file = found[1]!;
+    if (file.startsWith("file:")) file = fileURLToPath(file);
+    const relative = projectFile(projectDir, file);
+    if (!relative.startsWith("..") && !relative.includes("node_modules/"))
+      return `${relative}:${found[2]}:${found[3]}`;
+  }
+  return undefined;
+}
+
+/** Puts the text of the first failed pages into the report: enough to see what went wrong without another call */
+function withPages(
+  tests: ReportedTest[],
+  projectDir: string,
+  read: ReadText,
+): ReportedTest[] {
+  let left = MAX_PAGES;
+  return tests.map((test) => {
+    if (!test.page || left <= 0) return test;
+    const text = read(path.join(projectDir, test.page.textFile));
+    if (text === undefined) return test;
+    left--;
+    const shown =
+      text.length > MAX_PAGE_CHARS
+        ? `${text.slice(0, MAX_PAGE_CHARS)}\n… [the rest is in ${test.page.textFile}]`
+        : text;
+    return { ...test, page: { text: shown, ...test.page } };
+  });
+}
 
 function isEvent(value: unknown): value is RunEvent {
   return (
@@ -78,6 +153,13 @@ function reported(
   const status = String(result["status"]);
   const duration = result["duration"];
   const retry = result["retry"];
+  const at = placeOf(result["stack"], projectDir);
+  const evidence = result["evidence"] as TestFailureEvidence | undefined;
+  const pageErrors = ((result["logs"] ?? []) as TestLogEntry[])
+    .filter(({ level }) => level === "error")
+    .map(({ text }) => text)
+    .slice(-MAX_PAGE_ERRORS);
+  const previous = (result["previousAttempts"] ?? []) as TestError[];
   return {
     name: event.name,
     file: projectFile(projectDir, event.file),
@@ -95,7 +177,20 @@ function reported(
           expected: result["expected"],
         }),
         ...(result["actual"] !== undefined && { actual: result["actual"] }),
+        ...(at !== undefined && { at }),
       },
+      ...(evidence && {
+        page: {
+          textFile: `result/${evidence.page}`,
+          ...(evidence.screenshot && {
+            screenshotFile: `result/${evidence.screenshot}`,
+          }),
+        },
+      }),
+      ...(pageErrors.length > 0 && { pageErrors }),
+    }),
+    ...(previous.length > 0 && {
+      previousErrors: previous.map(({ message }) => message),
     }),
   };
 }
@@ -104,6 +199,7 @@ function reported(
 export function runReport(
   stdout: string,
   projectDir: string,
+  read: ReadText = readText,
 ): RunReport | undefined {
   const { events, output } = splitRunOutput(stdout);
   const end = events.find((event) => event.type === "run-end");
@@ -119,7 +215,7 @@ export function runReport(
     failed: count("failed"),
     skipped: count("skipped"),
     durationMs: end.summary.duration,
-    tests,
+    tests: withPages(tests, projectDir, read),
     ...(output.length > 0 && { output: output.slice(-MAX_OUTPUT) }),
   };
 }

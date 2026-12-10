@@ -89,6 +89,7 @@ export function runnerTools({
 
   const listTests = defineMcpTool({
     name: "list_tests",
+    readOnly: true,
     description:
       "List the project's tests without running them: `tests`, each with its name, spec file, id (file::name), " +
       "and any skip/fixme/only marker, inputs and outputs (and `output`, what the specs printed while loading). " +
@@ -114,7 +115,9 @@ export function runnerTools({
     name: "run_tests",
     description:
       "Run the project's tests (all, or a selection) and answer with each test's result: passed, failed with its " +
-      "error message, or skipped. Specs are read fresh from disk, so run this after writing or changing one. " +
+      "error, the line it failed on and what its page looked like (as text, and files to open), or skipped. A failure " +
+      "is the application's fault as often as the test's: find out which before changing either, and never remove or " +
+      "loosen a check to make a test pass. Specs are read fresh from disk, so run this after writing or changing one. " +
       "Close the browser of open_browser first: the tests start their own.",
     inputSchema: z.object({
       ...SELECTION,

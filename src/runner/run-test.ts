@@ -10,6 +10,7 @@ import type { SupportedBrowser } from "../types/browser.js";
 import type {
   RegisteredTestCase,
   TestError,
+  TestFailureEvidence,
   TestFixtureEntry,
   TestLogEntry,
 } from "../types/test.js";
@@ -21,6 +22,7 @@ import { runWithEachHooks } from "./hooks.js";
 import { isSkipSignal, staticSkip, type SkipSignal } from "./skip.js";
 import type { PreparedRun } from "./prepare-run.js";
 import type { TestEndExtras, TestSink } from "./reporter.js";
+import { captureFailure, keepsEvidence } from "./failure-evidence.js";
 import { runOutput } from "./output.js";
 import { testDirOf } from "./test-dir.js";
 import { toTestError } from "./test-error.js";
@@ -54,6 +56,8 @@ class TestOutcome {
   public evidence: Evidence | undefined;
   /** The test's inputs and outputs, as its report entry lists them when it ends */
   public io: () => TestEndExtras = () => ({});
+  /** What the page looked like when the test failed, when the run keeps that */
+  public failure: TestFailureEvidence | undefined;
   /** The test's info: its attachments and annotations are listed in the report entry */
   public info: TestInfoImpl | undefined;
   /** The fixtures the test set up, as they stand when it ends */
@@ -90,6 +94,7 @@ class TestOutcome {
     this.reporter.onTestEnd(this.test, this.browser, error, {
       ...logs,
       screenshots: this.evidence?.screenshots,
+      evidence: this.failure,
       ...this.info?.reportExtras(),
       ...this.io(),
       fixtures: this.fixtures(),
@@ -143,18 +148,26 @@ export async function runOneTest(
   let onRunAborted: (() => void) | undefined;
   const timeoutController = new AbortController();
   let browserGone: () => void = () => {};
+  let testFolder = "";
+  const keepFailure = async () => {
+    outcome.failure = await captureFailure(page, resultDir, testFolder);
+  };
 
   let testTimeout: TestTimeout | undefined;
   /** Resolves when the time is up or the run is aborted; the test is reported failed then */
   const limit = new Promise<void>((resolve) => {
     // The test can change its own limit (`test.setTimeout`, `test.slow`): the message names the one in force
     testTimeout = new TestTimeout(timeout, () => {
-      outcome.finish({
-        message: `Test timed out after ${(testTimeout?.ms ?? timeout) / 1000} seconds`,
-        type: "timeout",
-      });
-      timeoutController.abort(new Error("Test timed out"));
-      resolve();
+      const end = () => {
+        outcome.finish({
+          message: `Test timed out after ${(testTimeout?.ms ?? timeout) / 1000} seconds`,
+          type: "timeout",
+        });
+        timeoutController.abort(new Error("Test timed out"));
+        resolve();
+      };
+      if (keepsEvidence()) void keepFailure().then(end);
+      else end();
     });
     testTimeout.start();
     onRunAborted = () => {
@@ -207,7 +220,7 @@ export async function runOneTest(
         Object.keys(use).length > 0
           ? await launched.browser.setUse(use, projectDir())
           : undefined;
-      const testFolder = `${browserName}${test.group === undefined ? "" : `/${cleanName(test.group)}`}/${testDirOf(test, srcDir)}${resources.attempt ? `/retry-${resources.attempt}` : ""}`;
+      testFolder = `${browserName}${test.group === undefined ? "" : `/${cleanName(test.group)}`}/${testDirOf(test, srcDir)}${resources.attempt ? `/retry-${resources.attempt}` : ""}`;
       outcome.evidence = new Evidence(resultDir, testFolder);
       launched.page.setEvidence(outcome.evidence);
       const info = new TestInfoImpl({
@@ -274,6 +287,8 @@ export async function runOneTest(
       } catch (err) {
         failure = err;
         failed = true;
+        if (!isSkipSignal(err) && !timeoutController.signal.aborted)
+          await keepFailure();
       }
       const cleanup = await custom?.teardown(timeout);
       if (cleanup && (!failed || isSkipSignal(failure))) throw cleanup;

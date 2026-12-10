@@ -85,6 +85,7 @@ export function createMcpServer(
       name: tool.name,
       description: tool.description,
       inputSchema: schemaOf(tool) as { type: "object" },
+      annotations: { readOnlyHint: tool.readOnly },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, (request, extra) => {

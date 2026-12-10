@@ -97,6 +97,66 @@ describe("run report", () => {
     assert.deepEqual(report.output, ["hello from a spec"]);
   });
 
+  it("says where a test failed, what the page looked like and what it logged", () => {
+    const failed = (name: string) =>
+      line({
+        type: "test-end",
+        name,
+        file: "/p/tests/a.spec.ts",
+        browser: "firefox",
+        result: {
+          status: "failed",
+          message: "no such button",
+          type: "error",
+          stack: `Error: no such button
+    at Locator.click (/p/node_modules/@revektory/samurai-framework/dist/locator.js:9:1)
+    at async file:///p/tests/a.spec.ts:12:9
+    at node:internal/process:1:1`,
+          evidence: {
+            page: `failures/${name}/page.txt`,
+            screenshot: `failures/${name}/page.png`,
+          },
+          logs: [
+            { level: "info", text: "hello" },
+            { level: "error", text: "TypeError: x is undefined" },
+          ],
+          previousAttempts: [{ message: "timed out", type: "timeout" }],
+        },
+      });
+    const run = [
+      ...["a", "b", "c", "d"].map(failed),
+      line({ type: "run-end", summary: { status: "failed", duration: 1 } }),
+    ].join("\n");
+    const { tests } = runReport(run, "/p", (file) =>
+      file.includes("/b/") ? "x".repeat(7000) : `the page of ${file}`,
+    )!;
+    assert.deepEqual(tests[0], {
+      name: "a",
+      file: "tests/a.spec.ts",
+      browser: "firefox",
+      status: "failed",
+      error: {
+        message: "no such button",
+        type: "error",
+        at: "tests/a.spec.ts:12:9",
+      },
+      page: {
+        text: "the page of /p/result/failures/a/page.txt",
+        textFile: "result/failures/a/page.txt",
+        screenshotFile: "result/failures/a/page.png",
+      },
+      pageErrors: ["TypeError: x is undefined"],
+      previousErrors: ["timed out"],
+    });
+    assert.match(
+      tests[1]!.page!.text!,
+      /^x{6000}\n… \[the rest is in result\/failures\/b\/page\.txt\]$/,
+    );
+    // the pages of the first three; the rest are files to open
+    assert.equal(tests[3]!.page!.text, undefined);
+    assert.ok(tests[3]!.page!.textFile);
+  });
+
   it("is undefined for a run that never ended", () => {
     assert.equal(runReport("not json\n", "/p"), undefined);
   });

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { agentFiles, MCP_PACKAGES } from "./agent-files.js";
 import { PACKAGE_NAME } from "../project/index.js";
 import { frameworkVersion } from "./version.js";
 
@@ -19,7 +20,7 @@ export function scaffold(
           type: "module",
           scripts: { test: "samurai run" },
           dependencies: { [PACKAGE_NAME]: `^${frameworkVersion()}` },
-          devDependencies: { tsx: "^4.21.0" },
+          devDependencies: { ...MCP_PACKAGES, tsx: "^4.21.0" },
         },
         null,
         2,
@@ -53,6 +54,7 @@ SAMURAI_SECRET_TEST_PASSWORD=
 `,
     ".gitignore":
       "node_modules\nresult\nlogs\nbrowsers\n.env\n.env.*\n!.env.example\n",
+    ...agentFiles(),
   };
 }
 

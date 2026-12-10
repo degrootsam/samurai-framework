@@ -22,6 +22,8 @@ export interface McpTool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: z.ZodType;
+  /** What the client may tell the person about the tool: whether it only looks */
+  readonly readOnly: boolean;
   /** Validates `args`, runs the tool and answers; never throws. `signal` aborts when the client cancels the call */
   call(args: unknown, signal: AbortSignal): Promise<McpCallResult>;
 }
@@ -66,6 +68,7 @@ interface McpToolSpec<S extends z.ZodType> {
   name: string;
   description: string;
   inputSchema: S;
+  readOnly?: boolean;
   execute(input: z.infer<S>, signal: AbortSignal): Promise<McpCallResult>;
 }
 
@@ -77,6 +80,7 @@ export function defineMcpTool<S extends z.ZodType>(
     name: spec.name,
     description: spec.description,
     inputSchema: spec.inputSchema,
+    readOnly: spec.readOnly === true,
     async call(args, signal) {
       const parsed = spec.inputSchema.safeParse(args ?? {});
       if (!parsed.success)
