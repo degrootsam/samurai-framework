@@ -1,7 +1,8 @@
+import { person } from "../testing/cli-project.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentEvent, AgentOptions, AgentResult } from "../agent/index.js";
-import { parseCommandLine } from "./args.js";
+import { parseCommandLine } from "./parse.js";
 import { generateCommand } from "./generate.js";
 import type { Io } from "./io.js";
 import { main } from "./main.js";
@@ -34,6 +35,8 @@ function fakeAgent(events: AgentEvent[], final: AgentResult = result()) {
     modelFromSpec: async (spec: string) => ({ spec }) as never,
     CONTINUE_NEEDS_TEST:
       "continueAt needs an existing test to continue: give test, not create",
+    defaultSpecFile: async (goal: string) => `tests/${goal}.spec.ts`,
+    parsePlan: () => ({ goal: "register", title: "Register" }),
     readPlan: (file: string) => {
       if (file === "missing.md")
         throw new Error("readPlan(): missing.md cannot be read");
@@ -101,8 +104,8 @@ test("usage mistakes are errors, which the command line reports with exit code 2
   const agent = fakeAgent([]);
   for (const [argv, message] of [
     [["generate"], /Which goal\?/],
-    [["generate", "x"], /exactly one --file/],
-    [["generate", "x", "--file", "a", "--file", "b"], /exactly one --file/],
+    [["generate", "x", "--test", "1"], /--test: give the --file/],
+    [["generate", "x", "--file", "a", "--file", "b"], /one --file/],
     [[...ARGS, "--max-steps", "0"], /--max-steps must be a whole number/],
     [
       [...ARGS, "--yes-origin", "not a url"],
@@ -358,4 +361,59 @@ test("--continue-at hands the number of replayed steps to the run, 0 included", 
   const plain = fakeAgent([{ type: "ended", result: result() }]);
   await run(ARGS, plain);
   assert.equal("continueAt" in (plain.seen.options ?? {}), false);
+});
+
+test("without --file or --new the test is named after the goal", async () => {
+  const agent = fakeAgent([{ type: "ended", result: result() }]);
+  const argv = ["generate", "sign in", "--model", "anthropic:claude-x"];
+  const { out } = await run(argv, agent);
+  assert.equal(agent.seen.options?.file, "tests/sign in.spec.ts");
+  assert.equal(agent.seen.options?.create, "sign in");
+  assert.match(out(), /The test will be written to tests\/sign in\.spec\.ts/);
+});
+
+test("an existing spec is never given a test of its own accord", async () => {
+  const agent = fakeAgent([{ type: "ended", result: result() }]);
+  const model = ["--model", "anthropic:claude-x"];
+  await run(["generate", "x", "--file", "package.json", ...model], agent);
+  assert.equal("create" in (agent.seen.options ?? {}), false);
+});
+
+test("a plan file alone gives the goal, the plan and the names", async () => {
+  const agent = fakeAgent([{ type: "ended", result: result() }]);
+  const argv = ["generate", "plans/a.plan.md", "--model", "anthropic:x"];
+  await run(argv, agent);
+  const { goal, plan, planFile, file, create } = agent.seen.options!;
+  assert.deepEqual(
+    { goal, plan, planFile, file, create },
+    {
+      goal: "register",
+      plan: "PLAN TEXT of plans/a.plan.md",
+      planFile: "plans/a.plan.md",
+      file: "tests/register.spec.ts",
+      create: "register",
+    },
+  );
+  await assert.rejects(
+    run([...argv, "--plan", "plans/b.md"], agent),
+    /Give the plan or --plan, not both/,
+  );
+});
+
+test("in a terminal the goal and the model are asked for", async () => {
+  const agent = fakeAgent([{ type: "ended", result: result() }]);
+  const { ask, asked } = person("sign in", "openai:gpt-x");
+  const { out } = await run(["generate"], agent, { ask });
+  assert.deepEqual(asked, [
+    "What should the test do?",
+    "Which AI model? (provider:name)",
+  ]);
+  assert.equal(agent.seen.options?.goal, "sign in");
+  assert.match(out(), /add ai: \{ model: "openai:gpt-x" \} to samurai/);
+});
+
+test("--at is --continue-at", async () => {
+  const agent = fakeAgent([{ type: "ended", result: result() }]);
+  await run([...ARGS, "--test", "checkout", "--at", "2"], agent);
+  assert.equal(agent.seen.options?.continueAt, 2);
 });

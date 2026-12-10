@@ -5,10 +5,10 @@ Install SAMURAI, run a first test and write one for your own site. You need [Nod
 ## 1. Create a project
 
 ```sh
-npx -p @revektory/samurai-framework samurai init my-tests
+npx @revektory/samurai-framework init my-tests
 cd my-tests
 npm install
-npx samurai browsers install firefox
+npx samurai install
 ```
 
 The last command downloads the Firefox that the tests run in. You need it once per computer; the Firefox you browse with is not used.
@@ -78,13 +78,13 @@ test("the home page has a heading", async ({ page }) => {
 Start your site, then run only this test:
 
 ```sh
-npx samurai run --file tests/home.spec.ts
+npx samurai run home
 ```
 
 Or let SAMURAI write the test while you click through your site:
 
 ```sh
-npx samurai record tests/first.spec.ts --new "my first recording"
+npx samurai record first "my first recording"
 ```
 
 ## 4. Read the result

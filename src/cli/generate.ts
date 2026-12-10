@@ -1,38 +1,44 @@
+import { existsSync } from "node:fs";
 import type { AgentResult } from "../agent/index.js";
 import {
   endingOf,
   followRun,
+  goalOf,
   prepareAgentRun,
   type AgentCommandDeps,
+  type AgentEntry,
 } from "./agent-run.js";
-import type { ParsedCommandLine } from "./args.js";
+import type { ParsedCommandLine } from "./parse.js";
+import { testOf } from "./args.js";
+import type { CommandValues } from "./flags.js";
 import type { Io } from "./io.js";
 
 export type GenerateDeps = AgentCommandDeps;
 
-const USAGE_LINE =
-  'Usage: samurai generate "<goal>" --file <spec> [--new <title>] [--test <name|index> [--continue-at <n>]] [--plan <plan.md>] [--url <url>] [--model <provider:name>] [--max-steps <n>] [--yes-origin <origin>] [--secret <NAME>] [--json]';
+/** A title of a test is at most this long when it is the goal */
+const TITLE_LENGTH = 80;
 
-/** `samurai generate "<goal>"`: lets the AI agent write a test and prints what it does. Returns the exit code */
+/** `samurai generate "<goal>"`, or `samurai generate <plan.md>`: lets the AI agent write a test and prints what it does. Returns the exit code */
 export async function generateCommand(
   parsed: ParsedCommandLine,
   io: Io,
   deps: GenerateDeps = {},
 ): Promise<number> {
   const { values, positionals } = parsed;
-  const goal = positionals[0];
-  if (!goal) throw new Error(`Which goal? ${USAGE_LINE}`);
+  const [typed] = positionals;
+  const planTyped = typed?.endsWith(".md") ? typed : undefined;
+  if (planTyped !== undefined && values.plan !== undefined)
+    throw new Error("Give the plan or --plan, not both");
+  const planFile = values.plan ?? planTyped;
+  const typedGoal = planTyped === undefined ? typed : undefined;
+  const goal =
+    planFile === undefined ? await goalOf(typedGoal, parsed, io) : typedGoal;
   const files = values.file ?? [];
-  if (files.length !== 1)
-    throw new Error(`Give exactly one --file <spec>. ${USAGE_LINE}`);
-  const test =
-    values.test === undefined
-      ? undefined
-      : /^\d+$/.test(values.test)
-        ? Number(values.test)
-        : values.test;
-
-  const continueAt = parseContinueAt(values["continue-at"]);
+  if (files.length > 1) throw new Error("Give one --file <spec>");
+  const test = values.test === undefined ? undefined : testOf(values.test);
+  if (test !== undefined && files.length === 0)
+    throw new Error("--test: give the --file <spec> the test is in");
+  const continueAt = parseContinueAt(values);
 
   const { agent, model, options } = await prepareAgentRun(
     parsed,
@@ -46,29 +52,59 @@ export async function generateCommand(
   )
     throw new Error(agent.CONTINUE_NEEDS_TEST);
   const plan =
-    values.plan === undefined ? undefined : readPlanFlag(agent, values.plan);
+    planFile === undefined ? undefined : readPlanFlag(agent, planFile);
+  const about = goal ?? planGoal(agent, plan!, planFile!);
+  const file = files[0] ?? (await agent.defaultSpecFile(values.new ?? about));
+  if (files.length === 0 && values.json !== true)
+    io.out(`The test will be written to ${file}\n`);
+  // A file that is not there yet gets a test named after the goal
+  const create =
+    values.new ??
+    (test === undefined && !existsSync(file) ? titleOf(about) : undefined);
   const session = agent.runAgent({
     ...options,
     model,
-    goal,
-    file: files[0]!,
+    goal: about,
+    file,
     ...(test !== undefined && { test }),
     ...(continueAt !== undefined && { continueAt }),
-    ...(values.new !== undefined && { create: values.new }),
-    ...(plan !== undefined && { plan, planFile: values.plan! }),
+    ...(create !== undefined && { create }),
+    ...(plan !== undefined && { plan, planFile: planFile! }),
   });
   return followRun(session, io, values.json === true, (result) =>
     summarise(io, result),
   );
 }
 
-/** `--continue-at <n>`: a whole number from 0 (how many steps are replayed before the agent starts) */
-function parseContinueAt(raw: string | undefined): number | undefined {
+function titleOf(goal: string): string {
+  const line = goal.replace(/\s+/g, " ").trim();
+  return line.length > TITLE_LENGTH
+    ? `${line.slice(0, TITLE_LENGTH - 1).trim()}…`
+    : line;
+}
+
+/** The goal a plan file states */
+function planGoal(
+  agent: Pick<AgentEntry, "parsePlan">,
+  plan: string,
+  file: string,
+): string {
+  const { goal, title } = agent.parsePlan(plan);
+  const found = goal.trim() || title.trim();
+  if (found === "")
+    throw new Error(
+      `${file} has no "Goal:" line; give the goal: samurai generate "<goal>" --plan ${file}`,
+    );
+  return found;
+}
+
+/** `--at <n>` (or `--continue-at`): a whole number from 0, how many steps are replayed before the agent starts */
+function parseContinueAt(values: CommandValues): number | undefined {
+  const flag = values["continue-at"] !== undefined ? "continue-at" : "at";
+  const raw = values[flag];
   if (raw === undefined) return undefined;
   if (!/^\d+$/.test(raw))
-    throw new Error(
-      `--continue-at must be a whole number from 0, got "${raw}"`,
-    );
+    throw new Error(`--${flag} must be a whole number from 0, got "${raw}"`);
   return Number(raw);
 }
 

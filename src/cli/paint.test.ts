@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_PORT } from "../runner/run.js";
 import { painter } from "./paint.js";
-import { USAGE } from "./usage.js";
+import { helpOf } from "./commands.js";
 import { frameworkVersion } from "./version.js";
 
 describe("painter", () => {
@@ -20,6 +20,6 @@ describe("frameworkVersion", () => {
 
 describe("the usage text", () => {
   it("names the default port from the runner", () => {
-    assert.ok(USAGE.includes(`(default ${DEFAULT_PORT})`));
+    assert.ok(helpOf("run").includes(`(default ${DEFAULT_PORT})`));
   });
 });

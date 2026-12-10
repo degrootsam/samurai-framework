@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { person } from "../testing/cli-project.js";
 import type { Io } from "./io.js";
 import { main } from "./main.js";
 
@@ -80,6 +81,20 @@ beforeEach(() => {
 afterEach(() => process.chdir(previous));
 
 describe("samurai flow", () => {
+  it("runs a flow by its name alone", async () => {
+    const r = io();
+    assert.equal(await main(["flow", "a-good"], r.target), 0, r.err());
+    assert.equal(report("a-good").status, "passed");
+  });
+
+  it("asks which flow in a terminal", async () => {
+    const r = io();
+    const { ask } = person("b-wait");
+    assert.equal(await main(["flow"], { ...r.target, ask }), 0, r.err());
+    assert.match(r.out(), /Same as: samurai flow b-wait/);
+    assert.equal(report("b-wait").status, "passed");
+  });
+
   it("exits 2 with the usage for an unknown flow command", async () => {
     for (const argv of [["flow"], ["flow", "bogus"], ["flow", "run"]]) {
       const r = io();

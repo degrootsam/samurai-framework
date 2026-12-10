@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-  parseCommandLine,
-  parseRunnerFlags,
-  parseRunOverrides,
-} from "./args.js";
+import { parseRunnerFlags, parseRunOverrides } from "./args.js";
+import { parseCommandLine } from "./parse.js";
 
 describe("parseRunOverrides", () => {
   test("reads --env, --timeout and --expect-timeout", () => {

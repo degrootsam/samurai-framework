@@ -4,7 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setActiveProject } from "../../config/config.js";
-import { defaultPlanFile, listPlans, slugOf } from "./plan-path.js";
+import {
+  defaultPlanFile,
+  defaultSpecFile,
+  listPlans,
+  slugOf,
+} from "./plan-path.js";
 
 after(() => setActiveProject(undefined));
 
@@ -41,6 +46,16 @@ test("plansDir of the config is used", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "plan-path-"));
   setActiveProject({ dir, config: { plansDir: "docs/plans" } });
   assert.equal(await defaultPlanFile("A b"), "docs/plans/a-b.plan.md");
+});
+
+test("a new spec goes into srcDir, named after the goal, and never replaces one", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "spec-path-"));
+  setActiveProject({ dir, config: { srcDir: "./tests" } });
+  assert.equal(await defaultSpecFile("Sign in!"), "tests/sign-in.spec.ts");
+  mkdirSync(path.join(dir, "tests"));
+  writeFileSync(path.join(dir, "tests/sign-in.spec.ts"), "x");
+  assert.equal(await defaultSpecFile("Sign in!"), "tests/sign-in-2.spec.ts");
+  assert.equal(await defaultSpecFile("日本語"), "tests/test.spec.ts");
 });
 
 test("listPlans finds the plan files below plansDir, sorted, with / paths", async () => {

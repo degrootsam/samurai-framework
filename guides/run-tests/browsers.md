@@ -19,7 +19,7 @@ These builds are pinned by this framework version:
 Download them once per machine:
 
 ```sh
-npx samurai browsers install firefox   # or chrome, or all (the default)
+npx samurai install                    # the browsers of your config
 npx samurai browsers                   # what is installed
 ```
 

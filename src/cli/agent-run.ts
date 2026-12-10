@@ -1,8 +1,7 @@
-import {
-  parseRunnerFlags,
-  parseRunOverrides,
-  type ParsedCommandLine,
-} from "./args.js";
+import { flagGrants, withConfigGrants } from "./ai-grants.js";
+import { askEnvironment, showSame } from "./ask.js";
+import { parseRunnerFlags, parseRunOverrides } from "./args.js";
+import type { ParsedCommandLine } from "./parse.js";
 import type { AgentResult, AgentSession } from "../agent/index.js";
 import type { Io } from "./io.js";
 
@@ -25,24 +24,22 @@ async function loadAgentEntry(command: string): Promise<AgentEntry> {
   }
 }
 
-/** The origin of a `--yes-origin` value; a usage error when it is not a URL */
-export function origin(raw: string): string {
-  try {
-    return new URL(raw).origin;
-  } catch {
-    throw new Error(
-      `--yes-origin: "${raw}" is not a URL such as https://shop.example`,
-    );
-  }
-}
-
 /** The model the run uses: `--model`, else `SAMURAI_AI_MODEL`, else the config's `ai.model` */
 async function chosenModel(
   agent: AgentEntry,
   flag: string | undefined,
-  env: Io["env"],
+  { env, ask, out }: Io,
 ) {
-  const spec = flag ?? (await agent.defaultModelSpec(env));
+  let spec = flag ?? (await agent.defaultModelSpec(env));
+  if (!spec && ask) {
+    spec = await ask.text(
+      "Which AI model? (provider:name)",
+      "anthropic:claude-sonnet-4-5",
+    );
+    out(
+      `To skip this question, add ai: { model: ${JSON.stringify(spec)} } to samurai.config.ts\n`,
+    );
+  }
   if (!spec)
     throw new Error(
       "No model: pass --model provider:name (anthropic, openai or openai-compatible), set SAMURAI_AI_MODEL, or set ai.model in samurai.config.ts",
@@ -51,6 +48,25 @@ async function chosenModel(
     spec,
     model: await agent.modelFromSpec(spec, { projectDir: process.cwd(), env }),
   };
+}
+
+/** The goal of a run: what was typed, else the answer to a question */
+export async function goalOf(
+  typed: string | undefined,
+  { argv = [], values }: ParsedCommandLine,
+  io: Io,
+): Promise<string> {
+  if (typed?.trim()) return typed;
+  if (!io.ask || values.json)
+    throw new Error(
+      `Which goal? For example: samurai ${argv[0] ?? "generate"} "sign in as the owner"`,
+    );
+  const goal = await io.ask.text(
+    "What should the test do?",
+    "sign in as the owner",
+  );
+  showSame(io, argv, [goal]);
+  return goal;
 }
 
 /**
@@ -72,9 +88,11 @@ export async function prepareAgentRun(
   const flags = parseRunnerFlags(values);
   if (flags.browsers && flags.browsers.length > 1)
     throw new Error("--browser: the agent uses one browser");
-  const allowedOrigins = (values["yes-origin"] ?? []).map(origin);
+  const fromFlags = flagGrants(values);
   const agent = await (deps.loadAgent ?? (() => loadAgentEntry(command)))();
-  const { spec, model } = await chosenModel(agent, values.model, io.env);
+  const { spec, model } = await chosenModel(agent, values.model, io);
+  const { allowedOrigins, secrets } = await withConfigGrants(fromFlags, io.env);
+  const environment = await askEnvironment(values, io);
   if (values.json !== true)
     io.out(
       `Model ${spec.slice(0, spec.indexOf(":"))}: the pages the agent reads are sent to that provider.\n`,
@@ -84,12 +102,13 @@ export async function prepareAgentRun(
     model,
     options: {
       ...parseRunOverrides(values, io.env),
+      ...(environment !== undefined && { environment }),
       ...(values.url !== undefined && { url: values.url }),
       ...(flags.browsers && { browser: flags.browsers[0]! }),
       ...(flags.port !== undefined && { port: flags.port }),
       ...(flags.headless !== undefined && { headless: flags.headless }),
       ...(allowedOrigins.length > 0 && { allowedOrigins }),
-      ...(values.secret && { secrets: values.secret }),
+      ...(secrets.length > 0 && { secrets }),
       ...(values["secret-field"] && { secretFields: values["secret-field"] }),
       ...(maxSteps !== undefined && { limits: { maxSteps } }),
       ...(io.signal && { signal: io.signal }),

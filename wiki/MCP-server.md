@@ -21,7 +21,7 @@ Start the server in the project folder (the one holding `samurai.config.ts`).
 **Claude Code**, from the project folder:
 
 ```bash
-claude mcp add samurai -- npx samurai mcp --env staging --secret PASSWORD
+claude mcp add samurai -- npx samurai mcp
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`) and other clients that take a JSON config. The server has to start in the project folder, so the command changes to it first:
@@ -31,16 +31,15 @@ claude mcp add samurai -- npx samurai mcp --env staging --secret PASSWORD
   "mcpServers": {
     "samurai": {
       "command": "sh",
-      "args": [
-        "-c",
-        "cd /path/to/your/project && npx samurai mcp --env staging --secret PASSWORD"
-      ]
+      "args": ["-c", "cd /path/to/your/project && npx samurai mcp"]
     }
   }
 }
 ```
 
 A client that lets you set the server's working folder (a `cwd` field) can run `npx` with `["samurai", "mcp", ...]` directly.
+
+Add `--env <name>` when the config has several environments and no default. The secrets and sites it may use go in [`ai` in the config](Command-line#ai-in-the-config), or in the options below.
 
 ## Options
 

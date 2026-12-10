@@ -300,7 +300,7 @@ These builds are pinned by this framework version:
 Download them once per machine:
 
 ```sh
-samurai browsers install firefox   # or chrome, or all (the default)
+samurai install                    # the browsers of your config
 samurai browsers                   # what is installed
 ```
 

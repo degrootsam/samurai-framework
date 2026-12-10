@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Io } from "./io.js";
-import { main, USAGE } from "./main.js";
+import { helpOf } from "./commands.js";
+import { main } from "./main.js";
 
 function io(env: Partial<NodeJS.ProcessEnv> = {}) {
   const out: string[] = [];
@@ -19,9 +20,9 @@ const KEY = "sk-cli-test-key-456";
 
 describe("samurai plan", () => {
   it("is in the usage, with the options of both commands", () => {
-    assert.match(USAGE, /samurai plan "<goal>"/);
-    assert.match(USAGE, /--out <plan\.md>/);
-    assert.match(USAGE, /--plan <plan\.md>/);
+    assert.match(helpOf(), /plan +let an AI agent/);
+    assert.match(helpOf("plan"), /--out <plan\.md>/);
+    assert.match(helpOf("generate"), /--plan <plan\.md>/);
   });
 
   it("exits 2 without a goal or a model", async () => {
@@ -49,15 +50,15 @@ describe("samurai plan", () => {
 
 describe("samurai generate", () => {
   it("is in the usage", () => {
-    assert.match(USAGE, /samurai generate "<goal>"/);
-    assert.match(USAGE, /--model <provider:name>/);
-    assert.match(USAGE, /--continue-at <n>/);
+    assert.match(helpOf(), /generate +let an AI agent/);
+    assert.match(helpOf("generate"), /--model <provider:name>/);
+    assert.match(helpOf("generate"), /--at <n>/);
   });
 
   it("exits 2 without a goal, a file or a model", async () => {
     for (const [argv, message] of [
       [["generate"], /Which goal\?/],
-      [["generate", "sign in"], /exactly one --file/],
+      [["generate", "sign in"], /No model: pass --model/],
       [
         ["generate", "sign in", "--file", "a.spec.ts"],
         /No model: pass --model/,

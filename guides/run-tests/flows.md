@@ -143,7 +143,7 @@ checkout:
 ## `samurai flow run`
 
 ```sh
-npx samurai flow run checkout --env staging --headless
+npx samurai flow checkout -e staging --headless
 npx samurai flow run checkout smoke       # in the order given
 npx samurai flow run --all                # every flow in ./flows, by file name
 ```

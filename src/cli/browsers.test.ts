@@ -1,3 +1,4 @@
+import { parseCommandLine } from "./parse.js";
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -12,7 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import type { Downloader } from "../browsers/downloader.js";
 import { PINNED } from "../browsers/pins.js";
-import { browsersCommand, formatBytes } from "./browsers.js";
+import { browsersCommand, formatBytes, installCommand } from "./browsers.js";
 import type { Io } from "./io.js";
 
 let cacheDir: string;
@@ -59,7 +60,10 @@ function io(env: Partial<NodeJS.ProcessEnv> = {}) {
   return { target, out: () => out.join(""), err: () => err.join("") };
 }
 const run = (argv: string[], t = io()) =>
-  browsersCommand(argv, t.target, { cacheDir, downloader }).then((code) => ({
+  browsersCommand(parseCommandLine(argv), t.target, {
+    cacheDir,
+    downloader,
+  }).then((code) => ({
     code,
     ...t,
   }));
@@ -93,6 +97,16 @@ describe("samurai browsers", () => {
     await run(["install"]);
     const listed = (await run(["list"])).out();
     assert.doesNotMatch(listed, /not installed/);
+  });
+
+  it("samurai install downloads the named browsers, else every one outside a project", async () => {
+    const first = io();
+    const store = { cacheDir, downloader };
+    assert.equal(await installCommand(["chrome"], first.target, store), 0);
+    assert.match((await run(["list"])).out(), /Firefox \S+ +not installed/);
+    assert.equal(await installCommand([], io().target, store), 0);
+    assert.doesNotMatch((await run(["list"])).out(), /not installed/);
+    assert.equal(await installCommand(["edge"], io().target, store), 1);
   });
 
   it("an unknown name exits 1", async () => {

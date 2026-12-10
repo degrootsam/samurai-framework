@@ -2,6 +2,7 @@ import type { SamuraiTestConfig } from "../types/config.js";
 import path from "path";
 import logger from "../logger/index.js";
 import { pathToFileURL } from "url";
+import { validateAiConfig } from "./ai-options.js";
 import { validateBrowserConfig } from "./browsers.js";
 import { validateEnvironmentUse, validateGroupUse } from "./group-use.js";
 import { validateUseConfig } from "./use-options.js";
@@ -58,6 +59,7 @@ export function validateConfig(config: SamuraiTestConfig): void {
   validateEnvironmentUse(config);
   validateWebServerConfig(config);
   validatePlansDirConfig(config);
+  validateAiConfig(config);
 }
 
 /** The whole `samurai.config.ts` of the project (the working directory unless a project is active) */

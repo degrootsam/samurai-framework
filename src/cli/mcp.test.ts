@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseCommandLine } from "./args.js";
+import { parseCommandLine } from "./parse.js";
 import { MCP_NEEDS, mcpCommand, mcpOptions } from "./mcp.js";
 import { io } from "../testing/cli-io.js";
 

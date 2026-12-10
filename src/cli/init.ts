@@ -4,7 +4,11 @@ import { PACKAGE_NAME } from "../project/index.js";
 import { frameworkVersion } from "./version.js";
 
 /** The files `samurai init` writes, by path relative to the project folder */
-export function scaffold(name: string): Record<string, string> {
+export function scaffold(
+  name: string,
+  /** Address of the site to test */
+  site = "http://localhost:3000",
+): Record<string, string> {
   return {
     "package.json":
       JSON.stringify(
@@ -27,7 +31,7 @@ export default defineConfig({
   browsers: ["firefox"],
   timeout: 30000,
   environments: {
-    local: { baseURL: "http://localhost:3000" },
+    local: { baseURL: ${JSON.stringify(site)} },
   },
   defaultEnvironment: "local",
 });
@@ -53,7 +57,10 @@ SAMURAI_SECRET_TEST_PASSWORD=
 }
 
 /** Writes the scaffold into `dir`, never overwriting a file. Returns what was written and what was left alone */
-export function initProject(dir: string): {
+export function initProject(
+  dir: string,
+  site?: string,
+): {
   written: string[];
   skipped: string[];
 } {
@@ -66,6 +73,7 @@ export function initProject(dir: string): {
         .basename(root)
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, "-") || "samurai-tests",
+      site,
     ),
   )) {
     const target = path.join(root, file);

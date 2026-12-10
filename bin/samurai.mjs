@@ -61,7 +61,7 @@ try {
 }
 
 const { main } = await import("../dist/cli/main.js");
-const { terminalPrompt } = await import("../dist/cli/prompt.js");
+const { terminalAsk, terminalPrompt } = await import("../dist/cli/prompt.js");
 // Ctrl+C (or a termination signal) ends a recording or a flow run cleanly (the browser is closed, the file is complete); a second one stops at once
 const interrupt = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM"]) {
@@ -77,5 +77,6 @@ const code = await main(process.argv.slice(2), {
   env: process.env,
   signal: interrupt.signal,
   ...(terminalPrompt() && { prompt: terminalPrompt() }),
+  ...(terminalAsk() && { ask: terminalAsk() }),
 });
 process.exit(code);
