@@ -1,0 +1,33 @@
+---
+title: "Known limits"
+description: "What the framework cannot do yet"
+---
+
+What the framework does not do yet. The recorder has [limits of its own](/framework/write-tests/recorder/#limits).
+
+## Running tests
+
+- **Report formats.** Only `result/report.json` and the console output; no HTML or JUnit report.
+- **Tags.** Tests can be selected by file and by name, but not by tag.
+- **Failure artefacts.** No automatic screenshot, video or trace when a test fails.
+- **Config loading.** `samurai.config.ts` is read from the working directory only; no `--config` flag.
+
+## Pages, elements and browsers
+
+- **Browsers.** Firefox and Chrome launch. Safari and Edge do not.
+- **Locators.** The test-id attribute is fixed to `data-testid`. No iframe or shadow-DOM piercing beyond the browser's own support; the page-side role search and accessible names do not pierce shadow DOM either.
+- **Actions.** No scrolling helpers (`scrollIntoViewIfNeeded`) and no multi-touch gestures. `fill` replaces the whole value; to append, use `pressSequentially`. Firefox drops HTML5 drags with synthetic events (see [Drag and drop](/framework/write-tests/act/#drag-and-drop)).
+- **Assertions.** No screenshot comparison (`toHaveScreenshot`).
+- **Windows and tabs.** No `popup` event or API for tabs and windows the page opens itself; open extra pages with `context.newPage()`.
+- **HTTP authentication.** Basic-auth challenges cannot be answered.
+- **Not planned.** `webExtension.*` commands and `session.end` as public API, and WebKit (Safari has no WebDriver BiDi).
+
+## Next to Playwright
+
+What Playwright has and this framework lacks:
+
+- **Page and locator reads.** `evaluateHandle`, and a public export of `ScriptError`, `ElementHandle` and `RemoteObject`, which `evaluate` raises and returns.
+- **More matchers.** `toHaveScreenshot`, `expect(promise).rejects`, `expect.not.*`, the `useInnerText` option of the text matchers.
+- **Test API.** A way to save a `storageState` from a logged-in context.
+- **Waiting and input.** A fake clock.
+- **Runner and config.** More reporters. A `projects` matrix is not planned: a group with its own `use` and `browsers` does the job (see [Come from Playwright](/framework/get-started/from-playwright/)).

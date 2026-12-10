@@ -1,0 +1,45 @@
+---
+title: "What's new"
+description: "What each release added"
+---
+
+What each release added. A release that changes something you have to act on is also in [Upgrade notes](/framework/releases/upgrade-notes/). Every change is in the [changelog](https://github.com/degrootsam/samurai-framework/blob/main/CHANGELOG.md).
+
+## 0.23
+
+- The package is now `@revektory/samurai-framework`, and `samurai migrate` moves a project to the new name.
+
+## 0.22
+
+- **AI:** the [MCP server](/framework/use-with-ai/mcp-server/) lets your assistant explore a site, write tests and run them. The [AI agent](/framework/use-with-ai/agent/) writes a test from a goal.
+- **Recorder:** it writes `check`, `uncheck` and `selectOption` for checkboxes, radios and selects.
+
+## 0.21
+
+- **Inputs and outputs:** a test can take values and pass them on to later tests in a [flow](/framework/run-tests/flows/).
+- **Flows** run once per browser.
+- **Finding elements:** `nth`, `first`, `last`, `filter`, `and` and `or`, CSS in `locator()`, and strict selectors. See [Find elements](/framework/write-tests/find/).
+
+## 0.19
+
+- **Checks:** `toBeHidden`, `toBeEnabled`, `toBeChecked`, `toHaveClass`, `toHaveCSS`, and `expect(page)` with `toHaveURL` and `toHaveTitle`.
+
+## 0.15
+
+- **Retries:** a failing test can be [run again](/framework/run-tests/parallel/#retries).
+
+## 0.14
+
+- **Hooks:** `beforeEach`, `afterEach`, `beforeAll` and `afterAll`. See [Fixtures and hooks](/framework/write-tests/fixtures/#hooks).
+
+## 0.13
+
+- `test.skip`, `test.fixme` and `test.only`.
+
+## 0.12
+
+- **Parallel runs:** tests [run side by side](/framework/run-tests/parallel/).
+
+## 0.10
+
+- **Several browsers:** tests can run in Firefox and Chrome.
