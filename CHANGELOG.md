@@ -1,3 +1,20 @@
+## 0.23.0 (2026-12-10)
+
+### 🚀 Features
+
+- ⚠️ **framework:** publish as @revektory/samurai-framework and add samurai migrate
+
+### ⚠️ Breaking Changes
+
+- **framework:** publish as @revektory/samurai-framework and add samurai migrate
+  the package is @revektory/samurai-framework. A project that
+  imports @itmetsam/samurai-framework runs
+  npx -p @revektory/samurai-framework samurai migrate, then installs again.
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.22.19 (2026-12-03)
 
 ### 🚀 Features

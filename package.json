@@ -1,6 +1,6 @@
 {
   "name": "@revektory/samurai-framework",
-  "version": "0.22.19",
+  "version": "0.23.0",
   "description": "Browser test framework over WebDriver BiDi: auto-waiting locators, environments and secrets, a recorder, and a command line.",
   "main": "dist/api.js",
   "exports": {
