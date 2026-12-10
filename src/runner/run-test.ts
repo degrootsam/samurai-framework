@@ -11,6 +11,7 @@ import type {
   RegisteredTestCase,
   TestError,
   TestFailureEvidence,
+  TestFallbackEntry,
   TestFixtureEntry,
   TestLogEntry,
 } from "../types/test.js";
@@ -22,6 +23,8 @@ import { runWithEachHooks } from "./hooks.js";
 import { isSkipSignal, staticSkip, type SkipSignal } from "./skip.js";
 import type { PreparedRun } from "./prepare-run.js";
 import type { TestEndExtras, TestSink } from "./reporter.js";
+import { beginFallbackLog, endFallbackLog } from "../locator/fallback-log.js";
+import { fallbackEntries } from "./test-fallbacks.js";
 import { captureFailure, keepsEvidence } from "./failure-evidence.js";
 import { runOutput } from "./output.js";
 import { reportsLines, watchLines } from "./step-lines.js";
@@ -59,6 +62,8 @@ class TestOutcome {
   public io: () => TestEndExtras = () => ({});
   /** What the page looked like when the test failed, when the run keeps that */
   public failure: TestFailureEvidence | undefined;
+  /** The steps whose locator needed a fallback */
+  public fallbacks: TestFallbackEntry[] | undefined;
   /** The test's info: its attachments and annotations are listed in the report entry */
   public info: TestInfoImpl | undefined;
   /** The fixtures the test set up, as they stand when it ends */
@@ -96,6 +101,7 @@ class TestOutcome {
       ...logs,
       screenshots: this.evidence?.screenshots,
       evidence: this.failure,
+      ...(this.fallbacks && { fallbacks: this.fallbacks }),
       ...this.info?.reportExtras(),
       ...this.io(),
       fixtures: this.fixtures(),
@@ -273,6 +279,7 @@ export async function runOneTest(
       let failure: unknown;
       let failed = false;
       try {
+        beginFallbackLog();
         if (reportsLines())
           unwatch = watchLines(test.file, (line) =>
             options.onEvent?.({
@@ -302,6 +309,7 @@ export async function runOneTest(
         if (!isSkipSignal(err) && !timeoutController.signal.aborted)
           await keepFailure();
       }
+      outcome.fallbacks = await fallbackEntries(page, test, endFallbackLog());
       const cleanup = await custom?.teardown(timeout);
       if (cleanup && (!failed || isSkipSignal(failure))) throw cleanup;
       if (failed) throw failure;

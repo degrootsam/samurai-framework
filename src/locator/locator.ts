@@ -1,3 +1,4 @@
+import { noteMatch } from "./fallback-log.js";
 import type { BiDiConnector } from "../transport/bidi-connection.js";
 import type { BrowsingContext } from "../types/bidi-modules/browsing-context.js";
 import { ElementHandle } from "../script/element-handle.js";
@@ -327,12 +328,19 @@ export default class Locator extends LocatorElementMethods {
     const own = await this.resolver.resolveChain(this.chain, max);
     if (own.length > 0) {
       this.matched = { index: 0, selector: describeChain(this.chain) };
+      if (this.alternatives.length > 0)
+        await noteMatch(this.selector, 0, () => Promise.resolve(own.length));
       return own;
     }
     for (const [index, alternative] of this.alternatives.entries()) {
       const found = await alternative.resolve(max);
       if (found.length > 0) {
         this.matched = { index: index + 1, selector: alternative.selector };
+        await noteMatch(
+          this.selector,
+          index + 1,
+          async () => (await alternative.resolve(2)).length,
+        );
         return found;
       }
     }

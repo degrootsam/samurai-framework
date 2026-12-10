@@ -254,6 +254,8 @@ export type TestResult =
 interface TestResultSuccess extends TestResultIdentity, TestRetries {
   status: "success";
   duration: number;
+  /** The steps whose locator matched nothing, so that a fallback found their element; absent when there are none */
+  fallbacks?: TestFallbackEntry[];
   logs?: TestLogEntry[];
   /** Entries that fell out of the page's log buffer */
   logsDropped?: number;
@@ -277,6 +279,8 @@ interface TestResultSuccess extends TestResultIdentity, TestRetries {
 interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   status: "failed";
   duration: number;
+  /** The steps whose locator matched nothing, so that a fallback found their element; absent when there are none */
+  fallbacks?: TestFallbackEntry[];
   /** What the page looked like; absent unless the run keeps it */
   evidence?: TestFailureEvidence;
   logs?: TestLogEntry[];
@@ -298,6 +302,18 @@ interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
 }
 
 /** What the page of a failed test looked like, as files relative to the result folder (`SAMURAI_FAILURE_EVIDENCE=1`) */
+/** A step whose locator is out of date: the element was found by one of its fallbacks (`withFallbacks`) */
+export interface TestFallbackEntry {
+  /** The step's 1-based number in the test */
+  step: number;
+  /** The locator that matched nothing, as the spec has it */
+  from: string;
+  /** The fallback that found the element, as the spec has it */
+  to: string;
+  /** The fallback matched exactly one element */
+  single: boolean;
+}
+
 export interface TestFailureEvidence {
   /** The page as text, as the AI agent reads it, with secrets masked */
   page: string;

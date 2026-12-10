@@ -98,7 +98,8 @@ export function callToSource(call: LocatorCall): string {
   }
 }
 
-const chainToSource = (chain: readonly LocatorCall[]) =>
+/** A chain as the code it stands for, from `page` on */
+export const chainToSource = (chain: readonly LocatorCall[]) =>
   ["page", ...chain.map(callToSource)].join(".");
 
 export function locatorToSource({ chain, fallbacks }: LocatorSpec): string {
