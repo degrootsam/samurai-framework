@@ -140,7 +140,7 @@ checkout:
 ## `samurai flow run`
 
 ```sh
-samurai flow run checkout --env staging --headless
+samurai flow checkout -e staging --headless
 samurai flow run checkout smoke       # in the order given
 samurai flow run --all                # every flow in ./flows, by file name
 ```

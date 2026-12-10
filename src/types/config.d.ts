@@ -210,11 +210,24 @@ export interface SamuraiTestConfig {
    * @default "plans"
    */
   plansDir?: string;
-  /**
-   * The AI agent (`samurai generate`). `model` is a `provider:name` pair, such as `anthropic:claude-sonnet-4-5`;
-   * never a key (keys come from the environment). The `--model` flag and `SAMURAI_AI_MODEL` win over it
-   */
-  ai?: { model?: string };
+  /** The AI commands: `samurai generate`, `samurai plan` and `samurai mcp` */
+  ai?: {
+    /**
+     * A `provider:name` pair, such as `anthropic:claude-sonnet-4-5`; never a key (keys come from the environment).
+     * The `--model` flag and `SAMURAI_AI_MODEL` win over it
+     */
+    model?: string;
+    /**
+     * Names of the secrets the AI commands may type, on every run, without `--secret`; never values. The AI sees
+     * only the names. `runAgent`, `runPlan` and `serveMcp` do not read it: pass them `secrets`
+     */
+    secrets?: string[];
+    /**
+     * Sites the AI commands may open besides the environment's `baseURL`, on every run, without `--yes-origin`.
+     * `runAgent`, `runPlan` and `serveMcp` do not read it: pass them `allowedOrigins`
+     */
+    origins?: string[];
+  };
   /** How pages are opened, and what the browser pretends: the options of `test.use()` apply to every test */
   use?: UseOptions &
     FixtureUse & {

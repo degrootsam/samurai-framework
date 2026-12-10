@@ -1,4 +1,5 @@
-import { parseArgs } from "node:util";
+import type { CommandValues } from "./flags.js";
+import { parseCommandLine } from "./parse.js";
 import {
   checkBrowserList,
   parseRetries,
@@ -17,58 +18,6 @@ type EnvAndTimeouts = Pick<
   ProjectOptions,
   "environment" | "timeout" | "expectTimeout"
 >;
-
-const FLAGS = {
-  env: { type: "string" },
-  timeout: { type: "string" },
-  "expect-timeout": { type: "string" },
-  headless: { type: "boolean" },
-  port: { type: "string" },
-  workers: { type: "string" },
-  retries: { type: "string" },
-  shard: { type: "string" },
-  grep: { type: "string" },
-  group: { type: "string", multiple: true },
-  browser: { type: "string", multiple: true },
-  file: { type: "string", multiple: true },
-  json: { type: "boolean" },
-  all: { type: "boolean" },
-  "allow-unsupported": { type: "boolean" },
-  test: { type: "string" },
-  at: { type: "string" },
-  new: { type: "string" },
-  plan: { type: "string" },
-  "continue-at": { type: "string" },
-  out: { type: "string" },
-  force: { type: "boolean" },
-  url: { type: "string" },
-  model: { type: "string" },
-  "max-steps": { type: "string" },
-  "yes-origin": { type: "string", multiple: true },
-  secret: { type: "string", multiple: true },
-  "secret-field": { type: "string", multiple: true },
-  build: { type: "string" },
-  unused: { type: "boolean" },
-  help: { type: "boolean", short: "h" },
-  version: { type: "boolean", short: "v" },
-} as const;
-
-/** Flags and positional arguments of a command line; an unknown flag is an error */
-export function parseCommandLine(argv: string[]) {
-  return parseArgs({
-    args: argv,
-    options: FLAGS,
-    strict: true,
-    allowNegative: true,
-    allowPositionals: true,
-  });
-}
-
-/** What `parseCommandLine` returns */
-export type ParsedCommandLine = ReturnType<typeof parseCommandLine>;
-
-/** The flag values of a command line, parsed once by the caller or here from `argv` */
-export type CommandValues = ParsedCommandLine["values"];
 
 const valuesOf = (source: string[] | CommandValues): CommandValues =>
   Array.isArray(source) ? parseCommandLine(source).values : source;
@@ -156,4 +105,9 @@ function milliseconds(flag: string, raw: string): number {
     );
   }
   return value;
+}
+
+/** The test `--test` names: its index in the file, or (a part of) its name */
+export function testOf(raw: string): string | number {
+  return /^\d+$/.test(raw) ? Number(raw) : raw;
 }

@@ -1,10 +1,7 @@
 import type { McpOptions } from "../mcp/index.js";
-import { origin } from "./agent-run.js";
-import {
-  parseRunnerFlags,
-  parseRunOverrides,
-  type ParsedCommandLine,
-} from "./args.js";
+import { flagGrants, withConfigGrants } from "./ai-grants.js";
+import { parseRunnerFlags, parseRunOverrides } from "./args.js";
+import type { ParsedCommandLine } from "./parse.js";
 import type { Io } from "./io.js";
 import { frameworkVersion } from "./version.js";
 
@@ -51,7 +48,7 @@ export function mcpOptions(
   const flags = parseRunnerFlags(values);
   if (flags.browsers && flags.browsers.length > 1)
     throw new Error("--browser: samurai mcp opens one browser");
-  const allowedOrigins = (values["yes-origin"] ?? []).map(origin);
+  const { allowedOrigins, secrets } = flagGrants(values);
   return {
     projectDir: process.cwd(),
     ...parseRunOverrides(values, env),
@@ -59,7 +56,7 @@ export function mcpOptions(
     ...(flags.port !== undefined && { port: flags.port }),
     ...(flags.headless !== undefined && { headless: flags.headless }),
     ...(allowedOrigins.length > 0 && { allowedOrigins }),
-    ...(values.secret && { secrets: values.secret }),
+    ...(secrets.length > 0 && { secrets }),
     ...(values["secret-field"] && { secretFields: values["secret-field"] }),
   };
 }
@@ -87,7 +84,19 @@ export async function mcpCommand(
 ): Promise<number> {
   const options = mcpOptions(parsed, io.env);
   const mcp = await loadMcpEntry(deps.importMcp);
-  await mcp.serveMcp(options, {
+  const { allowedOrigins, secrets } = await withConfigGrants(
+    {
+      allowedOrigins: options.allowedOrigins ?? [],
+      secrets: options.secrets ?? [],
+    },
+    io.env,
+  );
+  const granted: McpOptions = {
+    ...options,
+    ...(allowedOrigins.length > 0 && { allowedOrigins }),
+    ...(secrets.length > 0 && { secrets }),
+  };
+  await mcp.serveMcp(granted, {
     version: frameworkVersion(),
     ...(io.signal && { signal: io.signal }),
   });

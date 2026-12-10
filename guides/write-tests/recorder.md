@@ -6,7 +6,7 @@ description: "Record a test, and what each control does"
 Record a test by using your site. The recorder writes each action as a step in an ordinary spec file.
 
 ```sh
-npx samurai record tests/login.spec.ts --new "signs in" --env staging
+npx samurai record login "signs in" -e staging
 ```
 
 Stop with **Stop** in the toolbar, with Ctrl+C or by closing the window. Every option is in [Command line](/framework/reference/cli/#samurai-record-spec). New to it? Start with [Record a test](/framework/get-started/record/).

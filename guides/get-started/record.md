@@ -10,7 +10,7 @@ The recorder opens your site in a browser and writes a test while you use it. Yo
 Set the `baseURL` of your site in `samurai.config.ts`, start your site, then run:
 
 ```sh
-npx samurai record tests/login.spec.ts --new "signs in"
+npx samurai record login "signs in"
 ```
 
 Firefox opens on your site, with a small toolbar at the top right of the page.
@@ -30,7 +30,7 @@ A test needs something to check. Press **Assert** in the toolbar, click an eleme
 Press **Stop** in the toolbar, then run the test:
 
 ```sh
-npx samurai run --file tests/login.spec.ts
+npx samurai run login
 ```
 
 The spec is an ordinary test file. You can edit it, or record more steps into it later.

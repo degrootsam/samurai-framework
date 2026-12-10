@@ -8,7 +8,7 @@ Start with the message of the failing test. It says what was expected and what t
 ## Run only that test, and watch it
 
 ```sh
-npx samurai run --file tests/checkout.spec.ts --grep "applies a coupon" --no-headless
+npx samurai run checkout -g "applies a coupon" --no-headless
 ```
 
 `--grep` takes a part of the test's name.

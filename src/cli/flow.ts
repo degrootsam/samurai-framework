@@ -1,9 +1,8 @@
 import path from "node:path";
-import {
-  parseCommandLine,
-  parseRunnerFlags,
-  parseRunOverrides,
-} from "./args.js";
+import { parseRunnerFlags, parseRunOverrides } from "./args.js";
+import type { ParsedCommandLine } from "./parse.js";
+import { choices, showSame } from "./ask.js";
+import { helpOf } from "./commands.js";
 import { FlowReporter } from "./flow-reporter.js";
 import { painter } from "./paint.js";
 import { projectSteps } from "../flows/steps/index.js";
@@ -22,33 +21,6 @@ import {
   writeFlowReport,
   type FlowRunOptions,
 } from "../flows/run/index.js";
-import { DEFAULT_PORT } from "../runner/run.js";
-
-const FLOW_USAGE = `Usage:
-  samurai flow list [--json]                    List the flows in ./flows
-  samurai flow check [<flow>...] [options]      Check flows without running them (all flows when none is given)
-  samurai flow run <flow>... [options]          Run flows, in the order given
-  samurai flow run --all [options]              Run every flow in ./flows, in file name order
-
-A flow is an id (flows/<id>.flow.json) or a path to a .flow.json file.
-
-Options for check and run:
-  --env <name>                Environment to use (or SAMURAI_ENV)
-  --allow-unsupported         Skip nodes whose kind has no handler instead of refusing the flow (every built-in kind runs)
-  --json                      Machine-readable output: JSON lines for run, one array for check and list
-
-Options for run:
-  --timeout <ms>              Time one test may take
-  --expect-timeout <ms>       Time actions and assertions retry
-  --headless, --no-headless   Run the browser without a window, or with one
-  --port <n>                  Browser debugging port (default ${DEFAULT_PORT})
-  --workers <n|n%>            Worker processes the tests share (or SAMURAI_WORKERS; default half the CPUs)
-  --retries <n>               Run a failing test again up to n times, each with a fresh browser (or SAMURAI_RETRIES; default 0)
-
-Each run writes result/flows/<id>.json.
-Exit code: 0 when every node that should run passed, 1 when a node failed or the run was cancelled,
-2 for a usage, configuration or flow-file error, or a flow that has errors (nothing ran).
-`;
 
 class UsageError extends Error {}
 
@@ -78,10 +50,11 @@ function problemLines(io: Io, problems: Problem[]): string {
     .join("");
 }
 
+const isFlowPath = (ref: string) => /[\\/]/.test(ref) || ref.endsWith(".json");
+
 /** A flow is an id in ./flows, or a path to a .flow.json file */
 async function load(projectDir: string, ref: string): Promise<FlowFile> {
-  const isPath = /[\\/]/.test(ref) || ref.endsWith(".json");
-  return isPath
+  return isFlowPath(ref)
     ? readFlowPath(path.resolve(projectDir, ref))
     : readFlow(projectDir, ref);
 }
@@ -243,10 +216,36 @@ async function run(
   return code;
 }
 
-/** `samurai flow ...`: `argv` is what follows `flow`. Returns the exit code */
-export async function flowCommand(argv: string[], io: Io): Promise<number> {
-  const { values, positionals } = parseCommandLine(argv);
-  const [sub, ...refs] = positionals;
+/** The flow command and its flows; `samurai flow checkout` is short for `samurai flow run checkout` */
+async function subcommand(
+  { values, positionals, argv = [] }: ParsedCommandLine,
+  io: Io,
+): Promise<[sub: string | undefined, refs: string[]]> {
+  const [first, ...rest] = positionals;
+  if (first === "list" || first === "check") return [first, rest];
+  if (first === undefined && values.all) return ["run", []];
+  const refs = first === "run" ? rest : positionals;
+  if (refs.length === 0 && !values.all && io.ask) {
+    const flows = await listFlows(process.cwd());
+    if (flows.length > 0) {
+      const flow = await io.ask.select("Which flow?", choices(flows));
+      showSame(io, argv, [flow]);
+      return ["run", [flow]];
+    }
+  }
+  if (first === undefined || first === "run") return [first, rest];
+  const isFlow =
+    isFlowPath(first) || (await listFlows(process.cwd())).includes(first);
+  return isFlow ? ["run", positionals] : [first, rest];
+}
+
+/** `samurai flow ...`. Returns the exit code */
+export async function flowCommand(
+  parsed: ParsedCommandLine,
+  io: Io,
+): Promise<number> {
+  const { values } = parsed;
+  const [sub, refs] = await subcommand(parsed, io);
   const unsupported = values["allow-unsupported"] ? "skip" : "fail";
   const json = values.json === true;
   const overrides = parseRunOverrides(values, io.env);
@@ -287,11 +286,11 @@ export async function flowCommand(argv: string[], io: Io): Promise<number> {
     throw new UsageError(
       sub === undefined
         ? "Which flow command?"
-        : `Unknown flow command "${[sub, ...refs].join(" ")}"`,
+        : `Unknown flow or flow command "${[sub, ...refs].join(" ")}"`,
     );
   } catch (e) {
     if (e instanceof UsageError) {
-      io.err(`${e.message}\n\n${FLOW_USAGE}`);
+      io.err(`${e.message}\n\n${helpOf("flow")}`);
       return 2;
     }
     throw e;

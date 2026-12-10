@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { loadRawConfig, projectDir } from "../../config/config.js";
-import { DEFAULT_PLANS_DIR } from "../../config/defaults.js";
+import { DEFAULT_PLANS_DIR, DEFAULT_SRC_DIR } from "../../config/defaults.js";
 
 const SLUG_LENGTH = 60;
 
-/** Lower-case ascii words of a goal joined by `-`, at most 60 characters; `plan` when nothing is left */
-export function slugOf(goal: string): string {
+/** Lower-case ascii words of a goal joined by `-`, at most 60 characters; `fallback` when nothing is left */
+export function slugOf(goal: string, fallback = "plan"): string {
   const slug = goal
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
@@ -14,7 +14,7 @@ export function slugOf(goal: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, SLUG_LENGTH)
     .replace(/^-+|-+$/g, "");
-  return slug === "" ? "plan" : slug;
+  return slug === "" ? fallback : slug;
 }
 
 /** The config's `plansDir`; a project without a `samurai.config.ts` (and no config given) uses the default */
@@ -33,17 +33,34 @@ async function plansDirOf(): Promise<string> {
  * created. Returns the path relative to the project folder, with `/` separators.
  */
 export async function defaultPlanFile(goal: string): Promise<string> {
-  const dir = await plansDirOf();
-  const folder = path.resolve(projectDir(), dir);
+  const folder = path.resolve(projectDir(), await plansDirOf());
   mkdirSync(folder, { recursive: true });
-  const slug = slugOf(goal);
+  return freeFile(folder, slugOf(goal), ".plan.md");
+}
+
+/**
+ * The spec file `samurai generate` writes when no `--file` is given: `<srcDir>/<slug-of-goal>.spec.ts`, with `-2`,
+ * `-3`, ... added until the name is free, so an earlier spec is never changed. Returns the path relative to the
+ * project folder, with `/` separators.
+ */
+export async function defaultSpecFile(goal: string): Promise<string> {
+  const srcDir = (await loadRawConfig()).srcDir ?? DEFAULT_SRC_DIR;
+  return freeFile(
+    path.resolve(projectDir(), srcDir),
+    slugOf(goal, "test"),
+    ".spec.ts",
+  );
+}
+
+/** `<folder>/<name><ending>`, with `-2`, `-3`, ... after the name until no such file exists; relative to the project */
+function freeFile(folder: string, name: string, ending: string): string {
   for (let n = 1; ; n++) {
-    const name = `${n === 1 ? slug : `${slug}-${n}`}.plan.md`;
-    if (!existsSync(path.join(folder, name)))
-      return path
-        .relative(projectDir(), path.join(folder, name))
-        .split(path.sep)
-        .join("/");
+    const file = path.join(
+      folder,
+      `${n === 1 ? name : `${name}-${n}`}${ending}`,
+    );
+    if (!existsSync(file))
+      return path.relative(projectDir(), file).split(path.sep).join("/");
   }
 }
 

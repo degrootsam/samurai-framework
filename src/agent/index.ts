@@ -19,7 +19,11 @@ export {
   type PlanDocument,
   type PlanQuestion,
 } from "./plan/plan-file.js";
-export { defaultPlanFile, listPlans } from "./plan/plan-path.js";
+export {
+  defaultPlanFile,
+  defaultSpecFile,
+  listPlans,
+} from "./plan/plan-path.js";
 export {
   PLAN_DECLINE,
   PLAN_SEND,

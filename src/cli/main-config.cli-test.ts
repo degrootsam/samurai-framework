@@ -4,14 +4,25 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { io } from "../testing/cli-io.js";
-import { main, USAGE } from "./main.js";
+import { helpOf } from "./commands.js";
+import { main } from "./main.js";
 
 describe("main", () => {
   it("prints the usage for --help, -h and help", async () => {
-    for (const argv of [["--help"], ["-h"], ["help"], ["run", "--help"]]) {
+    for (const argv of [["--help"], ["-h"], ["help"]]) {
+      const { target, out, err } = io();
+      assert.equal(await main(argv, target), 0);
+      assert.equal(out(), helpOf());
+      assert.equal(err(), "");
+    }
+    for (const argv of [
+      ["run", "--help"],
+      ["help", "run"],
+    ]) {
       const { target, out } = io();
       assert.equal(await main(argv, target), 0);
-      assert.equal(out(), USAGE);
+      assert.equal(out(), helpOf("run"));
+      assert.doesNotMatch(out(), /--max-steps/, "another command’s flag");
     }
   });
 
@@ -24,8 +35,8 @@ describe("main", () => {
   it("exits 2 for an unknown command, with the usage", async () => {
     const { target, err } = io();
     assert.equal(await main(["bogus"], target), 2);
-    assert.match(err(), /Unknown command "bogus"/);
-    assert.match(err(), /Usage:/);
+    assert.match(err(), /unknown command 'bogus'/);
+    assert.match(err(), /samurai --help/);
   });
 
   it("exits 2 for an unknown flag or a bad value, with a message", async () => {
@@ -53,12 +64,14 @@ describe("main", () => {
   });
 
   it("documents --shard in the usage", () => {
-    assert.match(USAGE, /--shard <current\/total>/);
+    assert.match(helpOf("run"), /--shard <current\/total>/);
   });
 
   it("documents --retries in the usage, for run and for flow run", () => {
-    assert.match(USAGE, /--retries <n>/);
-    assert.match(USAGE, /SAMURAI_RETRIES/);
+    for (const help of [helpOf("run"), helpOf("flow")]) {
+      assert.match(help, /--retries <n>/);
+      assert.match(help, /SAMURAI_RETRIES/);
+    }
   });
 
   it("exits 2 for a config whose retries is not a whole number from 0, naming the key", async () => {
@@ -80,7 +93,7 @@ describe("main", () => {
   });
 
   it("documents --workers in the usage", () => {
-    assert.match(USAGE, /--workers <n\|n%>/);
+    assert.match(helpOf("run"), /--workers <n\|n%>/);
   });
 
   it("exits 2 for a config whose workers is not a count or a percentage, naming the key", async () => {

@@ -8,6 +8,8 @@ What each release added. A release that changes something you have to act on is 
 ## 0.23
 
 - The package is now `@revektory/samurai-framework`, and `samurai migrate` moves a project to the new name.
+- **Shorter commands:** `samurai run login`, `samurai record login "signs in"` and `samurai generate "sign in"` say enough, and a command asks for what you leave out. `samurai install` downloads your browsers. Everything that worked before still works. See [Command line](/framework/reference/cli/).
+- **AI:** name the secrets and sites the AI commands may use once, in [`ai` in the config](/framework/reference/cli/#ai-in-the-config).
 
 ## 0.22
 

@@ -100,11 +100,11 @@ export default defineConfig({
 
 <!-- options -->
 
-| Option     | Default | Meaning                                                                                                                                                                    |
-| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ai`       | none    | The model `samurai generate` uses when `--model` and `SAMURAI_AI_MODEL` are not given. A `provider:name` pair, never a key. See [AI agent](/framework/use-with-ai/agent/). |
-| `steps`    | none    | Flow steps of this project, made with `defineStep`. See [Writing a step](/framework/reference/flow-steps/).                                                                |
-| `fixtures` | none    | The tests made with `test.extend()` whose fixtures `use.fixtures`, groups and the app can name. See [Fixtures](#fixtures).                                                 |
+| Option     | Default | Meaning                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai`       | none    | The model `samurai generate` uses when `--model` and `SAMURAI_AI_MODEL` are not given. A `provider:name` pair, never a key. `ai.secrets` and `ai.origins` name the secrets and sites the AI commands may use on every run; see [`ai` in the config](/framework/reference/cli/#ai-in-the-config). See [AI agent](/framework/use-with-ai/agent/). |
+| `steps`    | none    | Flow steps of this project, made with `defineStep`. See [Writing a step](/framework/reference/flow-steps/).                                                                                                                                                                                                                                     |
+| `fixtures` | none    | The tests made with `test.extend()` whose fixtures `use.fixtures`, groups and the app can name. See [Fixtures](#fixtures).                                                                                                                                                                                                                      |
 
 ## Use options
 

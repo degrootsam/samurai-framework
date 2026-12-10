@@ -35,9 +35,9 @@ test("Visitor can sign in", async ({ page, env, secrets }) => {
 The package is published on npm as [`@revektory/samurai-framework`](https://www.npmjs.com/package/@revektory/samurai-framework) (up to 0.22 it was `@itmetsam/samurai-framework`: `npx -p @revektory/samurai-framework samurai migrate` moves a project). In an empty folder:
 
 ```sh
-npx -p @revektory/samurai-framework samurai init   # config, an example test, .env.example, .gitignore
+npx @revektory/samurai-framework init   # config, an example test, .env.example, .gitignore
 npm install
-npx samurai browsers install firefox             # once per machine
+npx samurai install                     # once per machine
 npx samurai run
 ```
 

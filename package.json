@@ -101,7 +101,9 @@
     "zod": "^4.1.8"
   },
   "dependencies": {
+    "@clack/prompts": "^1.9.0",
     "@puppeteer/browsers": "^3.2.4",
+    "commander": "^15.1.0",
     "typescript": "^6.0.2",
     "winston": "^3.19.0"
   },

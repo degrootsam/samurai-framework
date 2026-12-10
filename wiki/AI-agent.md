@@ -56,24 +56,23 @@ agent(): model must be a model object from a provider package, not the string ".
 ## The command
 
 ```bash
-samurai generate "sign in as the owner and check the dashboard" --file tests/sign-in.spec.ts --new "owner signs in" \
-  --model anthropic:claude-sonnet-4-5 --secret PASSWORD --yes-origin https://login.shop.example
+samurai generate "sign in as the owner and check the dashboard"
 ```
 
-| Option                                       | Meaning                                                                                                                       |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `--file <spec>`                              | The spec to write into (required, once). With `--new <title>` the test is added (the file is created if needed)               |
-| `--test <name\|index>`                       | Write into this existing test; not needed when the file has one                                                               |
-| `--continue-at <n>`                          | With `--test`: replay its first `n` steps, then add the agent's steps after them; see [Continuing a test](#continuing-a-test) |
-| `--plan <plan.md>`                           | A plan from [`samurai plan`](#planning-a-test): the agent follows it and checks each step on the live page                    |
-| `--url <url>`                                | Where the browser starts. Default: the environment's base URL                                                                 |
-| `--model <provider:name>`                    | See above                                                                                                                     |
-| `--max-steps <n>`                            | Most model calls in the run (default 40)                                                                                      |
-| `--yes-origin <origin>`                      | A site the agent may open without asking. Repeatable                                                                          |
-| `--secret <NAME>`                            | A secret the agent may type (it never sees the value). Repeatable                                                             |
-| `--secret-field <css>`                       | A field whose value is never shown to the model. Repeatable                                                                   |
-| `--env`, `--browser`, `--port`, `--headless` | As for [`samurai run`](Command-line#samurai-run)                                                                              |
-| `--json`                                     | One JSON event per line (the events below) instead of the readable output                                                     |
+| Option                                       | Meaning                                                                                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--file <spec>`                              | The spec to write into. Default: a new file in `srcDir` named after the goal, with a test of that name. With `--new <title>` the test is added under that title |
+| `--test <name\|index>`                       | Write into this existing test; not needed when the file has one                                                                                                 |
+| `--continue-at <n>`                          | With `--test`: replay its first `n` steps, then add the agent's steps after them; see [Continuing a test](#continuing-a-test)                                   |
+| `--plan <plan.md>`                           | A plan from [`samurai plan`](#planning-a-test): the agent follows it and checks each step on the live page                                                      |
+| `--url <url>`                                | Where the browser starts. Default: the environment's base URL                                                                                                   |
+| `--model <provider:name>`                    | See above                                                                                                                                                       |
+| `--max-steps <n>`                            | Most model calls in the run (default 40)                                                                                                                        |
+| `--yes-origin <origin>`                      | A site the agent may open without asking. Repeatable                                                                                                            |
+| `--secret <NAME>`                            | A secret the agent may type (it never sees the value). Repeatable                                                                                               |
+| `--secret-field <css>`                       | A field whose value is never shown to the model. Repeatable                                                                                                     |
+| `--env`, `--browser`, `--port`, `--headless` | As for [`samurai run`](Command-line#samurai-run)                                                                                                                |
+| `--json`                                     | One JSON event per line (the events below) instead of the readable output                                                                                       |
 
 The output shows the plan, each tool call and each step as it is written (`+ await page.goto("/login");`), then a summary (the agent writes its own text tersely), the secrets you still have to set and the tokens used. Before the first model call it prints which provider receives the pages. **Exit code:** 0 when the agent finished, 1 when the run ended at a limit, was stopped (Ctrl+C) or failed, 2 for a usage or configuration error.
 
@@ -139,7 +138,7 @@ runAgent({
 });
 ```
 
-On the command line: `samurai generate "Add the payment" --file tests/shop.spec.ts --test checkout --continue-at 3`. `--continue-at` takes a whole number from 0 and needs `--test`; with `--new`, or without `--test`, it is refused (exit 2) with the same sentence the API gives, and a number past the end of the test is refused before the browser opens.
+On the command line: `samurai generate "Add the payment" --file tests/shop.spec.ts --test checkout --at 3`. `--at` (or `--continue-at`) takes a whole number from 0 and needs `--test`; with `--new`, or without `--test`, it is refused (exit 2) with the same sentence the API gives, and a number past the end of the test is refused before the browser opens.
 
 1. The browser opens, and steps `0..continueAt-1` are **replayed** on the live page, in order, without the model. Each one is reported as `{ type: "replay", n, total, text }`; nothing is written for it, the steps are already in the file.
 2. The agent then runs as usual, and its steps are written at index `continueAt`. The test's later steps stay where they are, after the new ones, and `undo` only removes steps the agent wrote.
@@ -160,9 +159,9 @@ On the command line: `samurai generate "Add the payment" --file tests/shop.spec.
 `samurai generate` explores and writes the spec in one pass, and every step it takes is written at once. On a form with a few traps it can end with a spec that holds a failed first attempt. A second command splits the work: `samurai plan` explores a page on purpose and writes a **plan**, a Markdown file you can read and fix, and `generate --plan` writes the spec from it.
 
 ```bash
-samurai plan "register with the Pro plan" --out plans/register.md --url http://localhost:5180/forms --model anthropic:claude-sonnet-4-5
-# read plans/register.md, fix a sentence
-samurai generate "register with the Pro plan" --plan plans/register.md --file tests/register.spec.ts --new "owner registers" --model anthropic:claude-sonnet-4-5
+samurai plan "register with the Pro plan" -u http://localhost:5180/forms
+# read plans/register-with-the-pro-plan.plan.md, fix a sentence
+samurai generate plans/register-with-the-pro-plan.plan.md
 ```
 
 `samurai plan` takes the same model, limit, origin and secret options as `generate` (see [the command](#the-command)) and `--out <plan.md>`, plus `--force` to replace an existing file (without it an existing file is an error, before a browser opens). Without `--out` the plan goes to `<plansDir>/<slug-of-goal>.plan.md` (`plansDir` in the config, default `plans`), numbered `-2`, `-3` when the name is taken; in code, `defaultPlanFile(goal)` from the agent entry returns that path. The plan is written after every step it records, so a stopped or limited run leaves a usable file. In code: `runPlan(options)` from `@revektory/samurai-framework/agent`, with `out` and `force` instead of `file`, `create` and `test`; the events are those of `runAgent` plus `{ type: "plan-step", n, text }`, and the result has no `test`.

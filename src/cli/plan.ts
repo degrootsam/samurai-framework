@@ -1,17 +1,17 @@
+import path from "node:path";
+import { quoted } from "./ask.js";
 import type { PlanResult } from "../agent/index.js";
 import {
   endingOf,
   followRun,
+  goalOf,
   prepareAgentRun,
   type AgentCommandDeps,
 } from "./agent-run.js";
-import type { ParsedCommandLine } from "./args.js";
+import type { ParsedCommandLine } from "./parse.js";
 import type { Io } from "./io.js";
 
 export type PlanDeps = AgentCommandDeps;
-
-const USAGE_LINE =
-  'Usage: samurai plan "<goal>" [--out <plan.md>] [--force] [--url <url>] [--model <provider:name>] [--max-steps <n>] [--yes-origin <origin>] [--secret <NAME>] [--json]';
 
 /** `samurai plan "<goal>"`: without `--out` the plan goes to `<plansDir>/<slug-of-goal>.plan.md`. Lets the AI agent explore the page and write a test plan; it asks before it sends a form */
 export async function planCommand(
@@ -20,8 +20,7 @@ export async function planCommand(
   deps: PlanDeps = {},
 ): Promise<number> {
   const { values, positionals } = parsed;
-  const goal = positionals[0];
-  if (!goal) throw new Error(`Which goal? ${USAGE_LINE}`);
+  const goal = await goalOf(positionals[0], parsed, io);
   const { agent, model, options } = await prepareAgentRun(
     parsed,
     io,
@@ -55,6 +54,6 @@ function summarise(io: Io, result: PlanResult): void {
       `\n${endingOf(result.reason)} ${base}\n${result.summary ? `${result.summary}\n` : ""}`,
     );
   io.out(
-    `${result.tokens} tokens used. Read the plan, fix what is wrong, then: samurai generate "<goal>" --plan ${result.file} --file <spec>\n`,
+    `${result.tokens} tokens used. Read the plan, fix what is wrong, then: samurai generate ${quoted(path.relative(process.cwd(), path.resolve(result.file)))}\n`,
   );
 }

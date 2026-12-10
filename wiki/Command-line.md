@@ -5,38 +5,67 @@ The package installs a `samurai` command. Run it in the project folder, the one 
 A `samurai` installed globally (or linked) hands over to the project's own copy of the framework when the project has one, so the command always matches the version the specs import.
 
 ```sh
-samurai init [folder]     # scaffold a project
-samurai migrate [folder]  # move a project to the framework's new npm name
-samurai list              # list the tests without running them
-samurai record <spec>     # open a browser and record what you do into a spec
-samurai run               # run the tests (the default: `samurai` alone does the same)
-samurai flow <command>    # list, check and run flows (see below)
-samurai browsers          # download and manage the browsers tests run on (see below)
+samurai                        # run the tests (the same as samurai run)
+samurai run login              # run the spec files with "login" in their path
+samurai list                   # list the tests without running them
+samurai record                 # open a browser and record what you do into a spec
+samurai plan "sign in"         # let an AI agent write a test plan
+samurai generate "sign in"     # let an AI agent write a test
+samurai flow checkout          # run a flow
+samurai init                   # set up a project
+samurai install                # download the browsers tests run on
+samurai mcp                    # serve the project to an AI client
+samurai migrate                # move a project to the framework's new npm name
 ```
+
+`samurai --help` lists the commands, and `samurai run --help` the options of one.
+
+## Questions
+
+At a terminal, a command asks for what it needs and you did not type: which spec file to record into, which environment to use when the config has several and no `defaultEnvironment`, the goal of a test to generate. Then it prints the command line that asks nothing:
+
+```text
+$ samurai record
+Which spec file?  tests/login.spec.ts
+Which test?       + a new test
+Title of the new test  signs in
+Same as: samurai record tests/login.spec.ts "signs in"
+```
+
+It never asks when input or output is not a terminal, when `CI` is set, with `--json` or `--no-input`, with `SAMURAI_NO_INPUT=1` in the environment (for a script or an AI agent that does run in a terminal), or in `samurai mcp`. What is missing is then an error (exit code 2) that says what to type. Ctrl+C at a question stops the command with exit code 130.
+
+## Short and long forms
+
+`-e` is `--env`, `-g` is `--grep`, `-b` is `--browser`, `-w` is `--workers`, `-u` is `--url` and `-y` is `--yes`. The long forms, and every command line of earlier versions, keep working. A flag that a command has no use for is accepted and named in a warning on stderr.
 
 Spec files are TypeScript; the command loads them with [`tsx`](https://tsx.is), an optional peer dependency of the package. Install it next to the framework (`npm install --save-dev tsx`); `samurai init` adds it to the project it creates. Without it, every command but `init` and `migrate` stops with a message that says so. In the framework's own repository, `bun run dev` does the same as `samurai run` without needing a build.
 
 ## `samurai run`
 
 ```sh
-samurai run --env staging --headless --grep coupon
+samurai run checkout -e staging -g coupon
 ```
+
+The words after `run` pick spec files: each is the path of a file, or a part of the path of one or more spec files in `srcDir`, in any case. `samurai run checkout` runs `tests/checkout.spec.ts` and everything in `tests/checkout/`. A word that matches no file is an error (exit code 2) that lists the spec files.
 
 | Option                        | Meaning                                                                                                                                                                                                                                                                                |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--env <name>`                | Environment to run against (or `SAMURAI_ENV`)                                                                                                                                                                                                                                          |
-| `--file <spec>`               | Only this spec file, relative to the working directory. Repeatable                                                                                                                                                                                                                     |
+| `-e`, `--env <name>`          | Environment to run against (or `SAMURAI_ENV`)                                                                                                                                                                                                                                          |
+| `--file <spec>`               | Only this spec file, by its exact path relative to the working directory. Repeatable                                                                                                                                                                                                   |
 | `--group <name>`              | Only the tests of this entry of the config's `groups`; an unknown name is an error listing the groups. Combines with `--file` and `--grep`. Repeatable: the union runs, and a test in two groups runs once per group with that group's [`use`](Configuration#group-use) and `browsers` |
-| `--grep <text>`               | Only tests whose full name (`describe` titles and test title) contains the text                                                                                                                                                                                                        |
-| `--browser <name>`            | Run in this browser (`firefox` or `chrome`) instead of the config's [`browsers`](Configuration#browsers). Repeatable: `--browser firefox --browser chrome`                                                                                                                             |
+| `-g`, `--grep <text>`         | Only tests whose full name (`describe` titles and test title) contains the text                                                                                                                                                                                                        |
+| `-b`, `--browser <name>`      | Run in this browser (`firefox` or `chrome`) instead of the config's [`browsers`](Configuration#browsers). Repeatable: `--browser firefox --browser chrome`                                                                                                                             |
 | `--timeout <ms>`              | Time one test may take                                                                                                                                                                                                                                                                 |
 | `--expect-timeout <ms>`       | Time actions and assertions retry                                                                                                                                                                                                                                                      |
 | `--headless`, `--no-headless` | Run the browser without a window, or with one (for `run` and `flow`; `record` always opens a window). Default: [`use.headless`](Configuration#headless), else headless when `CI` is set                                                                                                |
 | `--port <n>`                  | The browser's debugging port (default 9223); with workers, worker `n` of the run uses port + `n`                                                                                                                                                                                       |
-| `--workers <n\|n%>`           | Tests that run at the same time: a number from 1 or a share of the CPUs like `50%`. Default: `SAMURAI_WORKERS`, else the config's `workers`, else half the CPUs                                                                                                                        |
+| `-w`, `--workers <n\|n%>`     | Tests that run at the same time: a number from 1 or a share of the CPUs like `50%`. Default: `SAMURAI_WORKERS`, else the config's `workers`, else half the CPUs                                                                                                                        |
 | `--retries <n>`               | Run a failing test again up to `n` times, each with a fresh browser. Default: `SAMURAI_RETRIES`, else the config's `retries`, else 0                                                                                                                                                   |
 | `--shard <current/total>`     | Run one slice of the selected tests, to split a run over machines: `--shard=2/4` is the second of four. Whole files and serial blocks stay together; see [Sharding](Running-tests-and-reports#sharding)                                                                                |
 | `--json`                      | JSON lines on stdout instead of the human output (below)                                                                                                                                                                                                                               |
+| `--no-input`                  | Never ask a question; see [Questions](#questions)                                                                                                                                                                                                                                      |
+
+At a terminal, a run whose browser is not installed offers to download it.
 
 Output:
 
@@ -75,7 +104,7 @@ Running 3 tests against staging
 1 failed, 2 passed (1 flaky) (9.4s)
 ```
 
-`--retries` must be a whole number from 0; anything else is exit code 2 (`--retries must be a whole number from 0, got "abc"`). Write a negative number as `--retries=-1` to reach that message: `--retries -1` is refused by the argument parser. See [Retries](Writing-tests#retries).
+`--retries` must be a whole number from 0; anything else is exit code 2 (`--retries must be a whole number from 0, got "abc"`). A value that starts with `-` needs the `=`, as in `--retries=-1`. See [Retries](Writing-tests#retries).
 
 With more than one browser each test line ends with its browser, and the header names them:
 
@@ -122,7 +151,7 @@ stdout carries only these lines; framework logging goes to stderr. That makes th
 
 ## `samurai list`
 
-Imports the specs and prints the tests that `--env`, `--file`, `--grep` and `--group` select, without launching a browser. `--json` prints an array of `{ "name", "file" }`, and a `"modifier"` (`"skip"`, `"fixme"` or `"only"`) for a test that has one, also when it comes from a `describe` around it, plus a `"reason"` when the skip or fixme has one. The plain output marks them after the name, with the reason:
+Imports the specs and prints the tests that file words, `--env`, `--file`, `--grep`, `--group` and `--browser` select, as for `run`, without launching a browser. `--no-input` never asks a question. `--json` prints an array of `{ "name", "file" }`, and a `"modifier"` (`"skip"`, `"fixme"` or `"only"`) for a test that has one, also when it comes from a `describe` around it, plus a `"reason"` when the skip or fixme has one. The plain output marks them after the name, with the reason:
 
 ```text
 Checkout > applies a coupon
@@ -138,8 +167,10 @@ Checkout > coupon on staging [fixme: broken on staging]
 Opens a browser window on your environment's `baseURL`, and writes what you do into a spec file, step by step, as you do it. Stop with Ctrl+C, by closing the window or with the toolbar's Stop.
 
 ```sh
-samurai record tests/login.spec.ts --new "signs in" --env staging
+samurai record login "signs in" -e staging
 ```
+
+The spec is a path, or the name of a spec file without `.spec.ts`: `login` is the `login.spec.ts` in `srcDir`, and a new file there when none has that name. The title after it adds a test with that title, or records into the one that has it; `--new` is the same. Without a title the test is the one `--test` names, or the only one in the file. At a terminal, `samurai record` alone asks for all of it.
 
 It records in the first of the config's `browsers`; `--browser chrome` picks another. A recording uses one browser, so `--browser` twice is an error; replay is where the second one comes in.
 
@@ -158,15 +189,17 @@ Recorded 6 steps into "signs in" in /work/shop/tests/login.spec.ts
 
 `+` is a new step, `~` a step that was rewritten (typing grows one `fill`). The page shows a [toolbar](Steps-and-the-recorder#the-toolbar) with Pause, Assert, Insert, Wait, Screenshot and Stop. Pausing or resuming prints `Paused` or `Recording`. If the toolbar can't load on a page, the command prints `The toolbar couldn't load on this page. Alt+click still records assertions.` once. What each action becomes, and what isn't recorded yet, is in [Steps and the recorder](Steps-and-the-recorder).
 
-| Option                 | Meaning                                                                                                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--new <title>`        | Add a test with this title to the file, creating the file when it doesn't exist                                                                                        |
-| `--test <name\|index>` | Record into this test: its full name, a part of it that is unique, or its index in the file, counting skipped and focused tests. Not needed when the file has one test |
-| `--at <n>`             | Insert from step `n`. Default: after the test's last step                                                                                                              |
-| `--url <url>`          | The page to start on. Default: the environment's `baseURL`; without one the window starts blank                                                                        |
-| `--env <name>`         | Environment (base URL, and where secrets are read from)                                                                                                                |
-| `--port <n>`           | The browser's debugging port (default 9223)                                                                                                                            |
-| `--json`               | One JSON event per line (`{ "op": "insert" \| "replace", "index", "step" }`) instead of the readable lines                                                             |
+| Option                     | Meaning                                                                                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[title]`, `--new <title>` | Add a test with this title to the file, creating the file when it doesn't exist                                                                                        |
+| `--test <name\|index>`     | Record into this test: its full name, a part of it that is unique, or its index in the file, counting skipped and focused tests. Not needed when the file has one test |
+| `--at <n>`                 | Insert from step `n`. Default: after the test's last step                                                                                                              |
+| `-u`, `--url <url>`        | The page to start on. Default: the environment's `baseURL`; without one the window starts blank                                                                        |
+| `-e`, `--env <name>`       | Environment (base URL, and where secrets are read from)                                                                                                                |
+| `-b`, `--browser <name>`   | The browser to record in. Default: the first of the config's `browsers`                                                                                                |
+| `--port <n>`               | The browser's debugging port (default 9223)                                                                                                                            |
+| `--no-input`               | Never ask a question                                                                                                                                                   |
+| `--json`                   | One JSON event per line (`{ "op": "insert" \| "replace", "index", "step" }`) instead of the readable lines                                                             |
 
 Details:
 
@@ -181,33 +214,52 @@ Details:
 Lets an AI agent write a test into a spec file: it drives a real browser, writes typed steps as they succeed, and ends with a normal spec for you to review. It needs `ai`, `zod` and a provider package in the project, and a key in the environment. Everything about it (models, the instructions files, limits, what it may and may not do) is on [AI agent](AI-agent).
 
 ```sh
-samurai generate "sign in as the owner" --file tests/sign-in.spec.ts --new "owner signs in" --model anthropic:claude-sonnet-4-5 --secret PASSWORD
+samurai generate "sign in as the owner"
+samurai generate plans/register.plan.md
 ```
 
-| Option                                       | Meaning                                                                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--file <spec>`                              | The spec to write into (required, once)                                                                                                                     |
-| `--new <title>`                              | Add a test with this title (creates the file if needed)                                                                                                     |
-| `--test <name\|index>`                       | Write into this test; not needed when the file has one                                                                                                      |
-| `--continue-at <n>`                          | With `--test`: replay the test's first `n` steps, then write the agent's after them (0 = at the start); see [Continuing a test](AI-agent#continuing-a-test) |
-| `--plan <plan.md>`                           | A plan from `samurai plan`: followed, but each step is checked on the live page; the test gets a `plan` annotation naming the file                          |
-| `--url <url>`                                | Page to start on (default: the environment's `baseURL`)                                                                                                     |
-| `--model <provider:name>`                    | `anthropic`, `openai` or `openai-compatible`; default `SAMURAI_AI_MODEL`, then `ai.model`                                                                   |
-| `--max-steps <n>`                            | Most model calls (default 40)                                                                                                                               |
-| `--yes-origin <origin>`                      | A site the agent may open without asking. Repeatable                                                                                                        |
-| `--secret <NAME>`                            | A secret the agent may type; it never sees the value. Repeatable                                                                                            |
-| `--secret-field <css>`                       | A field whose value is never shown to the model. Repeatable                                                                                                 |
-| `--env`, `--browser`, `--port`, `--headless` | As for `samurai run`                                                                                                                                        |
-| `--json`                                     | One JSON event per line (`plan`, `tool-call`, `step`, `question`, `usage`, `ended`)                                                                         |
+The goal names the new spec file (`<srcDir>/<slug-of-goal>.spec.ts`, with `-2`, `-3` added when the name is taken, so no file is ever replaced) and the test in it. A plan file from [`samurai plan`](#samurai-plan-goal) gives both the plan and the goal. The model, the secrets and the sites the agent may use come from [`ai` in the config](#ai-in-the-config). At a terminal it asks for a goal or a model that is missing.
+
+| Option                                                     | Meaning                                                                                                                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--file <spec>`                                            | The spec to write into. Default: a new file named after the goal                                                                                            |
+| `--new <title>`                                            | Add a test with this title (creates the file if needed). Default, in a file that does not exist yet: the goal                                               |
+| `--test <name\|index>`                                     | Write into this test; not needed when the file has one                                                                                                      |
+| `--at <n>` (or `--continue-at`)                            | With `--test`: replay the test's first `n` steps, then write the agent's after them (0 = at the start); see [Continuing a test](AI-agent#continuing-a-test) |
+| `--plan <plan.md>`                                         | A plan from `samurai plan`: followed, but each step is checked on the live page; the test gets a `plan` annotation naming the file                          |
+| `-u`, `--url <url>`                                        | Page to start on (default: the environment's `baseURL`)                                                                                                     |
+| `--model <provider:name>`                                  | `anthropic`, `openai` or `openai-compatible`; default `SAMURAI_AI_MODEL`, then `ai.model`                                                                   |
+| `--max-steps <n>`                                          | Most model calls (default 40)                                                                                                                               |
+| `--yes-origin <origin>`                                    | A site the agent may open without asking, besides `ai.origins`. Repeatable                                                                                  |
+| `--secret <NAME>`                                          | A secret the agent may type, besides `ai.secrets`; it never sees the value. Repeatable                                                                      |
+| `--secret-field <css>`                                     | A field whose value is never shown to the model. Repeatable                                                                                                 |
+| `--env`, `--browser`, `--port`, `--headless`, `--no-input` | As for `samurai run`                                                                                                                                        |
+| `--json`                                                   | One JSON event per line (`plan`, `tool-call`, `step`, `question`, `usage`, `ended`)                                                                         |
 
 Keys come from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or (for `openai-compatible`, with the endpoint in `SAMURAI_AI_BASE_URL`) `SAMURAI_AI_API_KEY`; a key is never printed. The questions the agent asks are asked in the terminal; without one, or with `--json`, a question about opening another site is refused and any other question ends the run. Exit code: 0 when the agent finished, 1 when it ended at a limit, was stopped with Ctrl+C or failed, 2 for a usage or configuration error (a missing package or key says what to install or set).
 
+### `ai` in the config
+
+What `generate`, `plan` and `mcp` need on every run goes in `samurai.config.ts`, so you don't type it:
+
+```ts
+export default defineConfig({
+  ai: {
+    model: "anthropic:claude-sonnet-4-5",
+    secrets: ["PASSWORD"], // names only, never values
+    origins: ["https://login.example"],
+  },
+});
+```
+
+`secrets` and `origins` are what `--secret` and `--yes-origin` allow, for every run: the AI may type these secrets (it sees only their names) and open these sites without asking. Flags add to the list. Review a change to it like any other code. From code, `runAgent`, `runPlan` and `serveMcp` do not read them: pass `secrets` and `allowedOrigins`.
+
 ## `samurai plan "<goal>"`
 
-Lets an AI agent explore a page and write a test plan (a Markdown file) and asks you before it sends a form: every request that is not a `GET` is held until you answer `send` (anything else declines it), and with no terminal to ask nothing is sent. Read the plan, fix it, then give it to `samurai generate --plan`. The workflow, the plan file format and what the guard does and does not cover are on [AI agent](AI-agent#planning-a-test).
+Lets an AI agent explore a page and write a test plan (a Markdown file) and asks you before it sends a form: every request that is not a `GET` is held until you answer `send` (anything else declines it), and with no terminal to ask nothing is sent. Read the plan, fix it, then give it to `samurai generate <plan.md>`. The workflow, the plan file format and what the guard does and does not cover are on [AI agent](AI-agent#planning-a-test).
 
 ```sh
-samurai plan "register with the Pro plan" --out plans/register.md --url http://localhost:5180/forms --model anthropic:claude-sonnet-4-5
+samurai plan "register with the Pro plan" -u http://localhost:5180/forms
 ```
 
 | Option                                                                          | Meaning                                                                       |
@@ -215,7 +267,7 @@ samurai plan "register with the Pro plan" --out plans/register.md --url http://l
 | `--out <plan.md>`                                                               | The plan file to write; written after every step. Default: see below          |
 | `--force`                                                                       | Replace `--out` when it exists (otherwise an existing file is an error)       |
 | `--url`, `--model`, `--max-steps`, `--yes-origin`, `--secret`, `--secret-field` | As for `samurai generate`                                                     |
-| `--env`, `--browser`, `--port`, `--headless`, `--json`                          | As for `samurai generate`; `--json` events add `plan-step` and have no `step` |
+| `--env`, `--browser`, `--port`, `--headless`, `--no-input`, `--json`            | As for `samurai generate`; `--json` events add `plan-step` and have no `step` |
 
 Without `--out`, the plan is written to `<plansDir>/<slug-of-goal>.plan.md` (`plansDir` in [the config](Configuration), default `plans`): the slug is the goal in lower-case ascii, at most 60 characters, and `-2`, `-3` are added when the name is taken, so a plan made this way never replaces another. The folder is created when it is missing and the path is printed before the run starts. An explicit `--out` wins and still refuses an existing file unless `--force` is given.
 
@@ -226,21 +278,33 @@ Same exit codes as `generate`: 0 when the agent finished, 1 when it ended at a l
 Serves the project to an AI client (Claude Code, Claude Desktop, Cursor, ...) over the Model Context Protocol on stdin and stdout: the client lists and runs tests and explores pages in a browser the server controls, and writes the specs itself. It needs `@modelcontextprotocol/sdk` and `zod` in the project; without them it exits 2 and says what to install.
 
 ```sh
-claude mcp add samurai -- npx samurai mcp --env staging --secret PASSWORD
+claude mcp add samurai -- npx samurai mcp
 ```
+
+Set the secrets and sites it may use in [`ai` in the config](#ai-in-the-config).
 
 Options: `--env`, `--browser`, `--headless` / `--no-headless` (default: a window, as `generate`), `--port`, `--yes-origin`, `--secret`, `--secret-field`, `--timeout`, `--expect-timeout`. It writes nothing to stdout but the protocol and runs until the client goes away (exit 0). The tools, the client set-up and the guards are on [MCP server](MCP-server).
 
 ## `samurai flow`
 
 ```sh
+samurai flow <flow>... [options]        # run, the same as flow run
 samurai flow list                       # the flows in ./flows, with names and node counts
 samurai flow check [<flow>...]          # validate without running (all flows when none is given)
 samurai flow run <flow>... [options]    # run, in the order given
 samurai flow run --all [options]        # run every flow in ./flows, by file name
 ```
 
-A flow is an id (`flows/<id>.flow.json`) or a path to a `.flow.json` file. `list` takes `--json` (an array of `{ "id", "name", "nodes" }`, or `{ "id", "error" }` for a file that can't be read). `run` takes `--env`, `--headless`/`--no-headless`, `--timeout`, `--expect-timeout`, `--port`, `--workers`, `--retries` and `--json` like `samurai run`, plus `--allow-unsupported` (accepted, but every kind runs now, so it changes nothing). `check` takes `--env`, `--allow-unsupported` and `--json`. `run` checks first and refuses a flow with errors, then runs each flow once per browser its nodes use (from 0.21.0); every run writes `result/flows/<id>.json`. Exit code: 0 passed, 1 a node failed or the run was cancelled (`check`: errors found), 2 usage, configuration or flow-file error. See [Flows](Flows).
+A flow is an id (`flows/<id>.flow.json`) or a path to a `.flow.json` file. At a terminal `samurai flow` alone asks which one to run (`--no-input`: never). A flow called `list`, `check` or `run` needs `flow run`. `list` takes `--json` (an array of `{ "id", "name", "nodes" }`, or `{ "id", "error" }` for a file that can't be read). `run` takes `--env`, `--headless`/`--no-headless`, `--timeout`, `--expect-timeout`, `--port`, `--workers`, `--retries` and `--json` like `samurai run`, plus `--allow-unsupported` (accepted, but every kind runs now, so it changes nothing). `check` takes `--env`, `--allow-unsupported` and `--json`. `run` checks first and refuses a flow with errors, then runs each flow once per browser its nodes use (from 0.21.0); every run writes `result/flows/<id>.json`. Exit code: 0 passed, 1 a node failed or the run was cancelled (`check`: errors found), 2 usage, configuration or flow-file error. See [Flows](Flows).
+
+## `samurai install`
+
+```sh
+samurai install            # the browsers of the config
+samurai install chrome     # this one
+```
+
+Downloads the pinned builds of the config's [`browsers`](#samurai-run), or of the ones you name; outside a project, all of them. Run it once per machine. A build that is already there is not downloaded again.
 
 ## `samurai browsers`
 
@@ -269,6 +333,18 @@ samurai browsers uninstall --unused
 
 Creates, in the folder (default: the current one), and never overwrites a file that exists:
 
+```sh
+npx @revektory/samurai-framework init my-tests
+```
+
+At a terminal it asks for the folder and the address of the site to test, and then offers to install the packages and the browser and to run the example test.
+
+| Option              | Meaning                                                                   |
+| ------------------- | ------------------------------------------------------------------------- |
+| `-u`, `--url <url>` | The address of the site to test: the `baseURL` of the `local` environment |
+| `-y`, `--yes`       | Install everything and run the example, without asking                    |
+| `--no-input`        | Never ask a question; only write the files                                |
+
 | File                    | Content                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------ |
 | `package.json`          | ES module project, `npm test` runs `samurai run`, depends on the framework and `tsx` |
@@ -277,7 +353,7 @@ Creates, in the folder (default: the current one), and never overwrites a file t
 | `.env.example`          | Where secrets go                                                                     |
 | `.gitignore`            | `node_modules`, `result`, `logs`, `browsers`, `.env.*`                               |
 
-Then, in that folder, run `npm install`, `npx samurai browsers install firefox` once, and `npx samurai run`. Without a local install yet, run it as `npx -p @revektory/samurai-framework samurai init`.
+Without a person to ask, it only writes the files and prints what to run next. In a folder that has a `package.json` already, that includes adding the framework and `tsx` to it. It uses the package manager it was started with (npm, pnpm, yarn or bun).
 
 ## `samurai migrate [folder]`
 
@@ -294,4 +370,4 @@ Framework logging on the console is quiet in the command (warnings and errors, o
 
 ## Other
 
-`samurai --help` prints the usage, `samurai --version` the version.
+`samurai --help` prints the commands, `samurai <command> --help` a command's options and `samurai --version` the version.

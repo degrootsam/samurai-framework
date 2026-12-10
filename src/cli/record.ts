@@ -1,11 +1,12 @@
+import { existsSync, readFileSync } from "node:fs";
 import { recordSpec } from "../recorder/index.js";
-import { stepToSource } from "../steps/index.js";
-import {
-  parseRunnerFlags,
-  parseRunOverrides,
-  type ParsedCommandLine,
-} from "./args.js";
+import { parseSpec, stepToSource } from "../steps/index.js";
+import { parseRunnerFlags, parseRunOverrides, testOf } from "./args.js";
+import type { ParsedCommandLine } from "./parse.js";
+import { askEnvironment, choices, showSame } from "./ask.js";
+import { offerBrowsers } from "./browser-downloads.js";
 import type { Io } from "./io.js";
+import { specFiles, specToWrite } from "./specs.js";
 
 type RecordOptions = Parameters<typeof recordSpec>[0];
 type RecordResult = Awaited<ReturnType<typeof recordSpec>>;
@@ -83,14 +84,94 @@ function summarise(io: Io, result: RecordResult, steps: number): void {
     );
 }
 
-/** `samurai record <spec>`: records into a spec file and prints what happened. Returns the exit code */
+/** What to record into: the spec file, and the test in it (a new one when `create`) */
+interface Target {
+  file: string;
+  test?: string | number;
+  create?: string;
+}
+
+const NEW = "new";
+
+/** Asks which spec file to record into, or the name of a new one */
+async function askFile(io: Io): Promise<string> {
+  if (!io.ask)
+    throw new Error(
+      'Which spec? For example: samurai record login "signs in" (add a test to login.spec.ts)',
+    );
+  const specs = await specFiles();
+  const picked =
+    specs.length === 0
+      ? NEW
+      : await io.ask.select("Which spec file?", [
+          ...choices(specs),
+          { value: NEW, label: "+ a new file" },
+        ]);
+  return picked === NEW
+    ? specToWrite(await io.ask.text("Name of the new file", "login"), io)
+    : picked;
+}
+
+/** Asks which test of `file` to record into, or the title of a new one. A file with one test needs no question */
+async function askTest(
+  file: string,
+  io: Io,
+  fileAsked: boolean,
+): Promise<Omit<Target, "file">> {
+  const tests = existsSync(file) ? parseSpec(readFileSync(file, "utf8")) : [];
+  // The recorder says what is missing when nobody can be asked
+  if (!io.ask || (tests.length === 1 && !fileAsked)) return {};
+  const picked =
+    tests.length === 0
+      ? NEW
+      : await io.ask.select("Which test?", [
+          ...tests.map(({ name }, index) => ({
+            value: String(index),
+            label: name,
+          })),
+          { value: NEW, label: "+ a new test" },
+        ]);
+  return picked === NEW
+    ? { create: await io.ask.text("Title of the new test", "signs in") }
+    : { test: Number(picked) };
+}
+
+export async function recordTarget(
+  { values, positionals, argv = [] }: ParsedCommandLine,
+  io: Io,
+): Promise<Target> {
+  const [name, title, ...more] = positionals;
+  if (more.length > 0)
+    throw new Error(
+      `A recording has one spec and one title; put a title of several words in quotes: samurai record ${name} "${[title, ...more].join(" ")}"`,
+    );
+  const create = values.new ?? title;
+  if (title !== undefined && (values.test ?? values.new) !== undefined)
+    throw new Error("Give the title or --test or --new, not two of them");
+  const file =
+    name === undefined ? await askFile(io) : await specToWrite(name, io);
+  if (create !== undefined || values.test !== undefined)
+    return {
+      file,
+      ...(create !== undefined && { create }),
+      ...(values.test !== undefined && { test: testOf(values.test) }),
+    };
+  const chosen = await askTest(file, io, name === undefined);
+  const added = [
+    ...(name === undefined ? [file] : []),
+    ...(chosen.create !== undefined ? [chosen.create] : []),
+    ...(chosen.test !== undefined ? ["--test", String(chosen.test)] : []),
+  ];
+  if (!values.json) showSame(io, argv, added);
+  return { file, ...chosen };
+}
+
+/** `samurai record [spec] [title]`: records into a spec file and prints what happened. Returns the exit code */
 export async function recordCommand(
-  { values, positionals }: ParsedCommandLine,
+  parsed: ParsedCommandLine,
   io: Io,
 ): Promise<number> {
-  const file = positionals[0];
-  if (!file)
-    throw new Error("Which spec? Usage: samurai record <spec> [--new <title>]");
+  const { values } = parsed;
   const at = values.at === undefined ? undefined : Number(values.at);
   if (at !== undefined && (!Number.isInteger(at) || at < 0))
     throw new Error(`--at must be a step number, got "${values.at}"`);
@@ -101,18 +182,14 @@ export async function recordCommand(
     );
   if (flags.browsers && flags.browsers.length > 1)
     throw new Error("--browser: a recording uses one browser");
-  const test =
-    values.test === undefined
-      ? undefined
-      : /^\d+$/.test(values.test)
-        ? Number(values.test)
-        : values.test;
+  const target = await recordTarget(parsed, io);
+  const environment = await askEnvironment(values, io);
+  await offerBrowsers(flags.browsers, io, 1);
   const printer = recordingPrinter(io, values.json === true);
   const result = await recordSpec({
     ...parseRunOverrides(values, io.env),
-    file,
-    ...(test !== undefined && { test }),
-    ...(values.new !== undefined && { create: values.new }),
+    ...(environment !== undefined && { environment }),
+    ...target,
     ...(at !== undefined && { at }),
     ...(values.url !== undefined && { url: values.url }),
     headless: false,

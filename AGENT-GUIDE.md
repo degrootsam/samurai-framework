@@ -27,15 +27,17 @@ A spec made of these statements can be read and edited by SAMURAI's step codec (
 
 ## Commands
 
-| Command                                                     | Does                                                                                |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `samurai list --json`                                       | An array of `{ "name", "file" }` (plus `"modifier"`, `"reason"`); no browser starts |
-| `samurai run --json`                                        | JSON lines, one event per line, while the tests run                                 |
-| `samurai run --file tests/login.spec.ts --env staging`      | Run one spec in one environment (`--grep`, `--group`, `--browser` also select)      |
-| `samurai record <spec> --new "title" --json`                | Open a browser and record into a spec; one JSON event per step                      |
-| `samurai flow list` / `check` / `run <flow>` (all `--json`) | Flows: graphs of tests                                                              |
-| `samurai mcp --env staging`                                 | The same over MCP: `list_tests`, `run_tests` and a browser to explore pages with    |
-| `samurai browsers install all`                              | Download the pinned Firefox and Chrome                                              |
+| Command                                                     | Does                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `samurai list --json`                                       | An array of `{ "name", "file" }` (plus `"modifier"`, `"reason"`); no browser starts     |
+| `samurai run --json`                                        | JSON lines, one event per line, while the tests run                                     |
+| `samurai run login --env staging`                           | Run the specs with `login` in their path (`--grep`, `--group`, `--browser` also select) |
+| `samurai record <spec> "title" --json`                      | Open a browser and record into a spec; one JSON event per step                          |
+| `samurai flow list` / `check` / `run <flow>` (all `--json`) | Flows: graphs of tests                                                                  |
+| `samurai mcp --env staging`                                 | The same over MCP: `list_tests`, `run_tests` and a browser to explore pages with        |
+| `samurai install`                                           | Download the browsers of the config                                                     |
+
+Commands ask questions at a terminal when something is missing. Set `SAMURAI_NO_INPUT=1` (or pass `--no-input`) so they never wait for an answer; they stop with exit code 2 and say what to type.
 
 Exit codes: `0` everything passed, `1` a test failed (or a run ended early), `2` a usage or configuration error. A failing run prints what failed; fix the cause, then run that one spec again.
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentEvent, PlanOptions, PlanResult } from "../agent/index.js";
-import { parseCommandLine } from "./args.js";
+import { parseCommandLine } from "./parse.js";
 import type { Io } from "./io.js";
 import { main } from "./main.js";
 import { planCommand } from "./plan.js";
@@ -127,7 +127,7 @@ test("the options reach the run and a finished run exits 0 with the plan's path"
   assert.match(out(), /I will look at the form\./);
   assert.match(out(), /\+ 1\. Fill "Name" \(textbox\)\./);
   assert.match(out(), /Done The plan in plans\/a\.md has 3 steps\.\nPlanned/);
-  assert.match(out(), /generate "<goal>" --plan plans\/a\.md/);
+  assert.match(out(), /samurai generate plans\/a\.md/);
   assert.equal(err(), "");
   assert.equal((out() + err()).includes(KEY), false);
 });

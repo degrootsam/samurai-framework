@@ -1,7 +1,5 @@
 import {
-  browsersCacheDir,
   browserStatus,
-  installBrowser,
   isManagedBrowser,
   listInstalled,
   MANAGED_BROWSERS,
@@ -10,16 +8,11 @@ import {
   type ManagedBrowser,
   type StoreOptions,
 } from "../browsers/index.js";
-import { parseCommandLine } from "./args.js";
+import { downloadBrowsers, storeOf } from "./browser-downloads.js";
+import { loadConfig } from "../project/index.js";
+import { helpOf } from "./commands.js";
+import type { ParsedCommandLine } from "./parse.js";
 import type { Io } from "./io.js";
-
-const BROWSERS_USAGE = `Usage:
-  samurai browsers [list]                        The pinned browsers and every build in the cache
-  samurai browsers install [firefox|chrome|all]  Download the pinned builds (default: all)
-  samurai browsers uninstall <name> [--build <id>]
-                                                 Remove a build (default: the pinned one)
-  samurai browsers uninstall --unused            Remove builds this framework version doesn’t pin
-`;
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -55,43 +48,42 @@ async function list(io: Io, store: StoreOptions) {
   }
 }
 
-async function install(io: Io, targets: ManagedBrowser[], store: StoreOptions) {
-  const baseUrl = io.env.SAMURAI_BROWSERS_BASE_URL;
-  if (baseUrl) io.out(`Downloading from ${baseUrl}\n`);
-  for (const name of targets) {
-    const label = PINNED[name].label;
-    let shown = -1;
-    const exe = await installBrowser(name, {
-      ...store,
-      onProgress: (done, total) => {
-        const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
-        if (io.color) {
-          io.out(`\r${label}: ${percent}%`);
-        } else if (
-          percent >= shown + 10 ||
-          (percent === 100 && shown !== 100)
-        ) {
-          shown = percent;
-          io.out(`${label}: ${percent}%\n`);
-        }
-      },
-    });
-    if (io.color) io.out("\n");
-    io.out(`${label} installed at ${exe}\n`);
+/** `samurai install [name...]`: downloads the named browsers, or those of the config */
+export async function installCommand(
+  positionals: readonly string[],
+  io: Io,
+  options: StoreOptions = {},
+): Promise<number> {
+  let targets: ManagedBrowser[];
+  try {
+    targets =
+      positionals.length > 0
+        ? [...new Set(positionals.flatMap(names))]
+        : // Outside a project, or with a config that cannot be read: every browser
+          ((await loadConfig().catch(() => undefined))?.browsers ??
+          names(undefined));
+  } catch (error) {
+    return unknownBrowser(error, io);
   }
+  await downloadBrowsers(io, targets, storeOf(io, options));
+  return 0;
+}
+
+function unknownBrowser(error: unknown, io: Io): number {
+  if (!(error instanceof UnknownBrowser)) throw error;
+  io.err(
+    `Unknown browser "${error.message}". Choose firefox, chrome or all.\n`,
+  );
+  return 1;
 }
 
 /** `samurai browsers …`; `options` is for tests. The cache folder follows `io.env` */
 export async function browsersCommand(
-  argv: string[],
+  { values, positionals }: ParsedCommandLine,
   io: Io,
   options: StoreOptions = {},
 ): Promise<number> {
-  const store: StoreOptions = {
-    ...options,
-    cacheDir: options.cacheDir ?? browsersCacheDir(io.env),
-  };
-  const { values, positionals } = parseCommandLine(argv);
+  const store = storeOf(io, options);
   const [sub = "list", target] = positionals;
   try {
     if (sub === "list") {
@@ -99,7 +91,7 @@ export async function browsersCommand(
       return 0;
     }
     if (sub === "install") {
-      await install(io, names(target), store);
+      await downloadBrowsers(io, names(target), store);
       return 0;
     }
     if (sub === "uninstall") {
@@ -114,7 +106,7 @@ export async function browsersCommand(
         return 0;
       }
       if (target === undefined || target === "all") {
-        io.err(`Which browser?\n\n${BROWSERS_USAGE}`);
+        io.err(`Which browser?\n\n${helpOf("browsers")}`);
         return 2;
       }
       const [name] = names(target);
@@ -122,15 +114,9 @@ export async function browsersCommand(
       io.out(`removed ${name} ${values.build ?? PINNED[name!].buildId}\n`);
       return 0;
     }
-    io.err(`Unknown browsers command "${sub}"\n\n${BROWSERS_USAGE}`);
+    io.err(`Unknown browsers command "${sub}"\n\n${helpOf("browsers")}`);
     return 2;
   } catch (e) {
-    if (e instanceof UnknownBrowser) {
-      io.err(
-        `Unknown browser "${e.message}". Choose firefox, chrome or all.\n`,
-      );
-      return 1;
-    }
-    throw e;
+    return unknownBrowser(e, io);
   }
 }
