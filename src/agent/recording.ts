@@ -139,6 +139,11 @@ export class StepRecorder {
   }
 
   /** Steps in the test now */
+  public get total(): number {
+    return this.parsed().length;
+  }
+
+  /** Steps in the test up to where the agent writes the next one */
   public get count(): number {
     return this.steps;
   }

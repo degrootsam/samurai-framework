@@ -117,6 +117,7 @@ test(
     ended(result, "finished");
     assert.deepEqual(result.verdict, { status: "passed", repairs: 0 });
     assert.equal(fake.ran.length, 1);
+    assert.equal(result.steps, 3);
     assert.equal(p.now(), fake.ran[0]);
     assert.doesNotMatch(p.now(), /old-email/);
     assert.match(

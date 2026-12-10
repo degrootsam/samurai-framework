@@ -15,6 +15,8 @@ import type { AgentEvent, AgentVerdict, BaseAgentOptions } from "./types.js";
 export interface RunSink extends ToolSink {
   /** Steps written so far */
   readonly count: number;
+  /** Steps in the file now, when that is more than the run wrote up to: the ones that stay after it too */
+  readonly total?: number;
   /** The file the run writes */
   readonly file: string;
   /** Name of the test, or title of the plan */

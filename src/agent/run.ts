@@ -350,7 +350,7 @@ export function startAgent<
           }),
         file: steps?.file ?? kind.file(options),
         test: steps?.testName ?? "",
-        steps: steps?.count ?? 0,
+        steps: steps?.total ?? steps?.count ?? 0,
         ...(verdict && { verdict }),
         secrets: steps ? kind.secrets(steps) : [],
         tokens: tally.tokens,

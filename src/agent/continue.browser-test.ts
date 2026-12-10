@@ -66,6 +66,8 @@ test(
     );
     const result = await run.session.result;
     ended(result, "finished");
+    // the one that stays after the agent's too
+    assert.equal(result.steps, 6);
     const replays = run.events.flatMap((e) => (e.type === "replay" ? [e] : []));
     // the check (step 4) is skipped: 3 of the 4 are played
     assert.deepEqual(
