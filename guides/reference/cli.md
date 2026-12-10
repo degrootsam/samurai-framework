@@ -287,7 +287,7 @@ Then, in that folder, run `npm install`, `npx samurai browsers install firefox` 
 Up to 0.22 the framework was published as `@itmetsam/samurai-framework`; from 0.23.0 it is `@revektory/samurai-framework`. This command moves a project (default: the current folder) to the new name:
 
 - in `package.json`, the dependency on `@itmetsam/samurai-framework` becomes `@revektory/samurai-framework` at this version's range;
-- in every `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.mts` and `.cts` file, imports of `@itmetsam/samurai-framework` (with or without a subpath) import `@revektory/samurai-framework`. `node_modules`, `result`, `logs`, `browsers`, `dist` and `.git` are left alone.
+- in every `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.mts` and `.cts` file, imports of `@itmetsam/samurai-framework` (with or without a subpath) import `@revektory/samurai-framework`. `node_modules` and `.git` are left alone, and so are `result`, `logs`, `browsers` and `dist` in the project folder itself.
 
 Only those strings change; every other byte of the files stays. It prints the files it changed. Then install the dependencies again (`npm install`). A project that still has the old version installed has no `migrate` command yet, so run the new one once with `npx -p @revektory/samurai-framework samurai migrate`.
 
