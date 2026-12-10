@@ -36,16 +36,28 @@ if (
 // Quiet the framework's console logging unless the caller asked for more; the log files keep everything
 process.env.SAMURAI_LOG_LEVEL ??= "warn";
 
-// Specs are TypeScript: let this process import them. tsx is an optional peer dependency of the package
+// Specs are TypeScript: let this process import them. tsx is an optional peer dependency of the package. These commands
+// load no spec or config, and `init` and `migrate` run through npx, where nothing has installed tsx yet
+const withoutTsx = new Set([
+  "init",
+  "migrate",
+  "help",
+  "--help",
+  "-h",
+  "--version",
+  "-v",
+]);
 try {
   const { register } = await import("tsx/esm/api");
   register();
 } catch (err) {
   if (err?.code !== "ERR_MODULE_NOT_FOUND") throw err;
-  process.stderr.write(
-    "samurai loads TypeScript specs with tsx, which is not installed. Install it: npm install --save-dev tsx\n",
-  );
-  process.exit(2);
+  if (!withoutTsx.has(process.argv[2])) {
+    process.stderr.write(
+      "samurai loads TypeScript specs with tsx, which is not installed. Install it: npm install --save-dev tsx\n",
+    );
+    process.exit(2);
+  }
 }
 
 const { main } = await import("../dist/cli/main.js");

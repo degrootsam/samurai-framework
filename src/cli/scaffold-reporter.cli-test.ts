@@ -19,6 +19,10 @@ describe("scaffold", () => {
     assert.equal(manifest.name, "shop");
   });
 
+  it("has a first test that depends on no website", () => {
+    assert.doesNotMatch(scaffold("shop")["tests/example.spec.ts"]!, /https?:/);
+  });
+
   it("names the package after the folder, safely", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "My Shop!-"));
     initProject(dir);

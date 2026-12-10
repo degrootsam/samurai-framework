@@ -45,7 +45,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       for (const file of written) io.out(`created ${file}\n`);
       for (const file of skipped) io.out(`kept    ${file} (already there)\n`);
       io.out(
-        "\nNext: install the dependencies, then `samurai browsers install firefox`, then `samurai run`.\n",
+        "\nNext, in that folder: `npm install`, then `npx samurai browsers install firefox`, then `npx samurai run`.\n",
       );
       return 0;
     }

@@ -1,129 +1,101 @@
 <!-- markdownlint-disable MD041 -->
 
-## In your own project
+Install SAMURAI, run a first test and write one for your own site. You need [Node.js](https://nodejs.org) 24 or newer.
 
-The package is published on npm as [`@revektory/samurai-framework`](https://www.npmjs.com/package/@revektory/samurai-framework). In an empty folder:
+## 1. Create a project
 
 ```sh
-npx -p @revektory/samurai-framework samurai init   # config, an example test, .env.example, .gitignore
+npx -p @revektory/samurai-framework samurai init my-tests
+cd my-tests
 npm install
-npx samurai browsers install firefox             # once per machine
+npx samurai browsers install firefox
+```
+
+The last command downloads the Firefox that the tests run in. You need it once per computer; the Firefox you browse with is not used.
+
+The project now has these files:
+
+| File                    | What it is for                                                |
+| ----------------------- | ------------------------------------------------------------- |
+| `samurai.config.ts`     | The settings, such as which site to test and in which browser |
+| `tests/example.spec.ts` | A first test                                                  |
+| `package.json`          | The dependencies; `npm test` runs your tests                  |
+| `.env.example`          | Shows how to give a test a password or another secret         |
+| `.gitignore`            | Keeps results and secrets out of Git                          |
+
+## 2. Run the first test
+
+```sh
 npx samurai run
 ```
 
-Specs and the config then import from `@revektory/samurai-framework` instead of the relative paths used below. See [Command line](Command-line).
-
-The rest of this section works in a checkout of this repository.
-
-## 1. Requirements
-
-- [Node.js](https://nodejs.org) 24 or newer (`engines` in `package.json`; CI uses 26) and, to work on the framework, [Bun](https://bun.sh) 1.3 or newer
-- Firefox, downloaded by the framework: run `bun run dev browsers install firefox` once in this checkout (`npx samurai browsers install firefox` in a project; see [Which browser runs](Pages-and-browsers#which-browser-runs)). The Firefox installed on the machine is not used.
-
-## 2. Install
-
-```sh
-npm install -g @revektory/samurai-framework
-npx samurai init <project-name>
-cd <project-name>
-bun install
-```
-
-## 3. Write a test
-
-Tests live in the folder `srcDir` points to (`./src/tests` in `samurai.config.ts`) and end in `.spec.ts`. Create `src/tests/example.spec.ts`:
+Firefox opens, the test runs and the window closes. The test makes a small page, clicks its button and checks the text that appears:
 
 ```ts
-import { expect, test } from "../api.js";
+import { expect, test } from "@revektory/samurai-framework";
 
-test("example.com has its heading", async ({ page }) => {
-  await page.goto("https://example.com");
-  await expect(
-    page.getByRole("heading", { name: "Example Domain" }),
-  ).toBeVisible();
-  await page.getByText("More information", { match: "partial" }).click();
-  await page.waitForLoadState();
-  expect(await page.url()).toContain("iana.org");
+test("the button says hello", async ({ page }) => {
+  // A page made here, so this runs without a site. On your own site, start with: await page.goto("/");
+  await page.setContent(
+    '<button onclick="this.nextSibling.hidden = false">Say hello</button><p hidden>Hello!</p>',
+  );
+  await page.getByRole("button", { name: "Say hello" }).click();
+  await expect(page.getByText("Hello!")).toBeVisible();
 });
 ```
 
-## 4. Configure
+Add `--headless` to run without a window.
 
-`samurai.config.ts` in the project root:
+## 3. Test your own site
+
+Put the address of your site in `samurai.config.ts`, as the `baseURL` of the `local` environment:
 
 ```ts
-import { defineConfig } from "./src/config/config.js";
+import { defineConfig } from "@revektory/samurai-framework";
 
 export default defineConfig({
-  srcDir: "./src/tests",
-  browser: "firefox",
+  srcDir: "./tests",
+  browsers: ["firefox"],
   timeout: 30000,
   environments: {
-    staging: { baseURL: "https://staging.example.com" },
-    production: { baseURL: "https://www.example.com" },
+    local: { baseURL: "http://localhost:3000" },
   },
-  defaultEnvironment: "staging",
+  defaultEnvironment: "local",
 });
 ```
 
-With `baseURL` set, `page.goto("/login")` opens `https://staging.example.com/login`.
+Then add a test as `tests/home.spec.ts`. A path that starts with `/` opens on the `baseURL`:
 
-## 5. Run
+```ts
+import { expect, test } from "@revektory/samurai-framework";
 
-```sh
-bun run dev                    # every *.spec.ts under srcDir, in the default environment
-bun run dev --env production   # another environment (or SAMURAI_ENV=production)
-bun run dev --timeout 60000    # per-test timeout in ms; also --expect-timeout
+test("the home page has a heading", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
 ```
 
-`bun run dev` is `samurai run` straight from the sources, so it takes the same options (`--grep`, `--file`, `--group`, `--headless`, `--json`, …) and the other commands too (`bun run dev list`, `bun run dev browsers install firefox`). See [Command line](Command-line).
-
-A browser window opens for each test and closes when the test ends (`--headless` hides it; on CI it is the default, see [Configuration](Configuration#headless)). Each test's result is printed as it finishes, followed by a summary, and the full report is written to `result/report.json`. The process exits with code 0 when every test passed, 1 otherwise and 2 for a usage or configuration error. Framework logs go to stderr and `logs/`.
-
-> `src/tests/index.spec.ts` is an example that submits a real contact form. Delete it or replace it before running everything.
-
-## Flows (optional)
-
-A project can also keep flows in `flows/*.flow.json` (edited in the Samurai app) that chain tests and groups with conditions and variables. `samurai flow check` validates them and `samurai flow run <flow>` runs them, with a report in `result/flows/`. See [Flows](Flows).
-
-## 6. Secrets (optional)
+Start your site, then run only this test:
 
 ```sh
-cp .env.example .env.staging
-# then add a line per secret, e.g.
-# SAMURAI_SECRET_TEST_PASSWORD=...
+npx samurai run --file tests/home.spec.ts
 ```
 
-Read it in a test as `secrets.TEST_PASSWORD`. Real environment variables win over the file, and `.env.*` files are git-ignored. See [Environments and secrets](Environments-and-secrets).
+Or let SAMURAI write the test while you click through your site:
 
-# Documentation
+```sh
+npx samurai record tests/first.spec.ts --new "my first recording"
+```
 
-| Guide                                                  | What it covers                                                                                                |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| [Writing tests](Writing-tests)                         | `test`, `describe`, fixtures, how a test passes or fails                                                      |
-| [Locators](Locators)                                   | Finding elements, chaining, fallbacks, actions and their auto-waiting                                         |
-| [Assertions](Assertions)                               | `expect` for elements and for plain values                                                                    |
-| [Pages and browsers](Pages-and-browsers)               | Navigation, waits, screenshots, PDF, viewport, settings (`page.use()`), dialogs, downloads, contexts, cookies |
-| [Network](Network)                                     | Waiting for traffic, mocking, blocking, response bodies                                                       |
-| [Configuration](Configuration)                         | Every option in `samurai.config.ts`, CLI flags and precedence                                                 |
-| [Environments and secrets](Environments-and-secrets)   | Per-environment settings, variables, secrets and masking                                                      |
-| [Command line](Command-line)                           | `samurai run`, `list`, `record` and `init`, options, output, exit codes, `--json`                             |
-| [Flows](Flows)                                         | `samurai flow list`, `check` and `run`: graphs of tests, groups and steps, reports, CI                        |
-| [Writing a step](Writing-a-step)                       | `defineStep`: flow steps of your own, the built-in steps                                                      |
-| [Running tests and reports](Running-tests-and-reports) | What a run does, `report.json`, page logs, timeouts                                                           |
-| [Steps and the recorder](Steps-and-the-recorder)       | The step codec, the recording engine and the recorder toolbar                                                 |
-| [Embedding the framework](Embedding-the-framework)     | Using the package from another app (such as the Electron UI): build, entry points, `runTests`, events         |
-| [Contributing](Contributing)                           | Project layout, running the framework's own tests, conventions                                                |
-| [Roadmap](Roadmap)                                     | What is built and what is still open                                                                          |
+## 4. Read the result
 
-The [documentation index](Home) lists every guide by topic.
+Each test is listed as it finishes, with the reason when it fails. The full report is in `result/report.json`.
 
-## Scripts
+## Where to go next
 
-| Command                | Does                                            |
-| ---------------------- | ----------------------------------------------- |
-| `bun run dev`          | `samurai` from the sources (`tsx src/index.ts`) |
-| `bun run test`         | Unit tests of the framework (no browser needed) |
-| `bun run test:browser` | Browser tests of the framework (needs Firefox)  |
-| `bun run test:cli`     | Tests of the `samurai` command (build first)    |
-| `bun run build`        | Typechecks and compiles to `dist/`              |
+- [Writing tests](Writing-tests): group tests, share set-up between them and skip some.
+- [Locators](Locators): find the button, field or text a test needs.
+- [Assertions](Assertions): check what is on the page.
+- [Environments and secrets](Environments-and-secrets): run the same tests on staging, and sign in without a password in your code.
+- [Command line](Command-line): every command and option.
+- [Porting from Playwright](Porting-from-Playwright): bring the tests you already have.

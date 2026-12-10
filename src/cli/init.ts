@@ -34,9 +34,13 @@ export default defineConfig({
 `,
     "tests/example.spec.ts": `import { expect, test } from "${PACKAGE_NAME}";
 
-test("example.com has its heading", async ({ page }) => {
-  await page.goto("https://example.com");
-  await expect(page.getByRole("heading", { name: "Example Domain" })).toBeVisible();
+test("the button says hello", async ({ page }) => {
+  // A page made here, so this runs without a site. On your own site, start with: await page.goto("/");
+  await page.setContent(
+    '<button onclick="this.nextSibling.hidden = false">Say hello</button><p hidden>Hello!</p>',
+  );
+  await page.getByRole("button", { name: "Say hello" }).click();
+  await expect(page.getByText("Hello!")).toBeVisible();
 });
 `,
     ".env.example": `# Copy to .env.<environment>, e.g. .env.local. Never commit real values.

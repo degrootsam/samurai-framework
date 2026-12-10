@@ -14,7 +14,7 @@ samurai flow <command>    # list, check and run flows (see below)
 samurai browsers          # download and manage the browsers tests run on (see below)
 ```
 
-Spec files are TypeScript; the command loads them with [`tsx`](https://tsx.is), an optional peer dependency of the package. Install it next to the framework (`npm install --save-dev tsx`); `samurai init` adds it to the project it creates. Without it the command stops with a message that says so. In the framework's own repository, `bun run dev` does the same as `samurai run` without needing a build.
+Spec files are TypeScript; the command loads them with [`tsx`](https://tsx.is), an optional peer dependency of the package. Install it next to the framework (`npm install --save-dev tsx`); `samurai init` adds it to the project it creates. Without it, every command but `init` and `migrate` stops with a message that says so. In the framework's own repository, `bun run dev` does the same as `samurai run` without needing a build.
 
 ## `samurai run`
 
@@ -277,7 +277,7 @@ Creates, in the folder (default: the current one), and never overwrites a file t
 | `.env.example`          | Where secrets go                                                                     |
 | `.gitignore`            | `node_modules`, `result`, `logs`, `browsers`, `.env.*`                               |
 
-Then install the dependencies, run `samurai browsers install firefox` once, and `samurai run`. Without a local install yet, run it as `npx -p @revektory/samurai-framework samurai init`.
+Then, in that folder, run `npm install`, `npx samurai browsers install firefox` once, and `npx samurai run`. Without a local install yet, run it as `npx -p @revektory/samurai-framework samurai init`.
 
 ## `samurai migrate [folder]`
 
