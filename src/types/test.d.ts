@@ -120,15 +120,34 @@ export interface TestInfo {
   readonly expectedStatus: "passed" | "failed";
   /** The time limit of the test in milliseconds (0: none); see `setTimeout` */
   readonly timeout: number;
-  /** Sets the limit of this test, counted from its start; `0` removes it */
+  /**
+   * Sets the limit of this test, counted from its start; `0` removes it
+   * @param ms The new timeout in milliseconds
+   */
   setTimeout(ms: number): void;
-  /** Triples the timeout, once, and adds a `slow` annotation; nothing happens when `condition` is false */
+  /**
+   * Triples the timeout, once, and adds a `slow` annotation; nothing happens when `condition` is false
+   * @param condition Only when this is true
+   * @param description Why, for the report
+   */
   slow(condition?: boolean, description?: string): void;
-  /** Expects the test to fail (`expectedStatus` is `"failed"`) and adds a `fail` annotation */
+  /**
+   * Expects the test to fail (`expectedStatus` is `"failed"`) and adds a `fail` annotation
+   * @param condition Only when this is true
+   * @param description Why, for the report
+   */
   fail(condition?: boolean, description?: string): void;
-  /** Ends the test as skipped when `condition` is not false */
+  /**
+   * Ends the test as skipped when `condition` is not false
+   * @param condition Only when this is true
+   * @param description Why, for the report
+   */
   skip(condition?: boolean, description?: string): void;
-  /** Ends the test as skipped (known to be broken) when `condition` is not false */
+  /**
+   * Ends the test as skipped (known to be broken) when `condition` is not false
+   * @param condition Only when this is true
+   * @param description Why, for the report
+   */
   fixme(condition?: boolean, description?: string): void;
   /** Milliseconds since the attempt started; fixed once the body is done */
   readonly duration: number;
@@ -137,7 +156,13 @@ export interface TestInfo {
   /** Folder for the files this attempt attaches (created when the first one is saved) */
   readonly outputDir: string;
   readonly attachments: readonly TestAttachment[];
-  /** Saves a file in `outputDir` and lists it in the report entry; give `body` or `path`, not both */
+  /**
+   * Saves a file in `outputDir` and lists it in the report entry; give `body` or `path`, not both
+   * @param name What the report calls it
+   * @param options.body The content itself
+   * @param options.path A file to copy
+   * @param options.contentType The MIME type of the content
+   */
   attach(
     name: string,
     options: { body?: string | Buffer; path?: string; contentType?: string },

@@ -81,6 +81,7 @@ export class PageAssertions {
   /**
    * The page URL equals `expected` (string) or matches it (RegExp, tested on the full URL). A string starting
    * with "/", "./" or "../" resolves against the base URL like `page.goto`; any other string must equal the URL
+   * @param expected The URL
    */
   toHaveURL(expected: string | RegExp, options?: PageAssertionOptions) {
     return this.assertEventually(
@@ -96,7 +97,10 @@ export class PageAssertions {
     );
   }
 
-  /** The trimmed page title equals `expected` (string, trimmed too) or matches it (RegExp) */
+  /**
+   * The trimmed page title equals `expected` (string, trimmed too) or matches it (RegExp)
+   * @param expected The title
+   */
   toHaveTitle(expected: string | RegExp, options?: PageAssertionOptions) {
     return this.assertEventually(
       "toHaveTitle",

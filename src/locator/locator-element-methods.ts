@@ -65,6 +65,7 @@ export abstract class LocatorElementMethods {
    * Waits until the element is attached, visible, stable, enabled and not covered, then clicks it with real pointer
    * input: its centre, or `position` (pixels from its top left corner). `button`, `clickCount`, `delay` (ms between press
    * and release) and `modifiers` (keys held down) are as in Playwright
+   * @param options.button `"left"`, `"middle"` or `"right"`
    */
   public async click(options?: ClickOptions): Promise<void> {
     await clickElement(this.access, options);
@@ -85,7 +86,11 @@ export abstract class LocatorElementMethods {
     await tapElement(this.access, options);
   }
 
-  /** Waits until the element is attached, then fires a synthetic event (`click`, `keydown`, ...; the class follows the type) at it, bubbling and composed */
+  /**
+   * Waits until the element is attached, then fires a synthetic event (`click`, `keydown`, ...; the class follows the type) at it, bubbling and composed
+   * @param type The event, such as `click`
+   * @param eventInit The properties of the event
+   */
   public async dispatchEvent(
     type: string,
     eventInit?: Record<string, unknown>,
@@ -104,7 +109,11 @@ export abstract class LocatorElementMethods {
     await clearElement(this.access, options);
   }
 
-  /** Focuses the element and types `text` into it one key press at a time, `delay` ms apart */
+  /**
+   * Focuses the element and types `text` into it one key press at a time, `delay` ms apart
+   * @param text The text to type
+   * @param options.delay Milliseconds between the keys
+   */
   public async pressSequentially(
     text: string,
     options?: ActionOptions & { delay?: number },
@@ -128,7 +137,10 @@ export abstract class LocatorElementMethods {
     await setChecked(this.access, "uncheck", false, options);
   }
 
-  /** `check()` or `uncheck()`, whichever brings the element to `checked` */
+  /**
+   * `check()` or `uncheck()`, whichever brings the element to `checked`
+   * @param checked Whether it has to be checked
+   */
   public async setChecked(
     checked: boolean,
     options?: CheckOptions,
@@ -140,6 +152,7 @@ export abstract class LocatorElementMethods {
    * Selects options of a `<select>` or `<select multiple>` (which replaces its selection) and fires `input` and
    * `change`. A string matches an option's value or its label; `{ value, label, index }` must match every field
    * given. Waits until the select is visible and enabled and every option exists. Returns the values now selected.
+   * @param values The value or label of an option, an object with its `value`, `label` or `index`, or a list of them
    * @example
    *  await page.getByLabel("Country").selectOption("Netherlands");
    *  await page.locator("select").selectOption([{ index: 0 }, { value: "b" }]);
@@ -155,6 +168,8 @@ export abstract class LocatorElementMethods {
    * Sets the files of an `<input type=file>`; `[]` clears it. Paths are relative to the project folder (absolute
    * ones are used as they are); `generatedFile(…)` writes a file of a given size when the step runs.
    * Waits for the input to be attached and enabled; it need not be visible, file inputs are often hidden behind a label.
+   * @param files Paths from the project's folder, or generated files
+   * @param options.timeout Milliseconds to wait
    * @example
    *  await page.getByLabel("Avatar").setInputFiles("files/avatar.png");
    *  await page.getByLabel("Upload").setInputFiles(generatedFile({ name: "huge.pdf", size: "60 MB" }));
@@ -171,6 +186,8 @@ export abstract class LocatorElementMethods {
    * with a `DataTransfer` holding the files. Takes what `setInputFiles` takes. The events are synthetic
    * (`isTrusted` is false); a page that only accepts trusted drops ignores them.
    * Waits for the element to be attached and visible.
+   * @param files Paths from the project's folder, or generated files
+   * @param options.timeout Milliseconds to wait
    * @example
    *  await page.getByTestId("dropzone").dropFiles(["files/a.png", "files/b.png"]);
    */
@@ -184,6 +201,8 @@ export abstract class LocatorElementMethods {
   /**
    * Takes a screenshot of just this element, after scrolling it into view and waiting until it is attached and
    * visible. Returns the image (also written to `options.path`).
+   * @param options.type The format of the image
+   * @param options.timeout Milliseconds to wait
    * @example
    *  await page.locator("div[@id='chart']").screenshot({ path: "out/chart.png" });
    */
@@ -198,7 +217,11 @@ export abstract class LocatorElementMethods {
     await focusElement(this.access, options);
   }
 
-  /** Waits until the element reaches `state` (default "visible"); does not scroll */
+  /**
+   * Waits until the element reaches `state` (default "visible"); does not scroll
+   * @param options.state The state to wait for
+   * @param options.timeout Milliseconds to wait
+   */
   public async waitFor(
     options: { state?: WaitForState; timeout?: number } = {},
   ): Promise<void> {
@@ -253,6 +276,9 @@ export abstract class LocatorElementMethods {
   /**
    * Waits until the element is attached (hidden is fine), then calls `fn(element, arg)` in the page and returns the result
    * (see `page.evaluate` for what comes back). `fn` is a function or the source of one; a strict locator throws when several match.
+   * @param fn The function, or its code as a text; it gets the element first
+   * @param arg What the function gets next; it has to be plain data
+   * @param options.timeout Milliseconds to wait
    * @example
    *  const id = await page.getByTestId("row").evaluate((el) => el.dataset.id);
    */
@@ -264,7 +290,11 @@ export abstract class LocatorElementMethods {
     return evaluateOnElement(this.access, fn, arg, options);
   }
 
-  /** Calls `fn(elements, arg)` in the page with an array of every match (empty when none; does not wait) and returns the result */
+  /**
+   * Calls `fn(elements, arg)` in the page with an array of every match (empty when none; does not wait) and returns the result
+   * @param fn The function, or its code as a text; it gets the list of elements first
+   * @param arg What the function gets next; it has to be plain data
+   */
   public async evaluateAll<R = unknown, A = unknown>(
     fn: PageFunction<[any[], A], R>,
     arg?: A,
@@ -277,7 +307,10 @@ export abstract class LocatorElementMethods {
     return readInputValue(this.access);
   }
 
-  /** Attribute value, or null when the element or attribute is missing */
+  /**
+   * Attribute value, or null when the element or attribute is missing
+   * @param name The name of the attribute
+   */
   public async getAttribute(name: string): Promise<string | null> {
     return readAttribute(this.access, name);
   }
@@ -317,7 +350,10 @@ export abstract class LocatorElementMethods {
     return readClassAttribute(this.access);
   }
 
-  /** Computed value of a CSS property (camelCase names become kebab-case, `--custom` is kept), or null when the element is missing */
+  /**
+   * Computed value of a CSS property (camelCase names become kebab-case, `--custom` is kept), or null when the element is missing
+   * @param name The CSS property, such as `color`
+   */
   public async cssValue(name: string): Promise<string | null> {
     return readCssValue(this.access, name);
   }
@@ -332,6 +368,8 @@ export abstract class LocatorElementMethods {
    * Named keys are `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Space`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`,
    * `F1` to `F12` and the arrows; any other key must be a single character. A chord holds modifiers (`Control`, `Shift`,
    * `Alt`, `Meta`, `ControlOrMeta`) while the last key is pressed.
+   * @param key A key, or a chord such as `Control+a`
+   * @param options.delay Milliseconds between pressing and letting go
    * @example
    *  await page.getByLabel("New todo").press("Enter");
    *  await page.getByLabel("Name").press("Control+a");
@@ -343,7 +381,11 @@ export abstract class LocatorElementMethods {
     await pressOnElement(this.access, key, options);
   }
 
-  /** Waits until the field is editable and not covered, then replaces its value by typing `value`; an empty string clears it */
+  /**
+   * Waits until the field is editable and not covered, then replaces its value by typing `value`; an empty string clears it
+   * @param value The text to type
+   * @param options.output Saves the value as an output of the test, under this name
+   */
   public async fill(
     value: string,
     options?: ActionOptions & { output?: string },

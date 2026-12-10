@@ -49,6 +49,8 @@ export default class Keyboard {
    * Presses and releases a key, or a chord: modifiers (`Control`, `Shift`, `Alt`, `Meta`, `ControlOrMeta`) joined to
    * the key by `+`. Named keys are `Enter`, `Tab`, `Escape`, `Backspace`, `Delete`, `Space`, `Insert`, the arrows, `Home`, `End`,
    * `PageUp`, `PageDown` and `F1` to `F12`; any other key is a single character. `delay` waits (ms) between press and release.
+   * @param key A key, or a chord such as `Control+a`
+   * @param options.delay Milliseconds between pressing and letting go
    * @example
    *  await page.keyboard.press("Control+a");
    *  await page.keyboard.press("Shift+Tab");
@@ -63,7 +65,10 @@ export default class Keyboard {
     );
   }
 
-  /** Presses a key and keeps it down until `up`; a modifier stays in effect for the keys and clicks in between */
+  /**
+   * Presses a key and keeps it down until `up`; a modifier stays in effect for the keys and clicks in between
+   * @param key The key
+   */
   public async down(key: string): Promise<void> {
     this.assertOpen();
     await performKeys(this.connector, this.contextId, [
@@ -71,7 +76,10 @@ export default class Keyboard {
     ]);
   }
 
-  /** Releases a key pressed with `down`; a key that is not down is ignored */
+  /**
+   * Releases a key pressed with `down`; a key that is not down is ignored
+   * @param key The key
+   */
   public async up(key: string): Promise<void> {
     this.assertOpen();
     await performKeys(this.connector, this.contextId, [
@@ -79,7 +87,11 @@ export default class Keyboard {
     ]);
   }
 
-  /** Presses and releases one key per character of `text`, `delay` ms apart; a line break is Enter */
+  /**
+   * Presses and releases one key per character of `text`, `delay` ms apart; a line break is Enter
+   * @param text The text to type
+   * @param options.delay Milliseconds between the keys
+   */
   public async type(text: string, options?: { delay?: number }): Promise<void> {
     this.assertOpen();
     await performKeys(
@@ -92,6 +104,7 @@ export default class Keyboard {
   /**
    * Inserts `text` at the caret of the focused element in one step, as a paste does: `input` fires, `keydown` and `keyup`
    * do not. Does nothing when no editable element has focus.
+   * @param text The text to put in
    */
   public async insertText(text: string): Promise<void> {
     this.assertOpen();

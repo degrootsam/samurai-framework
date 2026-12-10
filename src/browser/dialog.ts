@@ -32,10 +32,12 @@ export class Dialog {
     this.answered = info.handler !== "ignore";
   }
 
+  /** The kind of dialog: `alert`, `confirm`, `prompt` or `beforeunload` */
   public type(): UserPromptType {
     return this.info.type;
   }
 
+  /** The text of the dialog */
   public message(): string {
     return this.info.message;
   }
@@ -50,7 +52,10 @@ export class Dialog {
     return this.answered;
   }
 
-  /** Clicks OK; `promptText` is typed into a `prompt` first */
+  /**
+   * Clicks OK; `promptText` is typed into a `prompt` first
+   * @param promptText What to type into a `prompt`
+   */
   public accept(promptText?: string): Promise<void> {
     return this.answer({
       accept: true,

@@ -25,7 +25,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     return new LocatorAssertions(this.locator, !this.negated);
   }
 
-  /** The element exists, has a box and isn't hidden by CSS; `visible: false` expects the opposite, as `toBeHidden` */
+  /**
+   * The element exists, has a box and isn't hidden by CSS; `visible: false` expects the opposite, as `toBeHidden`
+   * @param options.visible False expects the element to be hidden
+   */
   toBeVisible(options?: LocatorAssertionOptions & { visible?: boolean }) {
     const want = options?.visible ?? true;
     return this.assertEventually(
@@ -40,6 +43,7 @@ export class LocatorAssertions extends MoreLocatorAssertions {
   /**
    * Trimmed text content equals `expected` (a string, compared with whitespace collapsed on both sides) or matches it (RegExp).
    * An array expects one entry per matched element, in order, and as many entries as elements
+   * @param expected The whole text, or a list with one for each element
    */
   toHaveText(
     expected: string | RegExp | Array<string | RegExp>,
@@ -60,6 +64,7 @@ export class LocatorAssertions extends MoreLocatorAssertions {
   /**
    * Text content contains `expected` (a string, compared with whitespace collapsed on both sides) or matches it (RegExp).
    * An array expects its entries, in order, in some of the matched elements (one entry per element, others may sit between)
+   * @param expected A part of the text, or a list with one for each element
    */
   toContainText(
     expected: string | RegExp | Array<string | RegExp>,
@@ -77,6 +82,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
+  /**
+   * Expects a form field to have the value
+   * @param expected The whole value
+   */
   toHaveValue(expected: string | RegExp, options?: TextAssertionOptions) {
     return this.assertText(
       "toHaveValue",
@@ -87,7 +96,11 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
-  /** The attribute equals `expected` (string) or matches it (RegExp); with only a name (and options), that the attribute exists */
+  /**
+   * The attribute equals `expected` (string) or matches it (RegExp); with only a name (and options), that the attribute exists
+   * @param name The name of the attribute
+   * @param expected Its value; without it, the attribute only has to be there
+   */
   toHaveAttribute(
     name: string,
     options?: LocatorAssertionOptions,
@@ -124,6 +137,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
+  /**
+   * Expects the locator to match this many elements
+   * @param expected The number of elements
+   */
   toHaveCount(expected: number, options?: LocatorAssertionOptions) {
     return this.assertEventually(
       "toHaveCount",
@@ -145,7 +162,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
-  /** The element exists and is neither `:disabled` nor `aria-disabled="true"`; a missing element never passes, not even with `.not` */
+  /**
+   * The element exists and is neither `:disabled` nor `aria-disabled="true"`; a missing element never passes, not even with `.not`
+   * @param options.enabled False expects the element to be disabled
+   */
   toBeEnabled(options?: LocatorAssertionOptions & { enabled?: boolean }) {
     const want = options?.enabled ?? true;
     return this.assertExisting(
@@ -179,7 +199,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
-  /** The class attribute equals `expected` (string, whitespace collapsed and trimmed on both sides) or matches it (RegExp, tested on the attribute as written) */
+  /**
+   * The class attribute equals `expected` (string, whitespace collapsed and trimmed on both sides) or matches it (RegExp, tested on the attribute as written)
+   * @param expected The whole `class` attribute
+   */
   toHaveClass(expected: string | RegExp, options?: LocatorAssertionOptions) {
     return this.assertExisting(
       "toHaveClass",
@@ -190,7 +213,11 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
-  /** The computed value of a CSS property equals `expected` (string) or matches it (RegExp); `name` may be camelCase (`backgroundColor`) or kebab-case, `--custom` is kept */
+  /**
+   * The computed value of a CSS property equals `expected` (string) or matches it (RegExp); `name` may be camelCase (`backgroundColor`) or kebab-case, `--custom` is kept
+   * @param name The CSS property, such as `color`
+   * @param expected Its computed value, such as `rgb(255, 0, 0)`
+   */
   toHaveCSS(
     name: string,
     expected: string | RegExp,
@@ -205,7 +232,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
-  /** The accessible name equals `expected` (string, whitespace collapsed and trimmed on both sides) or matches it (RegExp, tested as written); a missing element never passes, not even with `.not` */
+  /**
+   * The accessible name equals `expected` (string, whitespace collapsed and trimmed on both sides) or matches it (RegExp, tested as written); a missing element never passes, not even with `.not`
+   * @param expected The whole name
+   */
   toHaveAccessibleName(
     expected: string | RegExp,
     options?: LocatorAssertionOptions,
@@ -219,7 +249,10 @@ export class LocatorAssertions extends MoreLocatorAssertions {
     );
   }
 
-  /** The accessible description (`aria-describedby`, else `title` when it is not the name) equals or matches `expected`, as `toHaveAccessibleName`; "" when there is none */
+  /**
+   * The accessible description (`aria-describedby`, else `title` when it is not the name) equals or matches `expected`, as `toHaveAccessibleName`; "" when there is none
+   * @param expected The whole description
+   */
   toHaveAccessibleDescription(
     expected: string | RegExp,
     options?: LocatorAssertionOptions,

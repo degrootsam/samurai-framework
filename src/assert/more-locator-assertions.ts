@@ -91,7 +91,11 @@ export class MoreLocatorAssertions extends LocatorAssertionBase {
     );
   }
 
-  /** The element's JS property `property` deep-equals `expected`; a missing element never passes, not even with `.not` */
+  /**
+   * The element's JS property `property` deep-equals `expected`; a missing element never passes, not even with `.not`
+   * @param property The name of the property
+   * @param expected Its value
+   */
   toHaveJSProperty(
     property: string,
     expected: unknown,
@@ -126,7 +130,10 @@ export class MoreLocatorAssertions extends LocatorAssertionBase {
     );
   }
 
-  /** At least one element matches (`attached: false`, or `.not`, means none does) */
+  /**
+   * At least one element matches (`attached: false`, or `.not`, means none does)
+   * @param options.attached False expects the element not to be on the page
+   */
   toBeAttached(options?: LocatorAssertionOptions & { attached?: boolean }) {
     const want = options?.attached ?? true;
     return this.assertEventually(
@@ -149,7 +156,10 @@ export class MoreLocatorAssertions extends LocatorAssertionBase {
     );
   }
 
-  /** The element accepts typing (`editable: false` expects the opposite); a missing element never passes, not even with `.not` */
+  /**
+   * The element accepts typing (`editable: false` expects the opposite); a missing element never passes, not even with `.not`
+   * @param options.editable False expects the element not to be editable
+   */
   toBeEditable(options?: LocatorAssertionOptions & { editable?: boolean }) {
     const want = options?.editable ?? true;
     return this.assertExisting(
@@ -164,7 +174,10 @@ export class MoreLocatorAssertions extends LocatorAssertionBase {
     );
   }
 
-  /** The `id` equals `expected` (string) or matches it (RegExp); a missing element never passes, not even with `.not` */
+  /**
+   * The `id` equals `expected` (string) or matches it (RegExp); a missing element never passes, not even with `.not`
+   * @param expected The whole id
+   */
   toHaveId(expected: string | RegExp, options?: LocatorAssertionOptions) {
     return this.assertExisting(
       "toHaveId",

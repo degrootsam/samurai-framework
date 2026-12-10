@@ -120,7 +120,10 @@ export class BrowserContext {
     Object.assign(this.requestDefaults, defaults);
   }
 
-  /** Adds cookies to this context's storage. Every cookie is checked before any is stored */
+  /**
+   * Adds cookies to this context's storage. Every cookie is checked before any is stored
+   * @param cookies The cookies
+   */
   public async addCookies(cookies: CookieInput[]): Promise<void> {
     this.assertOpen();
     const prepared = cookies.map(toBiDiCookie);
@@ -132,7 +135,12 @@ export class BrowserContext {
     }
   }
 
-  /** The cookies of this context, optionally only those matching `filter` */
+  /**
+   * The cookies of this context, optionally only those matching `filter`
+   * @param filter.name Only cookies with this name
+   * @param filter.domain Only cookies of this domain
+   * @param filter.path Only cookies of this path
+   */
   public async cookies(filter?: CookieFilter): Promise<Cookie[]> {
     this.assertOpen();
     const { cookies } = await this.host.connector.send("storage.getCookies", {
@@ -166,6 +174,9 @@ export class BrowserContext {
   /**
    * Grants, denies or resets a browser permission ("geolocation", "notifications", "camera", …) for `origin`
    * in this context. A geolocation override only answers once the permission is granted.
+   * @param name The permission, such as `geolocation`
+   * @param state What the site may do
+   * @param origin The site
    */
   public async setPermission(
     name: string,

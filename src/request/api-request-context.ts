@@ -62,31 +62,58 @@ export class APIRequestContext {
     private readonly cookies: CookieStore,
   ) {}
 
+  /**
+   * Sends a GET request
+   * @param url Where to; one that starts with `/` is under the base URL
+   */
   public get(url: string, options?: RequestOptions) {
     return this.fetch(url, { ...options, method: "GET" });
   }
 
+  /**
+   * Sends a POST request
+   * @param url Where to; one that starts with `/` is under the base URL
+   */
   public post(url: string, options?: RequestOptions) {
     return this.fetch(url, { ...options, method: "POST" });
   }
 
+  /**
+   * Sends a PUT request
+   * @param url Where to; one that starts with `/` is under the base URL
+   */
   public put(url: string, options?: RequestOptions) {
     return this.fetch(url, { ...options, method: "PUT" });
   }
 
+  /**
+   * Sends a PATCH request
+   * @param url Where to; one that starts with `/` is under the base URL
+   */
   public patch(url: string, options?: RequestOptions) {
     return this.fetch(url, { ...options, method: "PATCH" });
   }
 
+  /**
+   * Sends a DELETE request
+   * @param url Where to; one that starts with `/` is under the base URL
+   */
   public delete(url: string, options?: RequestOptions) {
     return this.fetch(url, { ...options, method: "DELETE" });
   }
 
+  /**
+   * Sends a HEAD request
+   * @param url Where to; one that starts with `/` is under the base URL
+   */
   public head(url: string, options?: RequestOptions) {
     return this.fetch(url, { ...options, method: "HEAD" });
   }
 
-  /** Sends a request with any method and returns its response (redirects followed unless `maxRedirects` is 0) */
+  /**
+   * Sends a request with any method and returns its response (redirects followed unless `maxRedirects` is 0)
+   * @param urlOrRequest Where to, or a request of the page to send again
+   */
   public async fetch(
     urlOrRequest: string | URL | RequestLike,
     options: RequestOptions = {},

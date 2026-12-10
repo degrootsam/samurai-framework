@@ -89,6 +89,11 @@ export class Browser {
     return this.exitedPromise;
   }
 
+  /**
+   * Starts a browser, and gives it with its first page. A run does this for you
+   * @param browserName `"firefox"` or `"chrome"`
+   * @param signal Stops the launch
+   */
   static async launch(
     browserName: SupportedBrowser,
     launchOptions: Partial<BrowserLaunchOptions> = defaultLaunchOptions(
@@ -260,6 +265,12 @@ export class Browser {
     await this.close();
   }
 
+  /**
+   * Opens a page
+   * @param options.type A tab, or a window of its own
+   * @param options.background Leaves the page that is in front there
+   * @param options.userContext The id of the context to open it in
+   */
   public async newPage({
     type,
     background,
@@ -284,6 +295,7 @@ export class Browser {
   /**
    * Creates an isolated context: its own cookies, storage and cache. `browser.close()` removes the contexts
    * that are still open, as Firefox would otherwise keep them in its profile.
+   * @param options.acceptInsecureCerts Accepts certificates that are not valid
    * @example
    *  const alice = await browser.newContext();
    *  const page = await alice.newPage();
@@ -344,6 +356,10 @@ export class Browser {
     return context;
   }
 
+  /**
+   * Reads cookies as the browser's protocol gives them. `context.cookies()` is the easier way
+   * @param partition Where the cookies are kept apart
+   */
   public async getCookie(filter: CookieFilter, partition: PartitionDescriptor) {
     return await this.biDiConnector.send("storage.getCookies", {
       filter,
@@ -351,6 +367,18 @@ export class Browser {
     });
   }
 
+  /**
+   * Sets a cookie as the browser's protocol takes it. `context.addCookies()` is the easier way
+   * @param cookie.name The name
+   * @param cookie.value The value, with its type
+   * @param cookie.domain The domain
+   * @param cookie.path The path
+   * @param cookie.size The size in bytes
+   * @param cookie.httpOnly Keeps it from the page's scripts
+   * @param cookie.secure Sends it over https only
+   * @param cookie.sameSite Whether other sites' requests send it
+   * @param partition Where the cookies are kept apart
+   */
   public async setCookie(
     cookie: PartialCookie,
     partition?: PartitionDescriptor,

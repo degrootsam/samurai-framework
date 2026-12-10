@@ -48,6 +48,7 @@ export class Download {
     private readonly defaultTimeout: number,
   ) {}
 
+  /** Where the file comes from */
   public url(): string {
     return this.address;
   }
@@ -60,6 +61,7 @@ export class Download {
   /**
    * Waits until the download finished and returns where the browser saved it. Rejects with DownloadError when it was
    * cancelled, and with DownloadTimeoutError after `timeout` ms (default: the navigation timeout).
+   * @param options.timeout Milliseconds to wait
    */
   public async path(options: { timeout?: number } = {}): Promise<string> {
     const timeout = options.timeout ?? this.defaultTimeout;

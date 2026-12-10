@@ -28,6 +28,8 @@ export abstract class PageActions extends PageCore {
    * the document that is loaded now. It runs in the page's own realm, so the page sees what it sets.
    * A function receives `arg` (which must be JSON-serializable) as its only argument;
    * a string is script source (statements) and takes no argument.
+   * @param script The code or function to run
+   * @param arg What the function gets; it has to be plain data
    * @example
    *  await page.addInitScript(() => { window.__testMode = true; });
    *  await page.addInitScript((flags) => { window.flags = flags; }, { beta: true });
@@ -40,7 +42,10 @@ export abstract class PageActions extends PageCore {
     return this.initScripts.add(this.biDiConnector, this.id, script, arg);
   }
 
-  /** Sets the base that relative `goto` URLs resolve against; `undefined` falls back to the run's baseURL */
+  /**
+   * Sets the base that relative `goto` URLs resolve against; `undefined` falls back to the run's baseURL
+   * @param url The base URL; `undefined` goes back to the environment's
+   */
   public setBaseURL(url: string | undefined): void {
     this.nav.setBaseURL(url);
   }
@@ -53,6 +58,7 @@ export abstract class PageActions extends PageCore {
   /**
    * Navigates like `navigateTo`, but a URL starting with "/", "./" or "../" resolves against the base URL
    * (`setBaseURL`, else the environment's `baseURL`).
+   * @param url Where to go; one that starts with `/` is under the base URL
    * @example
    *  await page.goto("/products");
    *  await page.goto("https://example.com", { wait: "interactive" });
@@ -68,6 +74,9 @@ export abstract class PageActions extends PageCore {
    * Navigates to `url` and resolves when the page reached `wait` (default "complete", the load event).
    * A URL without a scheme gets `https://`. Throws NavigationError when the navigation fails or takes too long.
    * The positional form `navigateTo(url, wait, protocol)` still works.
+   * @param url Where to go; without `https://`, that is added
+   * @param options How long to wait, and for what
+   * @param protocol The protocol of a URL that names none
    * @example
    *  await page.navigateTo("example.com");
    *  await page.navigateTo("localhost:3000", { wait: "interactive", protocol: "http" });
@@ -83,6 +92,9 @@ export abstract class PageActions extends PageCore {
   /**
    * Reloads the page and resolves when it reached `wait` (default like `navigateTo`). Firefox does not support
    * `ignoreCache`; asking for it throws UnsupportedOperationError.
+   * @param options.wait What to wait for: `"none"`, `"interactive"` or `"complete"`
+   * @param options.timeout Milliseconds to wait
+   * @param options.ignoreCache Loads everything again instead of using the cache
    */
   public reload(
     options: {
@@ -115,6 +127,9 @@ export abstract class PageActions extends PageCore {
   /**
    * Waits until the URL matches `url` (a string equals it, or with `*` / `**` is a glob; a RegExp is tested on it;
    * a function gets it as a `URL`), then until the page reached `waitUntil` (default "load"). Also sees `pushState`.
+   * @param url The URL, a pattern, or a function that accepts it
+   * @param options.timeout Milliseconds to wait
+   * @param options.waitUntil The load state to wait for afterwards
    * @example
    *  await page.getByRole("button", { name: "Sign in" }).click();
    *  await page.waitForURL("**\/dashboard");
@@ -135,6 +150,9 @@ export abstract class PageActions extends PageCore {
   /**
    * Replaces the document with `html` and waits for `waitUntil` (default "load"). Scripts and styles in it run and apply;
    * the page keeps its URL and origin (it is not a `data:` page).
+   * @param html The HTML
+   * @param options.timeout Milliseconds to wait
+   * @param options.waitUntil The load state to wait for
    * @example
    *  await page.setContent("<button>Go</button><script>document.title = 'x'</script>");
    */
@@ -158,6 +176,8 @@ export abstract class PageActions extends PageCore {
    * an element as an `ElementHandle`; what cannot be copied (a function, window, error, promise) as a `RemoteObject` with its `type`.
    * The page's own error message is kept (`ScriptError`). A function written under tsx must not contain named inner functions
    * (the transpiler adds a `__name` helper the page lacks); a string always works.
+   * @param fn The function, or its code as a text
+   * @param arg What the function gets; it has to be plain data
    * @example
    *  const count = await page.evaluate((min) => document.querySelectorAll("li").length > min, 3);
    */
@@ -171,6 +191,9 @@ export abstract class PageActions extends PageCore {
 
   /**
    * Sets the size of the viewport (and, optionally, the device pixel ratio); `null` puts the browser's own size back.
+   * @param viewport.width Width in CSS pixels
+   * @param viewport.height Height in CSS pixels
+   * @param viewport.devicePixelRatio Device pixels to a CSS pixel
    * @example
    *  await page.setViewport({ width: 390, height: 844, devicePixelRatio: 3 });
    */
@@ -184,7 +207,12 @@ export abstract class PageActions extends PageCore {
     await this.viewport.setMobileLayout();
   }
 
-  /** Playwright's name for `setViewport` */
+  /**
+   * Playwright's name for `setViewport`
+   * @param size.width Width in CSS pixels
+   * @param size.height Height in CSS pixels
+   * @param size.devicePixelRatio Device pixels to a CSS pixel
+   */
   public setViewportSize(size: Viewport): Promise<void> {
     return this.setViewport(size);
   }
@@ -204,6 +232,7 @@ export abstract class PageActions extends PageCore {
 
   /**
    * Takes a screenshot and returns the image (also written to `options.path`).
+   * @param options.type The format of the image
    * @example
    *  await page.screenshot({ path: "out/home.png", fullPage: true });
    */
@@ -217,14 +246,20 @@ export abstract class PageActions extends PageCore {
     );
   }
 
-  /** Waits `ms` milliseconds. Prefer waiting for something (an assertion, `waitForNetworkIdle`) when you can */
+  /**
+   * Waits `ms` milliseconds. Prefer waiting for something (an assertion, `waitForNetworkIdle`) when you can
+   * @param ms Milliseconds to wait
+   */
   public async waitForTimeout(ms: number): Promise<void> {
     if (!Number.isFinite(ms) || ms < 0)
       throw new RangeError(`waitForTimeout(): ms must be 0 or more, got ${ms}`);
     await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  /** Renders the page as a PDF and returns it (also written to `options.path`) */
+  /**
+   * Renders the page as a PDF and returns it (also written to `options.path`)
+   * @param options.landscape Turns the paper on its side
+   */
   public async pdf(options: PdfOptions = {}): Promise<Buffer> {
     this.assertOpen();
     return printPdf(this.biDiConnector, this.id, options);
@@ -245,6 +280,8 @@ export abstract class PageActions extends PageCore {
   /**
    * Grants a browser permission ("geolocation", "notifications", "camera", …) to the origin this page is on,
    * or to `options.origin`. A geolocation override only answers once this is granted.
+   * @param name The permission, such as `geolocation`
+   * @param options.origin The site that gets it
    */
   public async grantPermission(
     name: string,
@@ -264,6 +301,8 @@ export abstract class PageActions extends PageCore {
    * Waits until the page's document reached `state` (default "load"): "domcontentloaded" and "load" follow the
    * document, "networkidle" is "load" plus a quiet network (see `waitForNetworkIdle`). Resolves at once when it
    * is already there. Call it once the navigation has started; a document that is still the old one counts.
+   * @param state The state to wait for
+   * @param options.timeout Milliseconds to wait
    * @example
    *  await page.locator("a[@id='next']").click();
    *  await page.waitForLoadState("domcontentloaded");

@@ -33,6 +33,8 @@ export abstract class PageObserving extends PageLocating {
   /**
    * Waits until no request has been in flight for `idleTime` ms (default config `network.idleTime`, then 500).
    * Long-lived requests (server-sent events, long polling) keep the page busy until `timeout`.
+   * @param options.idleTime Milliseconds without a request that count as idle
+   * @param options.timeout Milliseconds to wait
    */
   public waitForNetworkIdle(
     options: { idleTime?: number; timeout?: number } = {},
@@ -45,6 +47,8 @@ export abstract class PageObserving extends PageLocating {
    * `beforeunload` prompt opened; answer it with `dialog.accept()` / `dialog.dismiss()`), `console` (a `console.*` call)
    * and `pageerror` (an uncaught exception). Starts what the event needs.
    * A dialog nobody answers is dismissed automatically (a `beforeunload` prompt is accepted), so it cannot hang a test.
+   * @param event `"request"`, `"response"`, `"requestfailed"`, `"download"`, `"filechooser"`, `"dialog"`, `"console"` or `"pageerror"`
+   * @param listener Called with what happened
    * @example
    *  page.on("dialog", (dialog) => dialog.accept());
    */
@@ -57,6 +61,11 @@ export abstract class PageObserving extends PageLocating {
     return this;
   }
 
+  /**
+   * Listens for an event of the page, for one time
+   * @param event `"request"`, `"response"`, `"requestfailed"`, `"download"`, `"filechooser"`, `"dialog"`, `"console"` or `"pageerror"`
+   * @param listener Called with what happened
+   */
   public once<E extends PageEventName>(
     event: E,
     listener: (...args: PageEvents[E]) => void,
@@ -66,6 +75,11 @@ export abstract class PageObserving extends PageLocating {
     return this;
   }
 
+  /**
+   * Stops a listener of `on` or `once`
+   * @param event `"request"`, `"response"`, `"requestfailed"`, `"download"`, `"filechooser"`, `"dialog"`, `"console"` or `"pageerror"`
+   * @param listener The same function that was given to `on` or `once`
+   */
   public off<E extends PageEventName>(
     event: E,
     listener: (...args: PageEvents[E]) => void,
@@ -128,6 +142,8 @@ export abstract class PageObserving extends PageLocating {
    * Playwright-style wait for one page event: `download`, `filechooser`, `request` or `response`. Same as the named
    * `waitFor…` method, with an optional predicate (a function, or `predicate` in the options). Call it before the event
    * is caused, or pass `trigger`, which runs once the wait is set up.
+   * @param event `"download"`, `"filechooser"`, `"request"` or `"response"`
+   * @param optionsOrPredicate A function that accepts the one to wait for, or the options
    * @example
    *  const chooser = await page.waitForEvent("filechooser", { trigger: () => page.getByText("Upload file").click() });
    *  await chooser.setFiles("./myfile.pdf");
@@ -168,6 +184,7 @@ export abstract class PageObserving extends PageLocating {
   /**
    * Resolves with the next response of this page whose URL matches (a pattern, see `route`) or that the function
    * accepts. Call it before the request is made, or pass `trigger`, which runs once the wait is set up.
+   * @param match The URL, a pattern, or a function that accepts it
    * @example
    *  const response = await page.waitForResponse("**\/api/users", { trigger: () => button.click() });
    *  const users = await response.json();
@@ -179,7 +196,10 @@ export abstract class PageObserving extends PageLocating {
     return this.net.waitForResponse(match, options);
   }
 
-  /** Like `waitForResponse`, for requests */
+  /**
+   * Like `waitForResponse`, for requests
+   * @param match The URL, a pattern, or a function that accepts it
+   */
   public waitForRequest(
     match: NetworkMatch<NetworkRequest>,
     options: WaitOptions = {},
@@ -187,7 +207,10 @@ export abstract class PageObserving extends PageLocating {
     return this.net.waitForRequest(match, options);
   }
 
-  /** Turns the browser's HTTP cache off (`true`) or back on for this page: every request then goes to the server */
+  /**
+   * Turns the browser's HTTP cache off (`true`) or back on for this page: every request then goes to the server
+   * @param disabled Whether the cache is off
+   */
   public setCacheDisabled(disabled: boolean): Promise<void> {
     return this.net.setCacheDisabled(disabled);
   }
@@ -197,6 +220,8 @@ export abstract class PageObserving extends PageLocating {
    * `route.abort()` or `route.fallback()` (await the answer: a handler that returns first lets the request continue).
    * A string without `*` is an exact URL, with `*` / `**` a glob (`*` stops at `/`), a RegExp is tested on the URL.
    * Routes added later are asked first. Errors a handler throws fail the request and, in the runner, the test.
+   * @param url The URL or a pattern of the requests
+   * @param handler Gets each request as a `Route`, and answers it or lets it go on
    * @example
    *  await page.route("**\/api/users", (route) => route.fulfill({ json: [{ id: 1 }] }));
    *  await page.route(/\.(png|jpg)$/, (route) => route.abort());
@@ -206,11 +231,16 @@ export abstract class PageObserving extends PageLocating {
     await this.net.route(url, handler);
   }
 
-  /** Removes the routes for `url` (only the one with `handler`, when given) */
+  /**
+   * Removes the routes for `url` (only the one with `handler`, when given)
+   * @param url The same URL or pattern
+   * @param handler Only this handler
+   */
   public unroute(url: UrlPattern, handler?: RouteHandler): Promise<void> {
     return this.net.unroute(url, handler);
   }
 
+  /** Removes every route of the page */
   public unrouteAll(): Promise<void> {
     return this.net.unrouteAll();
   }
@@ -243,6 +273,7 @@ export abstract class PageObserving extends PageLocating {
     return this.logging.dropped;
   }
 
+  /** Forgets the console messages and errors so far */
   public clearLogs(): void {
     this.logging.clear();
   }

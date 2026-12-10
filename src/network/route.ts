@@ -65,11 +65,17 @@ export class Route {
     private readonly deps: RouteDeps,
   ) {}
 
+  /** The request that waits for an answer */
   public request(): NetworkRequest {
     return this.info;
   }
 
-  /** Answers the request without sending it: status 200 and no body unless told otherwise */
+  /**
+   * Answers the request without sending it: status 200 and no body unless told otherwise
+   * @param options.status The HTTP status. Default: 200
+   * @param options.headers The headers of the answer
+   * @param options.body The body, as a text or bytes
+   */
   public async fulfill(options: FulfillOptions = {}): Promise<void> {
     if (options.json !== undefined && options.body !== undefined) {
       throw new TypeError("fulfill(): use either json or body, not both");
@@ -101,6 +107,8 @@ export class Route {
   /**
    * Lets the request go on, optionally changed. `headers` replaces all request headers. A new `postData` brings its
    * own `content-length` (the request's old one would cut the new body off or leave the server waiting).
+   * @param options.method Another method
+   * @param options.postData Another body
    */
   public async continue(options: ContinueOptions = {}): Promise<void> {
     let headers = options.headers;

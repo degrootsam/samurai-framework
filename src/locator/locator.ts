@@ -156,6 +156,7 @@ export default class Locator extends LocatorElementMethods {
    * the first one with a match wins. For steps with several ways to find the same element (a test id,
    * then role and name, then text), most stable first. `matchedBy` says which one matched last, so a
    * self-healing layer can tell the primary locator has gone stale.
+   * @param fallbacks The locators to try next, in order
    * @example
    *  page.getByTestId("save").withFallbacks(page.getByRole("button", { name: "Save" }), page.getByText("Save"));
    */
@@ -167,6 +168,7 @@ export default class Locator extends LocatorElementMethods {
    * This locator, strict or not whatever the page and the config say: a strict locator makes actions and reads
    * (`click`, `fill`, `textContent`, ...) throw `name(): strict mode violation, N elements match ...` when it
    * matches several elements, instead of using the first. Steps added to it stay strict. See config `use.strictSelectors`
+   * @param enabled Whether the locator is strict
    * @example
    *  await page.locator("li").strict().click(); // throws when there is more than one li
    */
@@ -182,27 +184,44 @@ export default class Locator extends LocatorElementMethods {
     return this.matched;
   }
 
-  /** Elements matching the label text (`<label>`, `aria-labelledby`, `aria-label`), inside this locator's matches. See `TextOptions` for `exact` and RegExp */
+  /**
+   * Elements matching the label text (`<label>`, `aria-labelledby`, `aria-label`), inside this locator's matches. See `TextOptions` for `exact` and RegExp
+   * @param text The text of the label
+   * @param options.match Whether the whole text has to match, or a part
+   * @param options.ignoreCase Matches in any case
+   */
   public getByLabel(text: string | RegExp, options?: TextOptions): Locator {
     return this.child(labelSelector(text, options));
   }
 
-  /** Elements whose `placeholder` matches, inside this locator's matches. See `TextOptions` for `exact` and RegExp */
+  /**
+   * Elements whose `placeholder` matches, inside this locator's matches. See `TextOptions` for `exact` and RegExp
+   * @param text The placeholder
+   */
   public getByPlaceholder(text: string | RegExp, options?: ExactOption) {
     return this.child(attributeSelector("placeholder", text, options));
   }
 
-  /** Elements whose `alt` text matches (images, areas, image inputs), inside this locator's matches. See `TextOptions` */
+  /**
+   * Elements whose `alt` text matches (images, areas, image inputs), inside this locator's matches. See `TextOptions`
+   * @param text The alternative text
+   */
   public getByAltText(text: string | RegExp, options?: ExactOption) {
     return this.child(attributeSelector("alt", text, options));
   }
 
-  /** Elements whose `title` attribute matches, inside this locator's matches. See `TextOptions` */
+  /**
+   * Elements whose `title` attribute matches, inside this locator's matches. See `TextOptions`
+   * @param text The `title` attribute
+   */
   public getByTitle(text: string | RegExp, options?: ExactOption) {
     return this.child(attributeSelector("title", text, options));
   }
 
-  /** Elements whose `data-testid` attribute equals `testId`, inside this locator's matches */
+  /**
+   * Elements whose `data-testid` attribute equals `testId`, inside this locator's matches
+   * @param testId The value of the `data-testid` attribute
+   */
   public getByTestId(testId: string): Locator {
     return this.child(testIdSelector(testId));
   }
@@ -211,28 +230,41 @@ export default class Locator extends LocatorElementMethods {
    * Elements matching `selector` inside this locator's matches. An xpath (`//x`, `./x`, `xpath=…`, or an older
    * relative one such as `a[@id='x']`) searches inside them; anything else is css (`css=` is accepted).
    * `options` filter the matches, as `filter()` does
+   * @param selector A CSS selector or an XPath
    */
   public locator(selector: string, options?: FilterOptions<Locator>): Locator {
     const found = this.child(selectorFromString(selector));
     return options === undefined ? found : found.filter(options);
   }
 
-  /** Elements matching the CSS selector inside this locator's matches */
+  /**
+   * Elements matching the CSS selector inside this locator's matches
+   * @param css A CSS selector
+   */
   public getByCss(css: string): Locator {
     return this.child(cssSelector(css));
   }
 
-  /** Elements whose text matches, inside this locator's matches. Exact match unless `match: "partial"` or `exact: false`; a RegExp is tested as written */
+  /**
+   * Elements whose text matches, inside this locator's matches. Exact match unless `match: "partial"` or `exact: false`; a RegExp is tested as written
+   * @param text The text of the element
+   */
   public getByText(text: string | RegExp, options?: TextOptions): Locator {
     return this.child(textSelector(text, options));
   }
 
-  /** Elements with the ARIA role (and accessible name and state, when given), inside this locator's matches. See `RoleOptions` */
+  /**
+   * Elements with the ARIA role (and accessible name and state, when given), inside this locator's matches. See `RoleOptions`
+   * @param role The ARIA role, such as `button` or `heading`
+   */
   public getByRole(role: string, options?: RoleOptions): Locator {
     return this.child(roleSelector(role, options));
   }
 
-  /** The n-th (0-based) match, in document order; a negative index counts from the end (`-1` is the last). Matches nothing when out of range */
+  /**
+   * The n-th (0-based) match, in document order; a negative index counts from the end (`-1` is the last). Matches nothing when out of range
+   * @param index Counted from 0; -1 is the last
+   */
   public nth(index: number): Locator {
     return this.child(nthSelector(index));
   }
@@ -252,12 +284,18 @@ export default class Locator extends LocatorElementMethods {
     );
   }
 
-  /** The elements both this locator and `other` match, in this locator's order */
+  /**
+   * The elements both this locator and `other` match, in this locator's order
+   * @param other The other locator
+   */
   public and(other: Locator): Locator {
     return this.combined("and", other);
   }
 
-  /** The elements either this locator or `other` matches, in document order, each once */
+  /**
+   * The elements either this locator or `other` matches, in document order, each once
+   * @param other The other locator
+   */
   public or(other: Locator): Locator {
     return this.combined("or", other);
   }
@@ -395,7 +433,10 @@ export default class Locator extends LocatorElementMethods {
     );
   }
 
-  /** Drags this element onto `target` with real pointer input; `sourcePosition`, `targetPosition` and `steps` shape the gesture. Firefox needs synthetic drop events, see the guide "Act on elements" */
+  /**
+   * Drags this element onto `target` with real pointer input; `sourcePosition`, `targetPosition` and `steps` shape the gesture. Firefox needs synthetic drop events, see the guide "Act on elements"
+   * @param target Where to let go
+   */
   public async dragTo(target: Locator, options?: DragOptions): Promise<void> {
     await dragElement(this.access, target.access, options);
   }
@@ -410,7 +451,10 @@ export default class Locator extends LocatorElementMethods {
     return (await this.resolve()).length;
   }
 
-  /** Wait for certain time (ms). Default: 300ms  */
+  /**
+   * Wait for certain time (ms). Default: 300ms
+   * @param duration Milliseconds to wait
+   */
   public async wait(duration: number = DEFAULT_PAUSE_MS) {
     await pause(this.biDiConnector, this.contextId, duration);
   }

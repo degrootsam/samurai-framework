@@ -115,6 +115,10 @@ export async function readConfig<K extends keyof SamuraiTestConfig>(
   return value;
 }
 
+/**
+ * The configuration of a project, the default export of `samurai.config.ts`
+ * @param config The options; see [Configuration](/framework/reference/configuration/)
+ */
 export function defineConfig(config: SamuraiTestConfig) {
   return config;
 }

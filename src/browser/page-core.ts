@@ -201,6 +201,7 @@ export abstract class PageCore {
   /**
    * Closes the tab and releases everything the page registered. Later calls on the page throw "page closed".
    * With `runBeforeUnload` the page's `beforeunload` handlers run first. Closing the browser's last tab may end the browser.
+   * @param options.runBeforeUnload Runs the page's `beforeunload` handlers first
    */
   public async close(
     options: { runBeforeUnload?: boolean } = {},

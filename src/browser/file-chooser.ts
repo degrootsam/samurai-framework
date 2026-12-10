@@ -24,6 +24,7 @@ export class FileChooser {
   /**
    * Picks the files (an empty list picks none). Relative paths resolve against the project folder and must exist on
    * the machine the browser runs on; `generatedFile(…)` is accepted too.
+   * @param files Paths from the project's folder, or generated files
    */
   public async setFiles(files: FileInput | FileInput[]): Promise<void> {
     const sharedId = (this.info.element as { sharedId?: string } | undefined)

@@ -30,7 +30,12 @@ export default class Mouse {
     private assertOpen: () => void,
   ) {}
 
-  /** Moves the pointer to `x`, `y` in a straight line of `steps` moves (default 1) */
+  /**
+   * Moves the pointer to `x`, `y` in a straight line of `steps` moves (default 1)
+   * @param x Pixels from the left of the window
+   * @param y Pixels from the top of the window
+   * @param options.steps In how many moves to get there
+   */
   public async move(
     x: number,
     y: number,
@@ -47,7 +52,10 @@ export default class Mouse {
     this.position = to;
   }
 
-  /** Presses a button (default left) where the pointer is, and keeps it down until `up` */
+  /**
+   * Presses a button (default left) where the pointer is, and keeps it down until `up`
+   * @param options.button `"left"`, `"middle"` or `"right"`
+   */
   public async down(options?: { button?: MouseButton }): Promise<void> {
     this.assertOpen();
     await performPointer(this.connector, this.contextId, [
@@ -58,7 +66,10 @@ export default class Mouse {
     ]);
   }
 
-  /** Releases a button pressed with `down` */
+  /**
+   * Releases a button pressed with `down`
+   * @param options.button `"left"`, `"middle"` or `"right"`
+   */
   public async up(options?: { button?: MouseButton }): Promise<void> {
     this.assertOpen();
     await performPointer(this.connector, this.contextId, [
@@ -68,6 +79,11 @@ export default class Mouse {
 
   /**
    * Moves to `x`, `y` and clicks. `clickCount` presses in a row (2 is a double click), `delay` ms between each press and release.
+   * @param x Pixels from the left of the window
+   * @param y Pixels from the top of the window
+   * @param options.button `"left"`, `"middle"` or `"right"`
+   * @param options.clickCount How often to click
+   * @param options.delay Milliseconds between pressing and letting go
    * @example
    *  await page.mouse.click(120, 80, { button: "right" });
    */
@@ -87,7 +103,13 @@ export default class Mouse {
     this.position = { x, y };
   }
 
-  /** `click` with two presses */
+  /**
+   * `click` with two presses
+   * @param x Pixels from the left of the window
+   * @param y Pixels from the top of the window
+   * @param options.button `"left"`, `"middle"` or `"right"`
+   * @param options.delay Milliseconds between pressing and letting go
+   */
   public async dblclick(
     x: number,
     y: number,
@@ -96,7 +118,11 @@ export default class Mouse {
     await this.click(x, y, { ...options, clickCount: 2 });
   }
 
-  /** Turns the wheel where the pointer is by `deltaX` and `deltaY` pixels (positive is right and down) */
+  /**
+   * Turns the wheel where the pointer is by `deltaX` and `deltaY` pixels (positive is right and down)
+   * @param deltaX Pixels to the right
+   * @param deltaY Pixels down
+   */
   public async wheel(deltaX: number, deltaY: number): Promise<void> {
     this.assertOpen();
     numbers("wheel", "deltaX and deltaY", deltaX, deltaY);

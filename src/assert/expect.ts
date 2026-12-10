@@ -8,7 +8,11 @@ import {
   stringContaining,
   stringMatching,
 } from "./asymmetric.js";
-import { poll } from "./retry-assertions.js";
+import {
+  poll,
+  type PollAssertions,
+  type PollOptions,
+} from "./retry-assertions.js";
 import { LocatorAssertions } from "./locator-assertions.js";
 import { PageAssertions } from "./page-assertions.js";
 import { ValueAssertions } from "./value-assertions.js";
@@ -23,13 +27,40 @@ export interface Expect {
   (page: Page): PageAssertions;
   /** Synchronous assertions on a plain value */
   <T>(value: T): ValueAssertions<T>;
-  /** The value matchers, retried until they pass: `await expect.poll(() => getStatus()).toBe("done")` */
-  poll: typeof poll;
+  /**
+   * The value matchers, retried until they pass: `await expect.poll(() => getStatus()).toBe("done")`
+   * @param fn Gives the value to check
+   */
+  poll<T>(
+    fn: () => T | Promise<T>,
+    options?: PollOptions,
+  ): PollAssertions<Awaited<T>>;
+  /**
+   * Matches any value of the type, inside `toEqual` and `toMatchObject`
+   * @param type A class, such as `Number` or `Date`
+   */
   any: typeof any;
+  /** Matches any value but `null` and `undefined`, inside `toEqual` and `toMatchObject` */
   anything: typeof anything;
+  /**
+   * Matches a text that contains this one, inside `toEqual` and `toMatchObject`
+   * @param part The text
+   */
   stringContaining: typeof stringContaining;
+  /**
+   * Matches a text that fits the pattern, inside `toEqual` and `toMatchObject`
+   * @param pattern The pattern
+   */
   stringMatching: typeof stringMatching;
+  /**
+   * Matches a list that has all of these items, inside `toEqual` and `toMatchObject`
+   * @param items The items
+   */
   arrayContaining: typeof arrayContaining;
+  /**
+   * Matches an object that has these properties, inside `toEqual` and `toMatchObject`
+   * @param shape The properties
+   */
   objectContaining: typeof objectContaining;
 }
 

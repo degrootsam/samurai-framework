@@ -24,6 +24,9 @@ export type FileInput = string | GeneratedFile;
  * compressible, under `result/files/`, removed when the run ends. For upload limits and load tests.
  * `size` is bytes or a text with a unit (`"60 MB"`, `"1.5 GB"`; powers of 1024). `type` is the MIME type
  * `dropFiles` gives the page; for `setInputFiles` the browser takes it from the name's extension.
+ * @param options.name The file's name
+ * @param options.size Bytes, or a text such as `"60 MB"`
+ * @param options.type The MIME type that `dropFiles` gives the page
  * @example
  *  await page.getByLabel("Upload").setInputFiles(generatedFile({ name: "huge.pdf", size: "60 MB" }));
  */

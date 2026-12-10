@@ -96,7 +96,13 @@ export function checkStep(def: StepDefinition<any>, where = ""): void {
     throw new Error(`${name}: run must be a function.`);
 }
 
-/** Declares a flow step: one way in, one way out. Throws for a definition that can't work. */
+/**
+ * Declares a flow step: one way in, one way out. Throws for a definition that can't work.
+ * @param def.outputs The names of what the step gives to later steps
+ * @param def.label What the app calls the step
+ * @param def.section Where the app lists it
+ * @param def.fields The fields a person fills in
+ */
 export function defineStep<const F extends readonly StepField[]>(
   def: Omit<StepDefinition<RunConfigOf<F>>, "fields"> & { fields: F },
 ): StepDefinition<RunConfigOf<F>> {

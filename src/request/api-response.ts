@@ -19,10 +19,12 @@ export class APIResponse {
 
   constructor(private readonly init: ResponseInit) {}
 
+  /** The HTTP status, such as 200 */
   public status(): number {
     return this.init.status;
   }
 
+  /** The text of the status, such as `OK` */
   public statusText(): string {
     return this.init.statusText;
   }
@@ -53,15 +55,18 @@ export class APIResponse {
     return this.init.headers.map(({ name, value }) => ({ name, value }));
   }
 
+  /** The body as bytes */
   public body(): Promise<Buffer> {
     if (this.disposed) return Promise.reject(new Error("response disposed"));
     return Promise.resolve(this.init.body);
   }
 
+  /** The body as a text */
   public async text(): Promise<string> {
     return (await this.body()).toString("utf8");
   }
 
+  /** The body read as JSON; throws when it is not JSON */
   public async json<T = unknown>(): Promise<T> {
     const text = await this.text();
     try {

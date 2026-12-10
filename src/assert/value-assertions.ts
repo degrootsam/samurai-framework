@@ -57,7 +57,10 @@ export class ValueAssertions<T> {
     this.assert(check(actual, expected), matcher, expected);
   }
 
-  /** Strict identity (`Object.is`) */
+  /**
+   * Strict identity (`Object.is`)
+   * @param expected The value
+   */
   toBe(expected: unknown) {
     this.assert(Object.is(this.actual, expected), "toBe", expected);
   }
@@ -65,12 +68,16 @@ export class ValueAssertions<T> {
   /**
    * Deep structural equality, strict: a property that is `undefined` differs from a missing one (Jest's `toEqual`
    * ignores it). `expected` may hold asymmetric matchers (`expect.any(Number)`, ...)
+   * @param expected The value
    */
   toEqual(expected: unknown) {
     this.assert(equalsWith(this.actual, expected), "toEqual", expected);
   }
 
-  /** The object has the properties of `expected` (nested objects likewise; arrays need the same length); `expected` may hold asymmetric matchers */
+  /**
+   * The object has the properties of `expected` (nested objects likewise; arrays need the same length); `expected` may hold asymmetric matchers
+   * @param expected The properties it has to have
+   */
   toMatchObject(expected: object) {
     const actual = this.actual;
     if (typeof actual !== "object" || actual === null) {
@@ -86,7 +93,10 @@ export class ValueAssertions<T> {
     this.assert(subsetMatches(actual, expected), "toMatchObject", expected);
   }
 
-  /** The array has an item that `toEqual` `item` */
+  /**
+   * The array has an item that `toEqual` `item`
+   * @param item What has to be in it
+   */
   toContainEqual(item: unknown) {
     const actual = this.actual;
     if (!Array.isArray(actual)) {
@@ -101,10 +111,12 @@ export class ValueAssertions<T> {
     );
   }
 
+  /** Expects `null` */
   toBeNull() {
     this.assert(this.actual === null, "toBeNull", null);
   }
 
+  /** Expects `undefined` */
   toBeUndefined() {
     this.assert(this.actual === undefined, "toBeUndefined", undefined);
   }
@@ -114,7 +126,10 @@ export class ValueAssertions<T> {
     this.assert(this.actual !== undefined, "toBeDefined", "defined");
   }
 
-  /** A string, array or array-like with this `length` */
+  /**
+   * A string, array or array-like with this `length`
+   * @param expected The length
+   */
   toHaveLength(expected: number) {
     const length = lengthOf(this.actual);
     if (length === undefined) {
@@ -125,7 +140,11 @@ export class ValueAssertions<T> {
     this.assert(length === expected, "toHaveLength", expected, length);
   }
 
-  /** The number is within half a unit of the `digits`-th decimal (default 2) of `expected` */
+  /**
+   * The number is within half a unit of the `digits`-th decimal (default 2) of `expected`
+   * @param expected The number
+   * @param digits How many decimals have to agree
+   */
   toBeCloseTo(expected: number, digits = 2) {
     const actual = this.actual;
     if (typeof actual !== "number" || typeof expected !== "number") {
@@ -136,6 +155,10 @@ export class ValueAssertions<T> {
     this.assert(isCloseTo(actual, expected, digits), "toBeCloseTo", expected);
   }
 
+  /**
+   * Expects an instance of the class
+   * @param expected The class
+   */
   toBeInstanceOf(expected: abstract new (...args: any[]) => unknown) {
     if (typeof expected !== "function") {
       throw new TypeError(
@@ -148,6 +171,7 @@ export class ValueAssertions<T> {
   /**
    * The function throws, optionally an error whose message contains a string or matches a RegExp, that is an
    * instance of a class, or whose message equals an error's. Synchronous functions only
+   * @param expected What the error has to be like: a part of its message, a pattern or its class
    */
   toThrow(expected?: ThrowExpectation) {
     const fn = this.actual;
@@ -163,15 +187,20 @@ export class ValueAssertions<T> {
     );
   }
 
+  /** Expects a value that counts as true: anything but `false`, `0`, `""`, `null`, `undefined` and `NaN` */
   toBeTruthy() {
     this.assert(Boolean(this.actual), "toBeTruthy", "truthy");
   }
 
+  /** Expects a value that counts as false: `false`, `0`, `""`, `null`, `undefined` or `NaN` */
   toBeFalsy() {
     this.assert(!this.actual, "toBeFalsy", "falsy");
   }
 
-  /** Array includes `item`, or string contains substring `item` */
+  /**
+   * Array includes `item`, or string contains substring `item`
+   * @param item What has to be in it
+   */
   toContain(item: unknown) {
     const actual = this.actual;
     if (typeof actual === "string") {
@@ -192,7 +221,10 @@ export class ValueAssertions<T> {
     );
   }
 
-  /** String contains `pattern` (string) or matches it (RegExp) */
+  /**
+   * String contains `pattern` (string) or matches it (RegExp)
+   * @param pattern The text or pattern
+   */
   toMatch(pattern: string | RegExp) {
     const actual = this.actual;
     if (typeof actual !== "string") {
@@ -203,18 +235,34 @@ export class ValueAssertions<T> {
     this.assert(matchesText(actual, pattern, "contains"), "toMatch", pattern);
   }
 
+  /**
+   * Expects a number greater than this one
+   * @param expected The number to compare with
+   */
   toBeGreaterThan(expected: number | bigint) {
     this.compare("toBeGreaterThan", expected, (a, b) => a > b);
   }
 
+  /**
+   * Expects a number greater than or equal to this one
+   * @param expected The number to compare with
+   */
   toBeGreaterThanOrEqual(expected: number | bigint) {
     this.compare("toBeGreaterThanOrEqual", expected, (a, b) => a >= b);
   }
 
+  /**
+   * Expects a number less than this one
+   * @param expected The number to compare with
+   */
   toBeLessThan(expected: number | bigint) {
     this.compare("toBeLessThan", expected, (a, b) => a < b);
   }
 
+  /**
+   * Expects a number less than or equal to this one
+   * @param expected The number to compare with
+   */
   toBeLessThanOrEqual(expected: number | bigint) {
     this.compare("toBeLessThanOrEqual", expected, (a, b) => a <= b);
   }

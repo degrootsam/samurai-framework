@@ -35,6 +35,7 @@ export function createRequestContext(
  * `request` fixture is one already.
  */
 export const request = {
+  /** Makes a context to send requests with, with cookies of its own. Inside a test, the `request` fixture is one already */
   newContext: (options?: NewRequestContextOptions) =>
     Promise.resolve(createRequestContext(options)),
 };

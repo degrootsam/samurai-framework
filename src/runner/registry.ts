@@ -253,6 +253,11 @@ function describeSkipping(annotation: "skip" | "fixme"): DescribeSkipFunction {
   }) as DescribeSkipFunction;
 }
 
+/**
+ * Groups tests under a title. Blocks nest
+ * @param title The title of the group
+ * @param fn Registers the tests of the block; it runs at once and cannot be async
+ */
 export const describe: DescribeFunction = Object.assign(
   (title: string, fn: () => void) => openDescribe(callerFile(), title, fn),
   {
@@ -269,22 +274,34 @@ export const describe: DescribeFunction = Object.assign(
   },
 );
 
-/** Runs before each test of the `describe` block it is written in (of the file, at the top level) */
+/**
+ * Runs before each test of the `describe` block it is written in (of the file, at the top level)
+ * @param hook Runs around every test of the block; gets the test's fixtures
+ */
 export function beforeEach(hook: EachHook): void {
   addHook(currentSuite(callerFile()), "beforeEach", hook);
 }
 
-/** Runs after each test of the `describe` block it is written in, also when the test failed */
+/**
+ * Runs after each test of the `describe` block it is written in, also when the test failed
+ * @param hook Runs around every test of the block; gets the test's fixtures
+ */
 export function afterEach(hook: EachHook): void {
   addHook(currentSuite(callerFile()), "afterEach", hook);
 }
 
-/** Runs once per worker, before the first test of its `describe` block that the worker runs. It gets no page. */
+/**
+ * Runs once per worker, before the first test of its `describe` block that the worker runs. It gets no page.
+ * @param hook Runs once per worker; gets no page, as no test is running
+ */
 export function beforeAll(hook: AllHook): void {
   addHook(currentSuite(callerFile()), "beforeAll", hook);
 }
 
-/** Runs once per worker, when the worker is done, for every `describe` block it ran a `beforeAll` for */
+/**
+ * Runs once per worker, when the worker is done, for every `describe` block it ran a `beforeAll` for
+ * @param hook Runs once per worker; gets no page, as no test is running
+ */
 export function afterAll(hook: AllHook): void {
   addHook(currentSuite(callerFile()), "afterAll", hook);
 }
@@ -329,6 +346,11 @@ function makeTest(extension?: FixtureLayers): TestFunction<never> {
   return made;
 }
 
+/**
+ * Registers a test
+ * @param title The title; with the titles of the `describe` blocks around it, the test's full name
+ * @param fn The test: an async function that gets the fixtures it names, such as `{ page }`
+ */
 export const test: TestFunction = makeTest() as unknown as TestFunction;
 
 export function registeredTests(): readonly RegisteredTestCase[] {
