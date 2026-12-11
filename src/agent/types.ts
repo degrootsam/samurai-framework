@@ -26,6 +26,11 @@ export type AgentEvent =
       send?: PlanSendQuestion;
       /** It asks whether the written test may be run (`verify`): answer `run` to let it, anything else not to */
       verify?: true;
+      /**
+       * The agent suggests code for a step (`fix`): show it all, and answer `run` to run and write it, anything else not
+       * to. It can do whatever a program on this computer can
+       */
+      code?: CodeSuggestion;
     }
   /** Tokens used by one model call */
   | {
@@ -125,13 +130,27 @@ export interface LiveViewOptions {
   quality?: number;
 }
 
+/** Code the agent suggests in place of a step; nothing is run or written before the person said yes */
+export interface CodeSuggestion {
+  /** The 1-based number of the step */
+  step: number;
+  /** The step's code as it is in the test, and the code suggested */
+  before: string;
+  after: string;
+  /** The agent's sentence about it */
+  why: string;
+  /** Why the suggestion before this one failed */
+  error?: string;
+}
+
 /** What running the written test showed */
 export interface AgentVerdict {
   /**
    * `passed`, or `failed` in spite of the repairs (or the run ended before them). `app`: it failed and the agent thinks
-   * the application is wrong. `not-run`: the test could not be run (`error` says why), or the person said no
+   * the application is wrong. `not-run`: the test could not be run (`error` says why), or the person said no.
+   * `declined`: the person did not let the code the agent suggested run
    */
-  status: "passed" | "failed" | "app" | "not-run";
+  status: "passed" | "failed" | "app" | "not-run" | "declined";
   /** How often the agent repaired the test and it was run again */
   repairs: number;
   /** The error of the last run that failed, or why it could not run */
@@ -245,7 +264,8 @@ export interface AgentOptions extends BaseAgentOptions {
    * Repair the step at `continueAt` (which it needs) instead of adding steps there: the step is taken out, the agent
    * writes what does its work now, and the test is run as with `verify`, repaired once more at most. Unless the test
    * then passes (or could not be run), the file is put back as it was. `error` is what the step failed with. A check
-   * (`expect`), a saved output, a screenshot and custom code are never repaired. @default false
+   * (`expect`), a saved output and a screenshot are never repaired. For a step of custom code the agent suggests code,
+   * which a `question` event with `code` asks about, at most twice. @default false
    */
   fix?: boolean | { error?: string };
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */

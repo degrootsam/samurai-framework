@@ -14,6 +14,8 @@ import {
 } from "./recording-declared.js";
 import { stepToSource } from "../steps/emit.js";
 import { applyEdit } from "../steps/edit.js";
+import { indentOf } from "../steps/text.js";
+import { codeProblem, replaceWithCode } from "./verify/code-edit.js";
 import { parseSpec } from "../steps/parse.js";
 import type { Step, TestInput } from "../steps/model.js";
 
@@ -46,7 +48,6 @@ const NOT_FIXABLE: readonly Step["kind"][] = [
   "expectPage",
   "saveOutput",
   "screenshot",
-  "custom",
 ];
 
 function fixable(step: Step | undefined, at: number): Step {
@@ -194,14 +195,52 @@ export class StepRecorder {
 
   /** Takes the step to repair out of the test, for the agent to write again */
   public takeOut(): void {
-    if (this.fixing)
-      this.writer.rewrite((source) =>
-        applyEdit(source, {
-          op: "remove",
-          test: this.testIndex,
-          index: this.first,
-        }),
-      );
+    if (!this.fixing) return;
+    this.writer.rewrite(() =>
+      applyEdit(this.original, {
+        op: "remove",
+        test: this.testIndex,
+        index: this.first,
+      }),
+    );
+    this.steps = this.first;
+    this.normaliser = this.fresh();
+  }
+
+  /** The step to repair is code: what it is, with the lines after the first as far to the left as the first */
+  public get codeBefore(): string {
+    const { start, end } = parseSpec(this.original)[this.testIndex]!.steps[
+      this.first
+    ]!;
+    const indent = indentOf(this.original, start);
+    return this.original.slice(start, end).replaceAll(`\n${indent}`, "\n");
+  }
+
+  /** What is wrong with `code` in place of the step to repair, undefined when nothing is */
+  public codeProblem(
+    code: string,
+    secrets: readonly string[],
+  ): string | undefined {
+    return codeProblem(
+      this.original,
+      this.testIndex,
+      this.first,
+      code,
+      secrets,
+    );
+  }
+
+  /** Writes `code` in place of the step to repair */
+  public putCode(code: string): void {
+    this.writer.rewrite(() =>
+      replaceWithCode(this.original, this.testIndex, this.first, code),
+    );
+    this.steps =
+      this.first +
+      this.parsed().length -
+      this.before.length -
+      this.after.length;
+    this.normaliser = this.fresh();
   }
 
   /** The step was not repaired: the spec goes back to how it was before the run */

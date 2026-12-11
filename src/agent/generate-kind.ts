@@ -9,6 +9,7 @@ import { setUpPageFixtures } from "../runner/page-fixtures.js";
 import { DEFAULT_PORT } from "../runner/ports.js";
 import { ReplayError, replaySteps } from "./replay.js";
 import { runWritten } from "./verify/run-written.js";
+import { CodeFixer } from "./verify/code-fixer.js";
 import { DEFAULT_REPAIRS, Verifier } from "./verify/verifier.js";
 import { stepToSource } from "../steps/emit.js";
 import { personRecording } from "./take-over.js";
@@ -41,6 +42,10 @@ function continueSection(steps: StepRecorder): string {
 /** Two tries at a step: the first, and one more when the test still fails */
 const FIX_REPAIRS = 1;
 
+/** The step to repair is code, in place of which the agent suggests code */
+const fixesCode = (steps: StepRecorder): boolean =>
+  steps.fixing?.kind === "custom";
+
 /** The first message when a step of the test is repaired: which, what was replayed, what stays after it */
 function fixSection(steps: StepRecorder, error: string | undefined): string {
   const n = steps.before.length + 1;
@@ -51,8 +56,11 @@ function fixSection(steps: StepRecorder, error: string | undefined): string {
     (steps.after.length === 0
       ? ""
       : `These steps come after it and stay:\n${steps.after.map((step, i) => `${n + i + 1}. ${stepToSource(step)}`).join("\n")}\n`) +
-    "\nWrite the step that does the same for the person who uses the page: usually the same action on the element as it is now. Add nothing else, unless the page needs a step before it. " +
-    "If the page cannot do it any more, or the application is wrong, write nothing and call finish with wrong, saying in the summary what you looked for and what the page has instead."
+    (fixesCode(steps)
+      ? "\nThe step is code, so this run is different: your only tools are snapshot, screenshot, suggestCode and finish. You do nothing on the page yourself. Look at the page, then suggest code that does the same for the person who uses it, in the style of the code now: usually the same thing with elements found as they are now. The person reads it and decides whether it runs. " +
+        "When other code would not help, call finish with wrong, saying in the summary what you looked for and what the page has instead."
+      : "\nWrite the step that does the same for the person who uses the page: usually the same action on the element as it is now. Add nothing else, unless the page needs a step before it. " +
+        "If the page cannot do it any more, or the application is wrong, write nothing and call finish with wrong, saying in the summary what you looked for and what the page has instead.")
   );
 }
 
@@ -130,19 +138,15 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
   verifier: (context, steps, options, input) => {
     if (!options.verify && !options.fix) return undefined;
     const { page } = input;
-    return new Verifier({
+    const shared = {
       context,
       steps,
-      repairs:
-        (typeof options.verify === "object"
-          ? options.verify.repairs
-          : undefined) ?? (options.fix ? FIX_REPAIRS : DEFAULT_REPAIRS),
       ...(typeof options.verify === "object" &&
         options.verify.ask && {
           mayRun: () =>
             input.mayRun("The test is written. Run it to check that it works?"),
         }),
-      run: (onLine) =>
+      run: (onLine: (line: number) => void) =>
         runWritten({
           run: input.run,
           file: steps.file,
@@ -154,6 +158,15 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
           headless: options.headless ?? false,
           onLine,
         }),
+    };
+    if (fixesCode(steps))
+      return new CodeFixer({ ...shared, approve: input.approve });
+    return new Verifier({
+      ...shared,
+      repairs:
+        (typeof options.verify === "object"
+          ? options.verify.repairs
+          : undefined) ?? (options.fix ? FIX_REPAIRS : DEFAULT_REPAIRS),
       replay: async (written) => {
         if (input.again) return input.again();
         // The test starts as a new visitor; one that is continued may start from its fixtures' session instead
@@ -174,13 +187,15 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       },
     });
   },
-  prompt: (input, options) =>
+  prompt: (input, options, steps) =>
     buildSystemPrompt({
       ...input,
       ...(options.plan !== undefined && { hasPlan: true }),
       planSteps: planStepCount(options.plan),
-      ...(options.continueAt !== undefined && { hasContinue: true }),
-      ...((options.verify || options.fix) && { verifies: true }),
+      ...(!fixesCode(steps) && {
+        ...(options.continueAt !== undefined && { hasContinue: true }),
+        ...((options.verify || options.fix) && { verifies: true }),
+      }),
     }),
   opening: (options, first, steps) => {
     const goal = `Goal: ${options.goal}\n\n`;

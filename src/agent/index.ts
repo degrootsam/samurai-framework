@@ -52,6 +52,7 @@ export type {
   AgentResult,
   AgentSession,
   AgentVerdict,
+  CodeSuggestion,
   LiveActedEvent,
   LiveFrameEvent,
   LiveViewOptions,

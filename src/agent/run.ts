@@ -16,12 +16,11 @@ import { assertModelObject } from "./model.js";
 import { generateKind } from "./generate-kind.js";
 import { ReplayError } from "./replay.js";
 import { modelRefusal, type ModelRefusal } from "./refusal.js";
-import type { PageSetup, RunKind, RunSink } from "./run-kind.js";
+import type { PageSetup, RunKind, RunSink, RunVerifier } from "./run-kind.js";
 import { toSdkTools, type AiModule } from "./sdk-tools.js";
 import { AgentController } from "./session.js";
 import { Snapshotter } from "./snapshot.js";
 import { OriginPolicy } from "./tools/origins.js";
-import type { Verifier } from "./verify/verifier.js";
 import { withNotes } from "./tools/note.js";
 import { ACTION_TIMEOUT, type ToolContext } from "./tools/context.js";
 import type { PersonRecording } from "./take-over.js";
@@ -127,7 +126,7 @@ export function startAgent<
   const done: {
     steps?: S;
     summary?: string;
-    verifier?: Verifier;
+    verifier?: RunVerifier;
     error?: string;
     refusal?: ModelRefusal;
     limit?: "step-limit" | "token-limit";
@@ -270,6 +269,14 @@ export function startAgent<
             )
               .trim()
               .toLowerCase() === "run",
+          approve: async (suggestion) =>
+            (await controller.ask(
+              `Run the agent's code for step ${suggestion.step}?`,
+              ["run", "don't run"],
+              undefined,
+              undefined,
+              suggestion,
+            )) === "run",
           browserName: prepared,
           environment: options.environment,
           signal: controller.signal,
@@ -285,6 +292,7 @@ export function startAgent<
             narrate: Boolean(options.liveView),
           },
           options,
+          steps,
         );
         const openingPage = onWeb
           ? `The browser is open on ${current}. This is the page now:\n\n${maskText((await snapshots.take()).text)}`

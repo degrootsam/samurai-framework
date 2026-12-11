@@ -1,6 +1,11 @@
 import { maskDeep } from "../config/mask.js";
 import type { PlanSendQuestion } from "./plan/send-question.js";
-import type { AgentEvent, AgentResult, LiveFrameEvent } from "./types.js";
+import type {
+  AgentEvent,
+  AgentResult,
+  LiveFrameEvent,
+  CodeSuggestion,
+} from "./types.js";
 
 type Mode = "running" | "paused" | "taken-over";
 export type AbortReason = "stopped" | "time-limit" | "token-limit";
@@ -201,6 +206,7 @@ export class AgentController {
     options?: string[],
     send?: PlanSendQuestion,
     verify?: true,
+    code?: CodeSuggestion,
   ): Promise<string> {
     const id = `q${++this.asked}`;
     return new Promise<string>((resolve, reject) => {
@@ -216,6 +222,7 @@ export class AgentController {
         ...(options && options.length > 0 && { options }),
         ...(send && { send }),
         ...(verify && { verify }),
+        ...(code && { code }),
       });
     }).finally(() => {
       this.questions.delete(id);

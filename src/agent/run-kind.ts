@@ -3,13 +3,17 @@ import type Page from "../browser/page.js";
 import type { PreparedRun } from "../runner/prepare-run.js";
 import type { SupportedBrowser } from "../types/browser.js";
 import type { RunSamurai } from "../runner/samurai-process.js";
-import type { Verifier } from "./verify/verifier.js";
 import type { PlanSendQuestion } from "./plan/send-question.js";
 import type { PromptInput } from "./prompt.js";
 import type { PersonRecording } from "./take-over.js";
 import type { Snapshotter } from "./snapshot.js";
 import type { AgentTool, ToolContext, ToolSink } from "./tools/context.js";
-import type { AgentEvent, AgentVerdict, BaseAgentOptions } from "./types.js";
+import type {
+  AgentEvent,
+  AgentVerdict,
+  BaseAgentOptions,
+  CodeSuggestion,
+} from "./types.js";
 
 /** What a run keeps of its work: the spec's steps, or the plan's. `AgentResult` is made from it */
 export interface RunSink extends ToolSink {
@@ -21,6 +25,16 @@ export interface RunSink extends ToolSink {
   readonly file: string;
   /** Name of the test, or title of the plan */
   readonly testName: string;
+}
+
+/** Runs the written work before a run may end */
+export interface RunVerifier {
+  /** How it went so far; undefined until it was run */
+  readonly verdict: AgentVerdict | undefined;
+  /** The tools with a `finish` of its own */
+  wrap(tools: readonly AgentTool[]): AgentTool[];
+  /** The run ended in the middle of a repair */
+  restore(): void;
 }
 
 /** What the sink is made from */
@@ -46,6 +60,8 @@ interface VerifyInput extends Omit<ReplayInput, "emit"> {
   again: (() => Promise<void>) | undefined;
   /** Asks the person whether the written test may be run */
   mayRun(question: string): Promise<boolean>;
+  /** Shows the person code the agent suggests and asks whether it may run */
+  approve(suggestion: CodeSuggestion): Promise<boolean>;
   browserName: SupportedBrowser;
   environment: string | undefined;
   signal: AbortSignal;
@@ -104,8 +120,8 @@ export interface RunKind<
     sink: S,
     options: O,
     input: VerifyInput,
-  ): Verifier | undefined;
-  prompt(input: PromptInput, options: O): string;
+  ): RunVerifier | undefined;
+  prompt(input: PromptInput, options: O, sink: S): string;
   /** The first message after the goal: the page as it is now, or that there is none */
   opening(options: O, first: string, sink: S): string;
   /** The run is over, however it ended: what the record still has to become */
