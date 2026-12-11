@@ -42,11 +42,20 @@ interface ReplayInput {
 /** What running the written test needs from the run, besides what replaying steps needs */
 interface VerifyInput extends Omit<ReplayInput, "emit"> {
   run: RunSamurai;
+  /** See `PageSetup.again` */
+  again: (() => Promise<void>) | undefined;
   /** Asks the person whether the written test may be run */
   mayRun(question: string): Promise<boolean>;
   browserName: SupportedBrowser;
   environment: string | undefined;
   signal: AbortSignal;
+}
+
+/** What setting up the test on the page gives */
+export interface PageSetup {
+  teardown(): Promise<Error | undefined>;
+  /** Set when the test itself brought the page to where the run continues: brings it to where the sink is now, again */
+  again?: () => Promise<void>;
 }
 
 /** What setting up the test's fixtures needs from the run */
@@ -57,6 +66,8 @@ interface FixturesInput {
   run: PreparedRun;
   /** Whether the project's config lists fixtures */
   projectHasFixtures: boolean;
+  signal: AbortSignal;
+  emit(event: AgentEvent): void;
 }
 
 /**
@@ -76,10 +87,9 @@ export interface RunKind<
    * run's test relies on. Throws when one cannot be set up. `teardown` runs when the run ends and returns the first
    * error of a cleanup that failed
    */
-  fixtures?(
-    sink: S,
-    input: FixturesInput,
-  ): Promise<{ teardown(): Promise<Error | undefined> } | undefined>;
+  fixtures?(sink: S, input: FixturesInput): Promise<PageSetup | undefined>;
+  /** Whether `fixtures` brings the page to where the run continues: the page then does not go to its start first */
+  placesPage?(sink: S): boolean;
   /**
    * Runs after the page is open and before the first snapshot: brings the page to the state the run continues
    * from. Returns the absolute URLs it opened, whose origins the agent may then use too

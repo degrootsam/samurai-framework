@@ -16,7 +16,7 @@ import { assertModelObject } from "./model.js";
 import { generateKind } from "./generate-kind.js";
 import { ReplayError } from "./replay.js";
 import { modelRefusal, type ModelRefusal } from "./refusal.js";
-import type { RunKind, RunSink } from "./run-kind.js";
+import type { PageSetup, RunKind, RunSink } from "./run-kind.js";
 import { toSdkTools, type AiModule } from "./sdk-tools.js";
 import { AgentController } from "./session.js";
 import { Snapshotter } from "./snapshot.js";
@@ -158,7 +158,7 @@ export function startAgent<
         headless: options.headless ?? false,
       });
       let live: LiveView | undefined;
-      let fixtures: { teardown(): Promise<Error | undefined> } | undefined;
+      let fixtures: PageSetup | undefined;
       try {
         deps.onPage?.(page);
         const catalog = await fixturesOf(options);
@@ -169,20 +169,8 @@ export function startAgent<
           };
           throw error;
         };
-        // The test's fixtures first, as in a run: before the page goes anywhere
-        fixtures = await Promise.resolve(
-          kind.fixtures?.(steps, {
-            page,
-            browser,
-            browserName: prepared,
-            run,
-            projectHasFixtures: catalog.length > 0,
-          }),
-        ).catch(inReplay);
-        if (options.url !== undefined) await page.goto(options.url);
-        else if (settings.baseURL !== undefined)
-          await page.navigateTo(settings.baseURL);
-        if (options.liveView) {
+        const watch = () => {
+          if (!options.liveView) return;
           live = new LiveView(
             page,
             {
@@ -193,6 +181,26 @@ export function startAgent<
             options.liveView === true ? {} : options.liveView,
           );
           live.start();
+        };
+        const placed = kind.placesPage?.(steps) === true;
+        if (placed) watch();
+        // The test's fixtures first, as in a run: before the page goes anywhere
+        fixtures = await Promise.resolve(
+          kind.fixtures?.(steps, {
+            page,
+            browser,
+            browserName: prepared,
+            run,
+            projectHasFixtures: catalog.length > 0,
+            signal: controller.signal,
+            emit: (event) => controller.emit(event),
+          }),
+        ).catch(inReplay);
+        if (!placed) {
+          if (options.url !== undefined) await page.goto(options.url);
+          else if (settings.baseURL !== undefined)
+            await page.navigateTo(settings.baseURL);
+          watch();
         }
         const replayed = await Promise.resolve(
           kind.replay?.(steps, {
@@ -250,6 +258,7 @@ export function startAgent<
           variables: settings.variables,
           secret: (name) => run.secrets.get(name),
           run: deps.runSamurai ?? runSamurai,
+          again: fixtures?.again,
           mayRun: async (question) =>
             (
               await controller.ask(

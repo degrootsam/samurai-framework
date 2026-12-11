@@ -3,6 +3,7 @@ import { buildSystemPrompt } from "./prompt.js";
 import { questionsSection } from "./plan/questions.js";
 import { StepRecorder } from "./recording.js";
 import type { RunKind } from "./run-kind.js";
+import { hasCode, runBefore } from "./run-before.js";
 import { maskText } from "../config/mask.js";
 import { setUpPageFixtures } from "../runner/page-fixtures.js";
 import { DEFAULT_PORT } from "../runner/ports.js";
@@ -83,8 +84,10 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         }),
     });
   },
-  fixtures: async (steps, input) => {
+  placesPage: (steps) => hasCode(steps),
+  fixtures: async (steps, { signal, emit, ...input }) => {
     if (!steps.continuing) return undefined;
+    if (hasCode(steps)) return runBefore(steps, { ...input, signal, emit });
     try {
       return await setUpPageFixtures({
         file: steps.file,
@@ -103,13 +106,14 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     const inputs = Object.fromEntries(
       steps.inputs.map(({ name, default: value }) => [name, value]),
     );
-    await replaySteps(page, steps.before, {
-      timeout: REPLAY_TIMEOUT,
-      variables,
-      secret,
-      inputs,
-      onStep: (n, total, text) => emit({ type: "replay", n, total, text }),
-    });
+    if (!hasCode(steps))
+      await replaySteps(page, steps.before, {
+        timeout: REPLAY_TIMEOUT,
+        variables,
+        secret,
+        inputs,
+        onStep: (n, total, text) => emit({ type: "replay", n, total, text }),
+      });
     steps.takeOut();
     return steps.before.flatMap((step) =>
       step.kind === "goto" ? step.url : [],
@@ -151,6 +155,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
           onLine,
         }),
       replay: async (written) => {
+        if (input.again) return input.again();
         // The test starts as a new visitor; one that is continued may start from its fixtures' session instead
         if (!steps.continuing) {
           await page.context().clearCookies();

@@ -81,7 +81,7 @@ export class StepRecorder {
   public readonly first: number;
   /** What the test declared before the agent wrote anything: `undo` leaves these */
   private readonly declared: Declared;
-  private readonly testIndex: number;
+  public readonly testIndex: number;
   /** The test the steps go into, by its full name */
   public readonly testName: string;
   public readonly file: string;
