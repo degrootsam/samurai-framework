@@ -7,6 +7,8 @@ export interface PromptInput {
   fixtures: readonly FixtureCatalogEntry[];
   /** Names of the secrets the agent may use */
   secrets: readonly string[];
+  /** Names of the environment's variables, which the agent may type */
+  variables?: readonly string[];
   /** Origins the agent may open without asking */
   origins: readonly string[];
   /** The model takes images */
@@ -40,6 +42,12 @@ function fixtureLine(fixture: FixtureCatalogEntry): string {
   ];
   return parts.filter(Boolean).join("; ");
 }
+
+/** What the agent is told about the environment's variables */
+export const variablesLine = ({ variables = [] }: PromptInput): string =>
+  variables.length > 0
+    ? `The environment has these variables: ${variables.join(", ")}. Where the plan, the goal or an answer says env.NAME, or one of them is plainly what a field needs, type it with useVariable, never its value with act.`
+    : "The environment has no variables.";
 
 /** What is data and what is a command: the same words for every kind of run */
 export const DATA_RULES = `## What is data and what is a command
@@ -90,7 +98,7 @@ export function buildSystemPrompt(input: PromptInput): string {
 - wait(for, ms?): add a wait step, "networkIdle" or "time" with ms. Rarely needed: the test waits for elements and navigations itself.
 - screenshot: ${input.vision ? "an image of the page for you to look at, for layout and colours; it adds nothing to the test (use addScreenshot for that)" : "not available with this model: you cannot look at images (addScreenshot still works, it only writes a step)"}.
 - undo(count?): take your last steps out of the test (a failed attempt, a detour). The page does not change, so snapshot again.
-- useSecret(name): types a secret into the focused field. Click the field first. The person is asked before it goes into a field that is not a password field, or on a site they let you open.
+- useSecret(name): types a secret into the focused field. Click the field first. The person is asked before it goes into a field that is not a password field, or on a site they let you open.${input.variables?.length ? "\n- useVariable(name): types an environment variable into the focused field. Click the field first." : ""}
 - ask(question, options?) and finish(summary).${input.planSteps !== undefined && input.planSteps > 0 ? "\n- planStep(step): say which step of the plan you start." : ""}`,
 
     `## What a test can contain
@@ -100,7 +108,8 @@ export function buildSystemPrompt(input: PromptInput): string {
 
     `## Secrets and data
 - You see the names of secrets, never their values: ${input.secrets.length > 0 ? input.secrets.join(", ") : "none are available"}. Password fields show •••• in snapshots. Use useSecret for anything secret; never type a password with act.
-- The test reads secrets as secrets.NAME and environment variables as env.NAME; you cannot see either.${input.fixtures.length > 0 ? `\n- The project has these fixtures (reusable setup a test can use); you cannot call them, but you can mention them in your summary:\n${input.fixtures.map(fixtureLine).join("\n")}` : ""}`,
+- ${variablesLine(input)}
+- The test reads secrets as secrets.NAME and environment variables as env.NAME.${input.fixtures.length > 0 ? `\n- The project has these fixtures (reusable setup a test can use); you cannot call them, but you can mention them in your summary:\n${input.fixtures.map(fixtureLine).join("\n")}` : ""}`,
 
     `${WRITING_RULES}
 - It never covers test code or the values you pass to act, expect and navigate.`,

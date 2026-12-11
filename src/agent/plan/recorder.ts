@@ -77,6 +77,11 @@ export class PlanRecorder implements RunSink {
     this.plan.question(text);
   }
 
+  /** The person answered a question: whoever reads the plan does not have to ask it again */
+  public answer(question: string, answer: string): void {
+    this.plan.answer(question, answer);
+  }
+
   /**
    * A held request ended. A request that was not sent goes into the plan's "Open questions" (what the planner
    * could not check) and every outcome is a note for the agent's next tool answer

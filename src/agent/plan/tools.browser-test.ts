@@ -15,7 +15,12 @@ const fx = agentToolsFixture(9612);
 const dir = mkdtempSync(path.join(os.tmpdir(), "plan-tools-"));
 let counter = 0;
 
-async function setup(answers: string[] = []) {
+async function setup(
+  answers: string[] = [],
+  has: Pick<ToolContext, "secrets" | "variables"> = {
+    secrets: { allowed: [], get: () => undefined },
+  },
+) {
   const page = fx.page();
   await page.navigateTo("about:blank", "complete");
   const out = path.join(dir, `plan-${++counter}.md`);
@@ -30,7 +35,7 @@ async function setup(answers: string[] = []) {
     snapshots: new Snapshotter(page, { secretFields: [] }),
     steps: plan,
     origins: new OriginPolicy([fx.appOrigin()]),
-    secrets: { allowed: [], get: () => undefined },
+    ...has,
     vision: false,
     actionTimeout: 1500,
     ask: async (question) => {
@@ -50,7 +55,7 @@ async function setup(answers: string[] = []) {
 }
 
 test(
-  "the planner has its own tools: no expect, no undo, no screenshot, no useSecret",
+  "the planner has its own tools: no expect, no undo, no screenshot",
   OPTIONS,
   async () => {
     const run = await setup();
@@ -60,6 +65,7 @@ test(
         "snapshot",
         "navigate",
         "act",
+        "useSecret",
         "step",
         "seen",
         "notDone",
@@ -188,3 +194,61 @@ test("invalid arguments get a sentence", OPTIONS, async () => {
   assert.equal(result.ok, false);
   assert.match(text(result), /^step\(\): invalid arguments/);
 });
+
+test(
+  "the answer to a question is kept with it, without the value of a secret",
+  OPTIONS,
+  async () => {
+    const run = await setup(["Use env.EMAIL\nand hunter2", ""], {
+      secrets: { allowed: ["PASSWORD"], get: () => "hunter2" },
+    });
+    const told = text(await run.call("question", { question: "Which user?" }));
+    assert.match(told, /Use env\.EMAIL/);
+    await run.call("question", { question: "And then?" });
+    assert.deepEqual(run.file().questionList, [
+      {
+        text: "Which user?",
+        answer: "Use env.EMAIL and secrets.PASSWORD",
+      },
+      // No answer is none
+      { text: "And then?" },
+    ]);
+  },
+);
+
+test(
+  "the planner types secrets and variables, which counts as something done",
+  OPTIONS,
+  async () => {
+    const run = await setup([], {
+      secrets: { allowed: ["PASSWORD"], get: () => "hunter2" },
+      variables: { EMAIL: "ann@example.com" },
+    });
+    await run.call("navigate", { url: fx.appOrigin() + "/" });
+    await run.call("step", { text: "Open the shop." });
+    const type = async (field: string, tool: string, name: string) => {
+      const snap = text(await run.call("snapshot"));
+      const target = new RegExp(`\\[(e\\d+)\\] textbox "${field}"`).exec(
+        snap,
+      )![1]!;
+      await run.call("act", { kind: "click", target });
+      const typed = await run.call(tool, { name });
+      assert.equal(typed.ok, true, text(typed));
+      assert.doesNotMatch(text(typed), /hunter2|ann@/);
+    };
+    await type("Email", "useVariable", "EMAIL");
+    await type("Password", "useSecret", "PASSWORD");
+    const page = fx.page();
+    assert.equal(
+      await page.getByLabel("Email").inputValue(),
+      "ann@example.com",
+    );
+    assert.equal(await page.getByLabel("Password").inputValue(), "hunter2");
+    const step = await run.call("step", {
+      text: 'Fill "Email" (textbox) with env.EMAIL and "Password" (textbox) with secrets.PASSWORD.',
+    });
+    assert.equal(step.ok, true, text(step));
+    const unknown = await run.call("useVariable", { name: "toString" });
+    assert.match(text(unknown), /no variable toString; there are: EMAIL/);
+  },
+);

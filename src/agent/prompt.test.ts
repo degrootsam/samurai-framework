@@ -137,3 +137,10 @@ test('it no longer asks for "one or two sentences"', () => {
   assert.doesNotMatch(buildSystemPrompt(base), /one or two sentences/);
   assert.match(buildSystemPrompt(base), /plan in one terse line/);
 });
+
+test("the variables are named, with the tool that types them", () => {
+  const text = buildSystemPrompt({ ...base, variables: ["EMAIL", "USER"] });
+  assert.match(text, /has these variables: EMAIL, USER\./);
+  assert.match(text, /- useVariable\(name\)/);
+  assert.doesNotMatch(buildSystemPrompt(base), /- useVariable/);
+});

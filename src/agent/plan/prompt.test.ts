@@ -37,6 +37,17 @@ test("secrets are named, never valued, and page text is data", () => {
   assert.match(text, /https:\/\/shop\.example/);
 });
 
+test("the planner types secrets, and variables when there are any", () => {
+  assert.match(
+    buildPlanPrompt(base),
+    /- useSecret\(name\): type a secret into/,
+  );
+  assert.match(buildPlanPrompt(base), /The environment has no variables/);
+  const text = buildPlanPrompt({ ...base, variables: ["EMAIL"] });
+  assert.match(text, /useSecret\(name\) and useVariable\(name\)/);
+  assert.match(text, /has these variables: EMAIL\./);
+});
+
 test("it lists the planner's tools and not the spec's", () => {
   const text = buildPlanPrompt(base);
   for (const tool of ["step(", "seen(", "notDone(", "question("])

@@ -46,6 +46,8 @@ export interface ToolContext {
   steps: ToolSink;
   origins: OriginPolicy;
   secrets: SecretAccess;
+  /** The environment's variables, which are not secret: what `useVariable` types */
+  variables?: Readonly<Record<string, string | number | boolean>>;
   /** The model takes images, so `screenshot` works */
   vision: boolean;
   /** Time (ms) an action or an assertion waits for the element, `ACTION_TIMEOUT` in a run */
@@ -67,6 +69,10 @@ export interface ToolContext {
 
 /** Time (ms) an action or an assertion of a run waits for the element */
 export const ACTION_TIMEOUT = 5000;
+
+/** Whether the run's environment has variables to type */
+export const hasVariables = ({ variables }: ToolContext): boolean =>
+  Object.keys(variables ?? {}).length > 0;
 
 /** What a tool answers the model with. A failure is a result too: the model reads it and tries something else */
 export type ToolResult =

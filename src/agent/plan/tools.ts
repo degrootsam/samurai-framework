@@ -2,6 +2,7 @@ import { z } from "zod";
 import { act } from "../tools/act.js";
 import {
   defineTool,
+  hasVariables,
   type AgentTool,
   type ToolContext,
   type ToolResult,
@@ -9,6 +10,8 @@ import {
 import { finish } from "../tools/finish.js";
 import { navigate } from "../tools/navigate.js";
 import { snapshot } from "../tools/snapshot.js";
+import { useSecret } from "../tools/use-secret.js";
+import { useVariable } from "../tools/use-variable.js";
 import type { PlanRecorder } from "./recorder.js";
 
 /** What the planner's tools share: the run's tools context and the plan */
@@ -56,10 +59,21 @@ const notDone = defineTool({
   },
 });
 
+/** The answer as it may stand in a file: a secret that was typed into it is its name */
+function withoutSecrets(
+  answer: string,
+  { secrets }: Pick<ToolContext, "secrets">,
+): string {
+  return secrets.allowed.reduce((text, name) => {
+    const value = secrets.get(name);
+    return value ? text.replaceAll(value, `secrets.${name}`) : text;
+  }, answer);
+}
+
 const question = defineTool({
   name: "question",
   description:
-    "Ask the person a question and wait for the answer; it is also kept in the plan under 'Open questions'. " +
+    "Ask the person a question and wait for the answer; both are also kept in the plan under 'Open questions'. " +
     "Use it for what you do not know (a value, a choice, permission). Do not guess; ask.",
   inputSchema: z.object({
     question: z.string().min(1),
@@ -68,6 +82,7 @@ const question = defineTool({
   async execute({ question: text, options }, context: PlanToolContext) {
     context.plan.question(text);
     const answer = await context.ask(text, options);
+    context.plan.answer(text, withoutSecrets(answer, context));
     return { ok: true, message: `The person answered: ${answer}` };
   },
 });
@@ -139,6 +154,8 @@ export function createPlanTools(
     snapshot(context),
     navigate(context),
     { ...act(context), description: ACT_FOR_PLANS },
+    useSecret(context),
+    ...(hasVariables(context) ? [useVariable(context)] : []),
     step(bound),
     seen(bound),
     notDone(bound),

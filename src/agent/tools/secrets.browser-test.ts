@@ -187,3 +187,18 @@ test(
     assert.match(run.questions[1]!, /a site you allowed during this run/);
   },
 );
+
+test("a variable is typed and written as env.NAME", OPTIONS, async () => {
+  const run = await setup({ variables: { EMAIL: "ann@example.com" } });
+  await run.call("navigate", { url: "/" });
+  const target = await run.ref(/\[(e\d+)\] textbox "Email"/);
+  await run.call("act", { kind: "click", target });
+  const filled = await run.call("useVariable", { name: "EMAIL" });
+  assert.equal(filled.ok, true, text(filled));
+  assert.match(text(filled), /fill\(env\.EMAIL\)/);
+  assert.match(readFileSync(run.file, "utf8"), /fill\(env\.EMAIL\)/);
+  assert.equal(
+    await page().getByLabel("Email").inputValue(),
+    "ann@example.com",
+  );
+});

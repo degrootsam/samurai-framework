@@ -113,7 +113,7 @@ class PlanFile {
   private readonly steps: PlanStep[] = [];
   private readonly seenItems: string[] = [];
   private readonly notDoneItems: string[] = [];
-  private readonly questionItems: string[] = [];
+  private readonly questionItems: PlanQuestion[] = [];
 
   constructor(
     public readonly file: string,
@@ -149,7 +149,7 @@ class PlanFile {
         steps: this.steps,
         seen: this.seenItems,
         notDone: this.notDoneItems,
-        questions: this.questionItems.map((text) => ({ text })),
+        questions: this.questionItems,
       },
       front,
     );
@@ -162,8 +162,8 @@ class PlanFile {
     writeFileSync(this.file, text);
   }
 
-  private add(list: string[], text: string): void {
-    list.push(oneLine(text));
+  private add<T>(list: T[], item: T): void {
+    list.push(item);
     try {
       this.save();
     } catch (error) {
@@ -194,15 +194,29 @@ class PlanFile {
   }
 
   public seen(text: string): void {
-    this.add(this.seenItems, text);
+    this.add(this.seenItems, oneLine(text));
   }
 
   public notDone(text: string): void {
-    this.add(this.notDoneItems, text);
+    this.add(this.notDoneItems, oneLine(text));
   }
 
   public question(text: string): void {
-    this.add(this.questionItems, text);
+    this.add(this.questionItems, { text: oneLine(text) });
+  }
+
+  /** Writes the answer to the question asked last with this text */
+  public answer(question: string, answer: string): void {
+    const text = oneLine(question);
+    const item = [...this.questionItems].reverse().find((q) => q.text === text);
+    if (!item || oneLine(answer) === "") return;
+    item.answer = oneLine(answer);
+    try {
+      this.save();
+    } catch (error) {
+      delete item.answer;
+      throw error;
+    }
   }
 
   /** Writes the first version of the file */

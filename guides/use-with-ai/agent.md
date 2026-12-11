@@ -114,6 +114,7 @@ The agent has these tools and nothing else; none of them reaches anything but th
 | `screenshot`    | An image for the model to look at, for a model that takes images (`vision`). Not added to the test: the step is written by `addScreenshot`.                                                                                                                                             |
 | `undo`          | Takes the agent's last steps (default 1, at most 20) out of the test, for a failed attempt or a detour. Only the steps written in this run; the page is not changed, so the agent snapshots again.                                                                                      |
 | `useSecret`     | Types a secret into the focused field; asks the person first when it is not a field for a secret. See below.                                                                                                                                                                            |
+| `useVariable`   | Types an environment variable into the focused field, so the test reads `env.NAME`; only when the environment has variables. The agent knows their names; a value it typed can be read on the page                                                                                      |
 | `ask`           | Asks the person a question and waits. The only way to get what the agent does not know.                                                                                                                                                                                                 |
 | `finish`        | Ends the run with a summary.                                                                                                                                                                                                                                                            |
 
@@ -211,11 +212,11 @@ Start: http://localhost:5180/forms
 - None.
 ```
 
-The four headings are fixed, so tools can read the file. Elements are named the way the snapshot shows them (role and accessible name), never by internal ids. A step is written only after the planner did it on the live page (the `step` tool refuses when every action so far is already a step: there are never more steps than things done). Secrets appear as `secrets.NAME`, never as values. "Not done" lists what the planner did not try or could not see, so `generate` knows what is unverified. The file may not pass 32 KB. You can write or edit a plan by hand: only the `## Steps` heading is required.
+The four headings are fixed, so tools can read the file. Elements are named the way the snapshot shows them (role and accessible name), never by internal ids. A step is written only after the planner did it on the live page (the `step` tool refuses when every action so far is already a step: there are never more steps than things done). The planner types the secrets you allowed (`useSecret`) and the environment's variables (`useVariable`), so it can plan what comes after a sign-in; in the plan they appear as `secrets.NAME` and `env.NAME`, never as values. "Not done" lists what the planner did not try or could not see, so `generate` knows what is unverified. The file may not pass 32 KB. You can write or edit a plan by hand: only the `## Steps` heading is required.
 
 A plan may start with a YAML **front matter** block (a first line of `---`, a closing line of `---`) that a tool keeps its own notes in, such as a status. The framework never reads it: any keys are fine, `generate --plan` leaves it out of what the agent sees, and when the planner rewrites a plan file it keeps the block as it finds it. A block that is opened and never closed is an error that names the file.
 
-**Answering open questions.** Under a bullet in `## Open questions`, a person (or a tool) can write an indented `Answer:` line:
+**Answering open questions.** What you answer while the planner runs is kept with its question. Afterwards, under a bullet in `## Open questions`, a person (or a tool) can write an indented `Answer:` line:
 
 ```markdown
 - Which card is saved?
