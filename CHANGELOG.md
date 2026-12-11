@@ -1,3 +1,20 @@
+## 0.24.1 (2026-12-11)
+
+### 🚀 Features
+
+- **framework:** let the planner and the agent type environment variables
+- **framework:** let the agent suggest code for a step of code
+- **framework:** run the test's own code before the agent continues it
+- **web:** add the method reference to the docs site
+
+### 🩹 Fixes
+
+- **framework:** start chromedriver again when the port it chose is taken
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.0 (2026-12-10)
 
 ### 🚀 Features
