@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   rmSync,
   symlinkSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -145,5 +146,25 @@ describe("chromeUsingProfile", () => {
       }),
       /chromedriver exited with code 1 before it was ready\. Its last output:\nbind\(\) failed/,
     );
+  });
+  it("launchChrome starts chromedriver again when its port turns out to be taken, a few times", async () => {
+    const driver = path.join(dir, "busy-chromedriver.sh");
+    const starts = path.join(dir, "starts");
+    writeFileSync(
+      driver,
+      `#!/bin/sh\necho start >> "${starts}"\necho 'bind() failed: Address already in use (98)' >&2\nexit 1\n`,
+    );
+    chmodSync(driver, 0o755);
+    await assert.rejects(
+      launchChrome({
+        executablePath: "/nope",
+        driverPath: driver,
+        profileDir: path.join(dir, "profile"),
+        headless: true,
+        commandTimeout: undefined,
+      }),
+      /Address already in use/,
+    );
+    assert.equal(readFileSync(starts, "utf8"), "start\n".repeat(3));
   });
 });

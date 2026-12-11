@@ -108,15 +108,36 @@ function isAlive(pid: number): boolean {
  * connects to the socket it hands back. The session exists when this resolves, so there is no `session.new`.
  * The returned process handle ends when the chromedriver does or the socket drops (a person closed the window).
  */
-export async function launchChrome(launch: ChromeLaunch): Promise<{
-  proc: BrowserProcess;
-  connector: BiDiConnector;
-}> {
+export async function launchChrome(
+  launch: ChromeLaunch,
+): Promise<LaunchedChrome> {
   mkdirSync(launch.profileDir, { recursive: true });
   const running = chromeUsingProfile(launch.profileDir);
   if (running !== undefined)
     throw new ChromeProfileInUseError(launch.profileDir, running);
-  launch.signal?.throwIfAborted();
+  for (let left = PORT_TRIES - 1; ; left--) {
+    launch.signal?.throwIfAborted();
+    try {
+      return await startChrome(launch);
+    } catch (err) {
+      if (left === 0 || !PORT_TAKEN.test(String(err))) throw err;
+      logger.debug(
+        "chromedriver chose a port that is taken, starting it again",
+      );
+    }
+  }
+}
+
+interface LaunchedChrome {
+  proc: BrowserProcess;
+  connector: BiDiConnector;
+}
+
+/** chromedriver picks a free port itself, but can find it taken when it opens it */
+const PORT_TAKEN = /bind\(\) failed: Address already in use/;
+const PORT_TRIES = 3;
+
+async function startChrome(launch: ChromeLaunch): Promise<LaunchedChrome> {
   const driver = spawn(launch.driverPath, ["--port=0"], {
     stdio: ["ignore", "pipe", "pipe"],
   });
