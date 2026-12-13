@@ -68,7 +68,7 @@ test("code that is more than statements of the step is refused", () => {
     /nothing else/,
   );
   assert.match(problem("if (")!, /does not parse/);
-  assert.match(problem("// nothing")!, /no statement|no longer/);
+  assert.match(problem("// nothing")!, /no longer/);
   assert.match(problem(`${KEEPS}\n${"a();\n".repeat(50)}`)!, /longer than/);
 });
 
@@ -82,4 +82,28 @@ test("a secret the step did not read is refused", () => {
   assert.match(problem(`${KEEPS}\nsend(secrets["CARD"]);`)!, /secret/);
   assert.match(problem(`${KEEPS}\nsend({ ...secrets });`, ["CARD"])!, /secret/);
   assert.equal(problem(`${KEEPS}\nsend(secrets.CARD);`, ["CARD"]), undefined);
+});
+
+const JUNK = `import { test } from "x";
+
+test("one", async ({ page }) => {
+  await page.goto("/");
+  await qwe;
+  await page.goto("/end");
+});
+`;
+
+test("no code takes the step out of the test, its line and all", () => {
+  assert.equal(
+    replaceWithCode(JUNK, 0, 1, "  \n"),
+    JUNK.replace("  await qwe;\n", ""),
+  );
+});
+
+test("a step without a check may be taken out", () => {
+  assert.equal(codeProblem(JUNK, 0, 1, "", []), undefined);
+});
+
+test("a step with a check is never taken out", () => {
+  assert.match(problem("")!, /no longer has this check/);
 });

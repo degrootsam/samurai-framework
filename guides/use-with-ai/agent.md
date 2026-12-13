@@ -368,7 +368,7 @@ runAgent({
 
 The steps before it are replayed, the step is taken out, and the agent writes what does its work now. Then the test is run, as with `verify`, and the agent gets one more try when it fails. Unless the test passes (or could not be run), the file is put back as it was. A check (`expect`), a saved output or a screenshot is never repaired: the run ends with an error.
 
-For a step of **custom code** the agent suggests code instead, at most twice. It can do whatever a program on your computer can, so it is neither run nor written before you say yes: a `question` event with `code` (`step`, `before`, `after`, `why`, and `error` when the first suggestion failed) shows it, and only the answer `run` lets it. Anything else ends the run with the verdict `declined`. Checks in the code have to stay as they are, and a secret the step did not read is refused.
+For a step of **custom code** the agent suggests code instead, at most twice. It can do whatever a program on your computer can, so it is neither run nor written before you say yes: a `question` event with `code` (`step`, `before`, `after`, `why`, and `error` when the first suggestion failed) shows it, and only the answer `run` lets it. When the step is no part of the test (a stray statement, such as a name that is not defined), the agent may suggest taking it out instead: `after` is then empty. Anything else ends the run with the verdict `declined`. Checks in the code have to stay as they are, so a step with a check is never taken out, and a secret the step did not read is refused.
 
 ## Why a test failed
 

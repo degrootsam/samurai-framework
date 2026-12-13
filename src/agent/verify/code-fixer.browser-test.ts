@@ -200,3 +200,30 @@ test(
     assert.equal(f.now(), f.source);
   },
 );
+
+test(
+  "a step that is not part of the test is taken out, after a yes",
+  OPTIONS,
+  async () => {
+    const why = "qwe is not code of the test: it only throws.";
+    const f = fix([{ calls: [{ name: "removeStep", args: { why } }] }], {
+      answers: ["run"],
+    });
+    const result = await f.result;
+    ended(result, "finished");
+    assert.deepEqual(result.verdict, { status: "passed", repairs: 0, step: 2 });
+    assert.deepEqual(f.asked[0]!.suggestion, {
+      step: 2,
+      before: OLD,
+      after: "",
+      why,
+    });
+    assert.equal(
+      f.now(),
+      f.source.replace(`  ${OLD.replaceAll("\n", "\n  ")}\n`, ""),
+    );
+    // goto and the check
+    assert.equal(result.steps, 2);
+    assert.match(promptsText(f.model), /removeStep/);
+  },
+);
