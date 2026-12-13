@@ -5,13 +5,13 @@ import {
   hasVariables,
   type AgentTool,
   type ToolContext,
-  type ToolResult,
 } from "../tools/context.js";
 import { finish } from "../tools/finish.js";
 import { navigate } from "../tools/navigate.js";
 import { snapshot } from "../tools/snapshot.js";
 import { useSecret } from "../tools/use-secret.js";
 import { useVariable } from "../tools/use-variable.js";
+import { withSendNotice } from "../send-hold.js";
 import type { PlanRecorder } from "./recorder.js";
 
 /** What the planner's tools share: the run's tools context and the plan */
@@ -86,57 +86,6 @@ const question = defineTool({
     return { ok: true, message: `The person answered: ${answer}` };
   },
 });
-
-/** A click or a key can submit a form; the request reaches the guard a moment after the action returns (Chrome) */
-const SUBMIT_SETTLE_MS = 250;
-const MAY_SUBMIT = new Set(["click", "dblclick", "press"]);
-
-const settle = () =>
-  new Promise((resolve) => setTimeout(resolve, SUBMIT_SETTLE_MS));
-
-/**
- * Waits for held requests to be answered after any call, and tells the agent what happened to them. An `act` may
- * carry a `reason`, which is what the question about a held request tells the person
- */
-function withSendNotice(tool: AgentTool, plan: PlanRecorder): AgentTool {
-  const isAct = tool.name === "act";
-  return {
-    ...tool,
-    ...(isAct && {
-      inputSchema: (tool.inputSchema as z.ZodObject<z.ZodRawShape>).extend({
-        reason: z
-          .string()
-          .max(300)
-          .optional()
-          .describe(
-            "Only when this may send data: why, in one sentence. The person reads it when asked to allow the request",
-          ),
-      }),
-    }),
-    async run(args) {
-      let given = args;
-      if (isAct && typeof args === "object" && args !== null) {
-        const { reason, ...rest } = args as { reason?: unknown };
-        plan.setReason(typeof reason === "string" ? reason : undefined);
-        given = rest;
-      }
-      if (isAct) plan.setLabel(undefined);
-      const result = await tool.run(given);
-      // "Clicked e5 (button "Send")." names the element; the question shows its name
-      if (isAct && result.ok)
-        plan.setLabel(/\(\w[\w ]*? "([^"]{1,80})"\)/.exec(result.message)?.[1]);
-      if (isAct && MAY_SUBMIT.has((given as { kind?: string })?.kind ?? ""))
-        await settle();
-      await plan.settled();
-      const notes = plan.takeNotes();
-      if (notes.length === 0) return result;
-      const note = notes.join("; ");
-      return result.ok
-        ? ({ ...result, message: `${result.message} ${note}` } as ToolResult)
-        : { ok: false, error: `${result.error} ${note}` };
-    },
-  };
-}
 
 const ACT_FOR_PLANS =
   "Do one thing to an element of the latest snapshot: click, fill (type text), select (an option of a dropdown), " +

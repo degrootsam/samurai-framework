@@ -107,6 +107,11 @@ export const FLAGS = {
     kind: "value",
     help: "a plan from samurai plan to follow",
   },
+  "ask-before-send": {
+    usage: "--ask-before-send",
+    kind: "switch",
+    help: "hold every request that sends data (a form submit) until you allow it",
+  },
   "no-verify": {
     usage: "--no-verify",
     kind: "switch",

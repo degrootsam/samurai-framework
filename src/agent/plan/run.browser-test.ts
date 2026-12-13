@@ -254,3 +254,97 @@ test(
     assert.match(prompts, /The goal comes with a plan/);
   },
 );
+
+/** The writing agent fills the form and clicks Send; `forms` is how the run handles what that sends */
+async function writeRun(forms: "send" | "decline" | undefined) {
+  hits = [];
+  const dir = mkdtempSync(path.join(os.tmpdir(), "plan-run-"));
+  const events: AgentEvent[] = [];
+  const told: string[] = [];
+  const model = scriptedModel([
+    { calls: [{ name: "snapshot" }] },
+    (last: string) => ({
+      calls: [
+        {
+          name: "act",
+          args: {
+            kind: "click",
+            target: refIn(last, /\[(e\d+)\] button "Send"/),
+            reason: "To see the thank-you page",
+          },
+        },
+      ],
+    }),
+    (last: string) => (told.push(last), { calls: [{ name: "snapshot" }] }),
+    (last: string) => (
+      told.push(last),
+      { calls: [{ name: "finish", args: { summary: "Sent the form" } }] }
+    ),
+  ]);
+  const holder: { session?: ReturnType<typeof runAgent> } = {};
+  holder.session = runAgent({
+    ...common(dir),
+    model,
+    goal: "Send a message",
+    file: "tests/contact.spec.ts",
+    create: "sends a message",
+    ...(forms !== undefined && { forms: "ask" as const }),
+    onEvent: (event) => {
+      events.push(event);
+      if (event.type === "question" && event.send && forms !== undefined)
+        queueMicrotask(() => holder.session!.answer(event.id, forms));
+    },
+  });
+  const result = await holder.session.result;
+  return { result, events, told, prompts: promptsText(model) };
+}
+
+test(
+  "the writing agent with forms ask holds the submit, and a no sends nothing and tells the agent",
+  OPTIONS,
+  async () => {
+    const { result, events, told, prompts } = await writeRun("decline");
+    ended(result, "finished");
+    const asked = events.filter((e) => e.type === "question" && e.send);
+    assert.equal(asked.length, 1);
+    assert.match(
+      JSON.stringify(asked[0]),
+      // The button's name is best effort: Chrome sends before the click answers
+      /"reason":"To see the thank-you page"/,
+    );
+    assert.deepEqual(hits, ["GET /"], "the server never saw the POST");
+    assert.ok(
+      events.some(
+        (e) =>
+          e.type === "plan" && /not sent: the person declined/.test(e.text),
+      ),
+    );
+    assert.match(
+      told.join("\n"),
+      /not sent: the person did not allow it \(POST \/submit\); do not try it again/,
+    );
+    assert.match(prompts, /The person allows what is sent/);
+  },
+);
+
+test(
+  "the writing agent with forms ask sends after a yes; without it, it sends and asks nothing",
+  OPTIONS,
+  async () => {
+    const yes = await writeRun("send");
+    ended(yes.result, "finished");
+    assert.deepEqual(hits, ["GET /", "POST /submit"]);
+    assert.match(
+      yes.told.join("\n"),
+      /sent: the person allowed POST \/submit, the app answered 200 "Thanks"/,
+    );
+    const plain = await writeRun(undefined);
+    ended(plain.result, "finished");
+    assert.deepEqual(hits, ["GET /", "POST /submit"]);
+    assert.equal(
+      plain.events.some((e) => e.type === "question"),
+      false,
+    );
+    assert.doesNotMatch(plain.prompts, /The person allows what is sent/);
+  },
+);

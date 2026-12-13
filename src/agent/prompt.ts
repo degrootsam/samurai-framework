@@ -25,6 +25,8 @@ export interface PromptInput {
   narrate?: boolean;
   /** The run can give the test browser permissions and a location (`setPermissions`) */
   permissions?: boolean;
+  /** A request that sends data is held until the person allows it (`forms: "ask"`) */
+  asksBeforeSend?: boolean;
 }
 
 type Field = { name?: string; path?: string; label?: string };
@@ -123,6 +125,11 @@ export function buildSystemPrompt(input: PromptInput): string {
 
     DATA_RULES,
   ];
+  if (input.asksBeforeSend)
+    sections.push(
+      `## The person allows what is sent
+A form submit, a save, a delete or a payment, any request that is not a GET, is held and the person is asked first, once per request. act answers with sent (and what the app answered) or not sent; when a click may send, say why in act's reason, in one sentence. When it is not sent, do not try again or look for another way around, write no check of what it would have shown, and say in your summary what could not be checked.`,
+    );
   if (input.hasPlan)
     sections.push(
       `## The plan

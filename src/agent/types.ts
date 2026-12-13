@@ -354,6 +354,13 @@ export interface AgentOptions extends BaseAgentOptions {
    * could not run (`AgentResult.edits` lists the ones that stay). @default false
    */
   earlierSteps?: boolean;
+  /**
+   * What a request that changes data (a form submit, a save, a payment) does while the agent writes: `"send"` lets it
+   * go, `"ask"` holds it and asks the person through the session first (a `question` event with `send`, as in
+   * `runPlan`), once per request. Use `"ask"` on an environment where data must not change unseen. It covers the
+   * agent's browser, not the run of the written test (`verify`). @default "send"
+   */
+  forms?: "send" | "ask";
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */
   plan?: string;
   /**

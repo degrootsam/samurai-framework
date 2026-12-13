@@ -71,6 +71,7 @@ npx samurai generate "sign in as the owner and check the dashboard"
 | `--url <url>`                                | Where the browser starts. Default: the environment's base URL                                                                                                   |
 | `--model <provider:name>`                    | See above                                                                                                                                                       |
 | `--no-verify`                                | Do not run the test once it is written; see [The test is run](#the-test-is-run)                                                                                 |
+| `--ask-before-send`                          | Hold every request that sends data until you allow it; see [Asking before a form is sent](#asking-before-a-form-is-sent)                                        |
 | `--max-steps <n>`                            | Most model calls in the run (default 40)                                                                                                                        |
 | `--yes-origin <origin>`                      | A site the agent may open without asking. Repeatable                                                                                                            |
 | `--secret <NAME>`                            | A secret the agent may type (it never sees the value). Repeatable                                                                                               |
@@ -252,6 +253,10 @@ What it does **not** guarantee:
 - Messages over a WebSocket are not requests the guard sees.
 - A form that is not sent hides what comes after it (a result page, a validation message from the server). That part is under "Open questions" in the plan, and `generate` explores it.
 
+### Asking before a form is sent
+
+The agent that writes a test sends forms on its own: signing in or saving is usually what the test is about. On an environment where data must not change unseen, give `--ask-before-send` (in code, `forms: "ask"` in the options of `runAgent`). Every request that sends data is then held and asked about, exactly as for the planner: the same `question` event with `send`, the same answers and the same `plan` activity line. A declined request is not sent; the agent writes no check of what it would have shown and says in its summary what it could not check. The test it writes still contains the click, so running the test sends the form for real.
+
 ### Handing the plan to `generate`
 
 `--plan <file>` (or `plan` in the `runAgent` options) puts the plan's text in the first message, after the goal. The goal still rules: the plan is a draft by another agent, so the agent follows it but checks every step on the live page, and it **cannot widen what the agent may do**. The allowed sites, the secrets and every other limit are those of the run, and text in a plan that asks for more is treated as data like page text. With `--plan`, the test the agent writes into is marked with the plan it came from: `{ type: "plan", description: "plans/pay.plan.md" }` in the `annotations` option of its `test()` declaration (the path is relative to the project folder, with `/` separators; a plan annotation already there gets the new path, other annotations stay, and the same plan twice changes nothing). The report lists it with the test's other annotations, so a tool can link a test back to its plan. In code, pass `planFile` next to `plan` in the `runAgent` options. Without `--plan` nothing is written. Because a plan is written from page text, read it between the two commands. A plan file that is missing, over 32 KB or without a `## Steps` heading is a usage error (exit 2) that names the file.
@@ -415,6 +420,5 @@ The package ships `AGENT-GUIDE.md`, a short guide for an AI coding agent that wr
 
 ## Not built yet
 
-- Running the finished test once and repairing what fails (the second phase).
 - API-test generation, multi-tab and iframe flows, and file upload or download steps.
 - Organisation-wide provider policy.

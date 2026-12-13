@@ -18,6 +18,17 @@ import { setPermissions } from "./tools/set-permissions.js";
 import { planStepCount } from "./plan/step-count.js";
 import type { Step } from "../steps/model.js";
 import type { AgentOptions } from "./types.js";
+import { installPlanGuard } from "./plan/guard.js";
+import { PLAN_SEND_OPTIONS, sendOutcomeLine } from "./plan/send-question.js";
+import { SendHold, withSendNotice } from "./send-hold.js";
+
+/** The held requests of each run that asks before it sends (`forms: "ask"`), shared by its guard and its tools */
+const holds = new WeakMap<StepRecorder, SendHold>();
+function holdOf(steps: StepRecorder): SendHold {
+  let hold = holds.get(steps);
+  if (!hold) holds.set(steps, (hold = new SendHold()));
+  return hold;
+}
 
 const REPLAY_TIMEOUT = 10000;
 
@@ -144,13 +155,40 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
   opened: (steps, url) => {
     if (steps.count === 0) steps.observe({ type: "goto", url });
   },
-  tools: (context, steps, options, run) => [
-    ...createTools(
-      Object.assign(context, { showPage: true }),
-      planStepCount(options.plan),
-    ),
-    setPermissions(steps, run)(context),
-  ],
+  tools: (context, steps, options, run) => {
+    const tools = [
+      ...createTools(
+        Object.assign(context, { showPage: true }),
+        planStepCount(options.plan),
+      ),
+      setPermissions(steps, run)(context),
+    ];
+    return options.forms === "ask"
+      ? tools.map((tool) => withSendNotice(tool, holdOf(steps)))
+      : tools;
+  },
+  guard: async (page, steps, run) => {
+    if (run.options.forms !== "ask") return;
+    const hold = holdOf(steps);
+    await installPlanGuard(
+      page,
+      (outcome) => {
+        hold.sendOutcome(outcome);
+        run.emit({ type: "plan", text: sendOutcomeLine(outcome) });
+      },
+      {
+        ask: (send) =>
+          run.ask(
+            `Send ${send.method} ${send.url}?`,
+            [...PLAN_SEND_OPTIONS],
+            send,
+          ),
+        label: () => hold.currentLabel,
+        reason: () => hold.currentReason,
+        track: (done) => hold.track(done),
+      },
+    );
+  },
   verifier: (context, steps, options, input) => {
     if (!options.verify && !options.fix) return undefined;
     const { page } = input;
@@ -214,6 +252,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       planSteps: planStepCount(options.plan),
       ...(!fixesCode(steps) && {
         permissions: true,
+        ...(options.forms === "ask" && { asksBeforeSend: true }),
         ...(options.continueAt !== undefined && { hasContinue: true }),
         ...((options.verify || options.fix) && { verifies: true }),
       }),

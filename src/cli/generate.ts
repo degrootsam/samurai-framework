@@ -67,6 +67,7 @@ export async function generateCommand(
     goal: about,
     file,
     verify: values["no-verify"] !== true,
+    ...(values["ask-before-send"] === true && { forms: "ask" as const }),
     ...(test !== undefined && { test }),
     ...(continueAt !== undefined && { continueAt }),
     ...(create !== undefined && { create }),
