@@ -171,3 +171,81 @@ test("without earlierSteps the agent has no goBack", OPTIONS, async () => {
   ended(result, "finished");
   assert.deepEqual(order(p.now()), ["old", "three"]);
 });
+
+/** Replaces step 2 of the test with the agent's step; `answer` is the person's, `passes` how the test run ends */
+function replaceOld(answer: string, passes = true) {
+  const p = project();
+  const asked: AgentEvent[] = [];
+  const { session } = fx.start(
+    [
+      call("navigate", { url: "/?new=1" }),
+      call("replaceStep", { step: 3, why: "The shop moved." }),
+      call("finish", { summary: "done" }),
+      call("finish", { summary: "done" }),
+      call("finish", { summary: "done" }),
+    ],
+    {
+      projectDir: p.dir,
+      file: "tests/shop.spec.ts",
+      test: "shop",
+      continueAt: 1,
+      verify: true,
+      earlierSteps: true,
+    },
+    (event, get) => {
+      if (event.type !== "question" || !event.change) return;
+      asked.push(event);
+      queueMicrotask(() => get().answer(event.id, answer));
+    },
+    undefined,
+    runs(passes),
+  );
+  return { ...p, asked, result: session.result };
+}
+
+test(
+  "the agent's step replaces the person's after they said change, and the result lists it",
+  OPTIONS,
+  async () => {
+    const f = replaceOld("change");
+    const result = await f.result;
+    ended(result, "finished");
+    const o = fx.appOrigin();
+    assert.deepEqual(
+      f.asked.map((e) => e.type === "question" && e.change),
+      [
+        {
+          step: 2,
+          before: `await page.goto("${o}/?old=1");`,
+          after: `await page.goto("${o}/?new=1");`,
+          why: "The shop moved.",
+        },
+      ],
+    );
+    assert.deepEqual(order(f.now()), ["new", "three"]);
+    assert.deepEqual(
+      result.edits?.map(({ kind, index, why }) => [kind, index, why]),
+      [["changed", 1, "The shop moved."]],
+    );
+  },
+);
+
+test(
+  "without change the person's step stays and the agent's goes",
+  OPTIONS,
+  async () => {
+    const f = replaceOld("keep");
+    const result = await f.result;
+    ended(result, "finished");
+    assert.deepEqual(order(f.now()), ["old", "three"]);
+    assert.equal(result.edits, undefined);
+  },
+);
+
+test("a change goes back when the test does not pass", OPTIONS, async () => {
+  const f = replaceOld("change", false);
+  const result = await f.result;
+  ended(result, "finished");
+  assert.deepEqual(order(f.now()), ["old", "three"]);
+  assert.equal(result.edits, undefined);
+});

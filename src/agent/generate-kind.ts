@@ -41,7 +41,7 @@ function continueSection(steps: StepRecorder, earlier: boolean): string {
 
 /** What continue mode says about the tools that reach the person's steps, when it has them */
 const EARLIER =
-  " When the goal needs steps earlier in the test, or one of the test's steps is wrong for it, call goBack to write before an earlier step, and removeStep for a step of the test that yours replace. Checks are never taken out.";
+  " When the goal needs steps earlier in the test, or one of the test's steps is wrong for it, call goBack to write before an earlier step, replaceStep to put the step you just did in place of the test's next step that no longer works, and removeStep for a step of the test that is not needed any more. The person is asked before each change, and checks are never changed or taken out.";
 
 /** Two tries at a step: the first, and one more when the test still fails */
 const FIX_REPAIRS = 1;
@@ -168,7 +168,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     return new Verifier({
       ...shared,
       ...(options.earlierSteps && {
-        earlierSteps: { approveRemoval: input.approveRemoval },
+        earlierSteps: { approveEdit: input.approveEdit },
       }),
       repairs:
         (typeof options.verify === "object"
@@ -216,9 +216,9 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     return `${goal}${resume}Plan (written earlier by another agent; follow it, but check each step on the live page):\n${options.plan.trim()}\n\n${questions === "" ? "" : `${questions}\n\n`}${first}`;
   },
   ended: (steps, verdict) => {
-    // The person's steps the agent took out stay out only when the test passed, or nobody could run it
+    // The person's steps the agent changed or took out stay so only when the test passed, or nobody could run it
     if (verdict?.status !== "passed" && verdict?.status !== "not-run")
-      steps.putBackRemoved();
+      steps.putBackChanges();
     // Only a repair that is known to work, or that nobody could try, stays
     if (
       steps.fixing &&

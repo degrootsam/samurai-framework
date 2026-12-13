@@ -13,7 +13,8 @@ import type {
   AgentVerdict,
   BaseAgentOptions,
   CodeSuggestion,
-  StepRemoval,
+  StepEdit,
+  StepEditQuestion,
 } from "./types.js";
 
 /** What a run keeps of its work: the spec's steps, or the plan's. `AgentResult` is made from it */
@@ -26,6 +27,8 @@ export interface RunSink extends ToolSink {
   readonly file: string;
   /** Name of the test, or title of the plan */
   readonly testName: string;
+  /** The person's steps the run changed or took out (`earlierSteps`) */
+  readonly changes?: readonly StepEdit[];
 }
 
 /** Runs the written work before a run may end */
@@ -64,7 +67,7 @@ interface VerifyInput extends Omit<ReplayInput, "emit"> {
   /** Shows the person code the agent suggests and asks whether it may run */
   approve(suggestion: CodeSuggestion): Promise<boolean>;
   /** Shows the person a step of theirs the agent wants to take out and asks whether it may */
-  approveRemoval(removal: StepRemoval): Promise<boolean>;
+  approveEdit(question: StepEditQuestion): Promise<boolean>;
   browserName: SupportedBrowser;
   environment: string | undefined;
   signal: AbortSignal;

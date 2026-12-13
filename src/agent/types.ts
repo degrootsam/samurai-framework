@@ -1,4 +1,5 @@
 import type { RecorderEvent } from "../recorder/normalise.js";
+import type { Step } from "../steps/model.js";
 import type { ProjectOptions } from "../runner/project.js";
 import type { SupportedBrowser } from "../types/browser.js";
 import type { AgentLimits } from "./limits.js";
@@ -35,7 +36,12 @@ export type AgentEvent =
        * The agent wants to take a step of the person's out of the test (`earlierSteps`): show it, and answer `remove` to
        * let it, anything else to keep the step
        */
-      remove?: StepRemoval;
+      remove?: StepEditQuestion;
+      /**
+       * The agent wants to replace a step of the person's with its own (`earlierSteps`): show both, and answer `change`
+       * to let it, anything else to keep the step
+       */
+      change?: StepEditQuestion;
     }
   /** Tokens used by one model call */
   | {
@@ -48,6 +54,8 @@ export type AgentEvent =
     }
   /** Continue mode: the agent went back, and writes its steps after the first `at` steps of the test from now on */
   | { type: "continue-at"; at: number }
+  /** Continue mode: the person said yes, and the agent changed or took out one of their steps (`earlierSteps`) */
+  | { type: "step-edit"; edit: StepEdit }
   /** Continue mode: step `n` of `total` (1-based) is being replayed on the page; it is not written again */
   | { type: "replay"; n: number; total: number; text: string }
   /** A planning run recorded step `n` of the plan file */
@@ -150,13 +158,28 @@ export interface CodeSuggestion {
   error?: string;
 }
 
-/** A step of the person's the agent asks to take out of the test (`earlierSteps`) */
-export interface StepRemoval {
+/** A step of the person's the agent changed or took out (`earlierSteps`) */
+export interface StepEdit {
+  kind: "changed" | "removed";
+  /** The 0-based index in the test now: of the changed step, or where the removed one would go back */
+  index: number;
+  /** The person's step as it was */
+  before: Step;
+  /** The agent's step in its place (`changed`) */
+  after?: Step;
+  /** The agent's sentence about it */
+  why: string;
+}
+
+/** A step of the person's the agent asks to change (`after` is set) or to take out of the test (`earlierSteps`) */
+export interface StepEditQuestion {
   /** The 1-based number of the step */
   step: number;
   /** The step as it is in the test */
   before: string;
-  /** The agent's sentence about why it goes */
+  /** The agent's step that would replace it */
+  after?: string;
+  /** The agent's sentence about it */
   why: string;
 }
 
@@ -210,6 +233,8 @@ export interface AgentResult {
   steps: number;
   /** With `verify`: what running the test showed; absent when the run ended before it was run */
   verdict?: AgentVerdict;
+  /** The person's steps the agent changed or took out, which stay so (`earlierSteps`): absent when there are none */
+  edits?: StepEdit[];
   /** Names the written steps read with `secrets.<NAME>` */
   secrets: string[];
   tokens: number;
@@ -287,8 +312,10 @@ export interface AgentOptions extends BaseAgentOptions {
   fix?: boolean | { error?: string };
   /**
    * With `continueAt` and `verify`: the agent may also go back before an earlier step and write its steps there
-   * (`goBack`), and take a step of the test after its own out (`removeStep`). Checks, outputs, screenshots and code are
-   * never taken out, and a step taken out is put back unless the test passed or could not run. @default false
+   * (`goBack`), replace a step of the test after its own with its own (`replaceStep`), and take one out (`removeStep`).
+   * It asks the person before each change (a `question` event with `change` or `remove`); checks, outputs, screenshots
+   * and code are never changed or taken out, and a step changed or taken out is put back unless the test passed or
+   * could not run (`AgentResult.edits` lists the ones that stay). @default false
    */
   earlierSteps?: boolean;
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */

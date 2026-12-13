@@ -11,7 +11,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from "../tools/context.js";
-import type { AgentVerdict, StepRemoval } from "../types.js";
+import type { AgentVerdict, StepEditQuestion } from "../types.js";
 import { missingChecks } from "./checks.js";
 import { earlierStepTools } from "./earlier-steps.js";
 import type { WrittenRun } from "./run-written.js";
@@ -26,7 +26,7 @@ export interface VerifierInput {
    * Continuing a test: the agent may reach the person's steps too (`AgentOptions.earlierSteps`), and asks the person
    * before it takes one out
    */
-  earlierSteps?: { approveRemoval(removal: StepRemoval): Promise<boolean> };
+  earlierSteps?: { approveEdit(question: StepEditQuestion): Promise<boolean> };
   /** How often the agent may repair the test */
   repairs: number;
   /** Runs the test as it is in the spec now */
@@ -53,8 +53,8 @@ export class Verifier {
   constructor(private readonly input: VerifierInput) {}
 
   /**
-   * `tools` with a `finish` that runs the test first, and `rewind` to repair it. Continuing a test, also `goBack` and
-   * `removeStep` for the person's steps
+   * `tools` with a `finish` that runs the test first, and `rewind` to repair it. Continuing a test, also `goBack`,
+   * `replaceStep` and `removeStep` for the person's steps
    */
   public wrap(tools: readonly AgentTool[]): AgentTool[] {
     const { context, steps } = this.input;
@@ -62,7 +62,7 @@ export class Verifier {
       this.input.earlierSteps && steps.continuing && !steps.fixing
         ? earlierStepTools(context, steps, {
             replay: this.input.replay,
-            approveRemoval: this.input.earlierSteps.approveRemoval,
+            approveEdit: this.input.earlierSteps.approveEdit,
           })
         : [];
     return tools.flatMap((tool) =>
@@ -222,10 +222,10 @@ export class Verifier {
         error:
           "rewind(): only after finish said the test failed; use undo for your last steps",
       };
-    if (step <= steps.first || step > steps.count)
+    if (step <= steps.floor || step > steps.count)
       return {
         ok: false,
-        error: `rewind(): there is no step ${step} of yours; yours are ${steps.first + 1} to ${steps.count}`,
+        error: `rewind(): there is no step ${step} of yours to take out; those are ${steps.floor + 1} to ${steps.count}`,
       };
     steps.undo(steps.count - step + 1);
     try {

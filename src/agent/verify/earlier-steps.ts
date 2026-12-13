@@ -3,7 +3,7 @@ import { stepToSource } from "../../steps/emit.js";
 import type { Step } from "../../steps/model.js";
 import { PAGE_NOW } from "../prune-history.js";
 import type { StepRecorder } from "../recording.js";
-import type { StepRemoval } from "../types.js";
+import type { StepEditQuestion } from "../types.js";
 import {
   defineTool,
   shortMessage,
@@ -13,7 +13,8 @@ import {
 
 /**
  * Continue mode: the tools that reach the person's steps. `goBack` lets the agent write before an earlier step of
- * theirs, `removeStep` takes one of theirs out, and only after the person said yes to it, every time. A check, an output,
+ * theirs; `removeStep` takes one of theirs out and `replaceStep` puts the agent's last step in its place, each only
+ * after the person said yes to it, every time. A check, an output,
  * a screenshot or code of theirs is never taken out.
  */
 export function earlierStepTools(
@@ -21,11 +22,11 @@ export function earlierStepTools(
   steps: StepRecorder,
   {
     replay,
-    approveRemoval,
+    approveEdit,
   }: {
     replay: (steps: readonly Step[]) => Promise<void>;
     /** Shows the person the step and asks whether it may go */
-    approveRemoval: (removal: StepRemoval) => Promise<boolean>;
+    approveEdit: (question: StepEditQuestion) => Promise<boolean>;
   },
 ): AgentTool[] {
   const goBack = defineTool({
@@ -59,37 +60,80 @@ export function earlierStepTools(
       };
     },
   });
+  const why = z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("One sentence for the person: what is wrong with their step");
   const removeStep = defineTool({
     name: "removeStep",
     description:
-      "Take one of the test's steps after yours out of it, when it is wrong or in the way: write the step it should " +
-      "be in its place first. A check, an output, a screenshot or code is never taken out. The person is asked first, " +
-      "every time, and gets the steps you took out back when the test does not pass at the end.",
+      "Take one of the test's steps after yours out of it, when it is not needed any more (to change one, use " +
+      "replaceStep). A check, an output, a screenshot or code is never taken out. The person is asked first, every " +
+      "time, and gets the step back when the test does not pass at the end.",
     inputSchema: z.object({
       step: z.number().int().min(1).describe("The number of the step"),
-      why: z
-        .string()
-        .min(1)
-        .max(200)
-        .describe(
-          "One sentence for the person: why the step is wrong or in the way",
-        ),
+      why,
     }),
     execute: async ({ step, why }) => {
       const found = steps.removable(step);
       if ("problem" in found)
         return { ok: false, error: `removeStep(): ${found.problem}` };
       const before = stepToSource(found.step);
-      if (!(await approveRemoval({ step, before, why })))
+      if (!(await approveEdit({ step, before, why })))
         return {
           ok: false,
           error: `removeStep(): the person kept step ${step} (${before}); leave it in the test`,
         };
-      const problem = steps.removeLater(step);
-      return problem
-        ? { ok: false, error: `removeStep(): ${problem}` }
-        : { ok: true, message: `Took step ${step} out of the test.` };
+      const problem = steps.removeLater(step, why);
+      if (problem) return { ok: false, error: `removeStep(): ${problem}` };
+      context.emit({
+        type: "step-edit",
+        edit: steps.changes[steps.changes.length - 1]!,
+      });
+      return { ok: true, message: `Took step ${step} out of the test.` };
     },
   });
-  return [goBack(context), removeStep(context)];
+  const replaceStep = defineTool({
+    name: "replaceStep",
+    description:
+      "Replace the test's step right after your last step with that last step of yours, when the test's step no longer " +
+      "works: do the step the right way on the page first, then call this. A check, an output, a screenshot or code is " +
+      "never replaced. The person is asked first, every time: without their yes your step is taken out and theirs " +
+      "stays. Your next steps go after the replaced step, and they get their step back when the test does not pass.",
+    inputSchema: z.object({
+      step: z
+        .number()
+        .int()
+        .min(1)
+        .describe("The number of the test's step, right after yours"),
+      why,
+    }),
+    execute: async ({ step, why }) => {
+      const found = steps.changeable(step);
+      if ("problem" in found)
+        return { ok: false, error: `replaceStep(): ${found.problem}` };
+      const before = stepToSource(found.before);
+      const after = stepToSource(found.after);
+      // Without the agent's step the person's has its own number again, and keeps it when it is changed
+      steps.holdLast();
+      if (!(await approveEdit({ step: step - 1, before, after, why }))) {
+        steps.dropHeld();
+        return {
+          ok: false,
+          error: `replaceStep(): the person kept step ${step - 1} (${before}), and your step (${after}) is out of the test; go on without this change`,
+        };
+      }
+      steps.replaceNext(found.after, why);
+      context.emit({
+        type: "step-edit",
+        edit: steps.changes[steps.changes.length - 1]!,
+      });
+      return {
+        ok: true,
+        message: `Step ${step - 1} is now ${after}. Your next steps go after it.`,
+      };
+    },
+  });
+  return [goBack(context), removeStep(context), replaceStep(context)];
 }

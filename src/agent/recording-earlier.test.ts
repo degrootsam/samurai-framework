@@ -71,12 +71,12 @@ test("goBack never goes over custom code", async () => {
 test("a step of the person's after the agent's is taken out, and put back where it was", async () => {
   await continuing(1, (steps, now) => {
     steps.observe({ type: "goto", url: "http://x.test/new" });
-    assert.equal(steps.removeLater(4), undefined);
+    assert.equal(steps.removeLater(4, "w"), undefined);
     assert.deepEqual(order(now()), ["1", "new", "2", "Four", "5"]);
-    assert.equal(steps.removeLater(5), undefined);
+    assert.equal(steps.removeLater(5, "w"), undefined);
     assert.deepEqual(order(now()), ["1", "new", "2", "Four"]);
-    assert.equal(steps.removedSteps.length, 2);
-    steps.putBackRemoved();
+    assert.equal(steps.changes.length, 2);
+    steps.putBackChanges();
     assert.deepEqual(order(now()), ["1", "new", "2", "Three", "Four", "5"]);
     assert.equal(steps.count, 2);
   });
@@ -84,8 +84,8 @@ test("a step of the person's after the agent's is taken out, and put back where 
 
 test("a check, or a step before the agent's, is never taken out", async () => {
   await continuing(1, (steps) => {
-    assert.match(steps.removeLater(4)!, /checks/);
-    assert.match(steps.removeLater(1)!, /not one of yours after/);
+    assert.match(steps.removeLater(4, "w")!, /checks/);
+    assert.match(steps.removeLater(1, "w")!, /not one of yours after/);
   });
 });
 
@@ -93,11 +93,81 @@ test("restore brings back the steps taken out after its checkpoint", async () =>
   await continuing(1, (steps, now) => {
     const at = steps.checkpoint();
     steps.observe({ type: "goto", url: "http://x.test/new" });
-    steps.removeLater(4);
+    steps.removeLater(4, "w");
     steps.restore(at);
     assert.equal(now(), at.source);
     assert.equal(steps.count, 1);
-    assert.equal(steps.removedSteps.length, 0);
+    assert.equal(steps.changes.length, 0);
     assert.equal(steps.after.length, 4);
+  });
+});
+
+test("goBack is refused once a step of the person's was taken out", async () => {
+  await continuing(3, (steps) => {
+    assert.equal(steps.removeLater(5, "w"), undefined);
+    assert.match(steps.goBack(1)!, /before you change or take out/);
+  });
+});
+
+test("the agent's last step replaces the person's next one, its next steps go after it, and undo stops there", async () => {
+  await continuing(2, (steps, now) => {
+    assert.match(
+      (steps.changeable(3) as { problem: string }).problem,
+      /write the step/,
+    );
+    steps.observe({ type: "goto", url: "http://x.test/new" });
+    assert.match(
+      (steps.changeable(5) as { problem: string }).problem,
+      /right after your last step; that is step 4/,
+    );
+    const found = steps.changeable(4);
+    assert.ok("after" in found);
+    assert.equal(found.before.kind, "click");
+    steps.holdLast();
+    assert.deepEqual(order(now()), ["1", "2", "Three", "Four", "5"]);
+    steps.replaceNext(found.after, "w");
+    assert.deepEqual(order(now()), ["1", "2", "new", "Four", "5"]);
+    assert.equal(steps.count, 3);
+    assert.deepEqual(
+      steps.changes.map(({ kind, index }) => [kind, index]),
+      [["changed", 2]],
+    );
+    steps.observe({ type: "goto", url: "http://x.test/later" });
+    assert.deepEqual(order(now()), ["1", "2", "new", "later", "Four", "5"]);
+    assert.equal(steps.undo(5), 1);
+    assert.deepEqual(order(now()), ["1", "2", "new", "Four", "5"]);
+  });
+});
+
+test("a change and a removal go back as they were, and the agent's new steps stay", async () => {
+  await continuing(2, (steps, now) => {
+    steps.observe({ type: "goto", url: "http://x.test/new" });
+    const found = steps.changeable(4);
+    assert.ok("after" in found);
+    steps.holdLast();
+    steps.replaceNext(found.after, "w");
+    steps.observe({ type: "goto", url: "http://x.test/later" });
+    assert.equal(steps.removeLater(6, "w"), undefined);
+    assert.deepEqual(order(now()), ["1", "2", "new", "later", "Four"]);
+    assert.deepEqual(
+      steps.changes.map(({ kind, index }) => [kind, index]),
+      [
+        ["changed", 2],
+        ["removed", 5],
+      ],
+    );
+    steps.putBackChanges();
+    assert.deepEqual(order(now()), ["1", "2", "Three", "later", "Four", "5"]);
+    assert.equal(steps.changes.length, 0);
+  });
+});
+
+test("a step the person kept stays, and the agent's held step is gone", async () => {
+  await continuing(2, (steps, now) => {
+    steps.observe({ type: "goto", url: "http://x.test/new" });
+    steps.holdLast();
+    steps.dropHeld();
+    assert.deepEqual(order(now()), ["1", "2", "Three", "Four", "5"]);
+    assert.equal(steps.count, 2);
   });
 });

@@ -18,6 +18,7 @@ import { indentOf } from "../steps/text.js";
 import { codeProblem, replaceWithCode } from "./verify/code-edit.js";
 import { parseSpec } from "../steps/parse.js";
 import type { Step, TestInput } from "../steps/model.js";
+import type { StepEdit } from "./types.js";
 
 export interface StepRecorderOptions {
   /** The spec file, absolute or relative to the project folder */
@@ -45,7 +46,7 @@ export interface StepRecorderOptions {
 /** What `StepRecorder.restore` brings back */
 export interface Checkpoint {
   source: string;
-  removed: { step: Step; at: number }[];
+  edits: StepEdit[];
   later: Step[];
 }
 
@@ -87,8 +88,8 @@ export class StepRecorder {
   private steps: number;
   /** Steps the test has before the agent's: `undo` never goes below them. `goBack` lowers it */
   private start: number;
-  /** The person's steps the agent took out (`removeLater`), the last last, each with its place among `after` */
-  private removed: { step: Step; at: number }[] = [];
+  /** The person's steps the agent changed or took out, the last last; every write keeps their `index` true */
+  private edits: StepEdit[] = [];
   /** What the test declared before the agent wrote anything: `undo` leaves these */
   private readonly declared: Declared;
   public readonly testIndex: number;
@@ -158,6 +159,8 @@ export class StepRecorder {
    */
   public goBack(n: number): string | undefined {
     if (!this.continuing || this.fixing) return "only when continuing a test";
+    if (this.edits.length > 0)
+      return "only before you change or take out steps of the test";
     if (this.steps > this.start)
       return `undo your ${this.steps - this.start} steps first`;
     if (!Number.isInteger(n) || n < 1 || n > this.start)
@@ -187,46 +190,111 @@ export class StepRecorder {
   }
 
   /** Takes the person's step `n` (1-based), one after the agent's, out of the test; returns why not, or undefined */
-  public removeLater(n: number): string | undefined {
+  public removeLater(n: number, why: string): string | undefined {
     const found = this.removable(n);
     if ("problem" in found) return found.problem;
-    const { step } = found;
-    const at = n - 1 - this.steps;
-    const source = this.writer.write({ op: "remove", index: n - 1 });
-    this.later.splice(at, 1);
-    this.removed.push({ step, at });
-    this.options.onStep?.({ op: "remove", index: n - 1 }, undefined, source);
+    this.writeLater({ op: "remove", index: n - 1 });
+    this.later.splice(n - 1 - this.steps, 1);
+    this.edits.push({ kind: "removed", index: n - 1, before: found.step, why });
     return undefined;
   }
 
-  /** The person's steps the agent took out, in order */
-  public get removedSteps(): readonly Step[] {
-    return this.removed.map(({ step }) => step);
+  /**
+   * The person's step `n` (1-based) the agent's last step is to replace: the one right after it, which it may change;
+   * else why not
+   */
+  public changeable(
+    n: number,
+  ): { before: Step; after: Step } | { problem: string } {
+    if (this.steps === this.floor)
+      return { problem: "write the step that replaces it first" };
+    if (n !== this.steps + 1)
+      return {
+        problem: `step ${n} is not the one right after your last step; that is step ${this.steps + 1}`,
+      };
+    const found = this.removable(n);
+    if ("problem" in found) return found;
+    return { before: found.step, after: this.upToOwn()[this.steps - 1]! };
   }
 
-  /** The person's steps the agent took out go back where they were; the agent's own stay */
-  public putBackRemoved(): void {
-    for (const { step, at } of this.removed.reverse()) {
-      const source = this.writer.write({
-        op: "insert",
-        index: this.steps + at,
-        step,
-      });
-      this.later.splice(at, 0, step);
-      this.options.onStep?.(
-        { op: "insert", index: this.steps + at, step },
-        stepToSource(step),
-        source,
-      );
+  /** Takes the agent's last step out, as a replacement for the step after it that waits for a yes */
+  public holdLast(): void {
+    this.write({ op: "remove", index: this.steps - 1 });
+    this.normaliser = this.fresh();
+  }
+
+  /** Lets go of the step `holdLast` took out: the person kept theirs, and inputs only it declared go too */
+  public dropHeld(): void {
+    this.writer.rewrite((source) =>
+      pruneDeclared(source, this.testIndex, this.declared),
+    );
+  }
+
+  /**
+   * The step `holdLast` took out replaces the person's step after the agent's. The agent's next steps go after it, and
+   * `undo` stops there
+   */
+  public replaceNext(after: Step, why: string): void {
+    const before = this.later.shift()!;
+    this.writeLater({ op: "replace", index: this.steps, step: after });
+    this.edits.push({ kind: "changed", index: this.steps, before, after, why });
+    this.steps++;
+    this.normaliser = this.fresh();
+  }
+
+  /** The person's steps the agent changed or took out, in order */
+  public get changes(): readonly StepEdit[] {
+    return this.edits;
+  }
+
+  /** The person's steps the agent changed or took out go back as they were; the agent's own stay */
+  public putBackChanges(): void {
+    for (let edit = this.edits.pop(); edit; edit = this.edits.pop()) {
+      if (edit.kind === "changed") {
+        this.writeLater({
+          op: "replace",
+          index: edit.index,
+          step: edit.before,
+        });
+        continue;
+      }
+      this.writeLater({ op: "insert", index: edit.index, step: edit.before });
+      this.later.splice(edit.index - this.steps, 0, edit.before);
     }
-    this.removed = [];
+  }
+
+  /** `undo` never goes below this: the agent's first step, or the step after the last one it changed */
+  public get floor(): number {
+    return Math.max(
+      this.start,
+      ...this.edits.flatMap((e) => (e.kind === "changed" ? e.index + 1 : [])),
+    );
+  }
+
+  /** Keeps each edit's index true after `event` */
+  private shift(event: RecorderEvent): void {
+    if (event.op === "replace") return;
+    const by = event.op === "insert" ? 1 : -1;
+    this.edits = this.edits.map((edit) =>
+      edit.index > event.index ||
+      (edit.index === event.index && event.op === "insert")
+        ? { ...edit, index: edit.index + by }
+        : edit,
+    );
+  }
+
+  /** Writes an event among the person's steps after the agent's: the agent's own count stays */
+  private writeLater(event: RecorderEvent): void {
+    const source = this.writer.write(event);
+    this.shift(event);
+    this.options.onStep?.(event, codeOf(event), source);
   }
 
   /** The spec as it is now, with what `restore` needs to bring it back */
   public checkpoint(): Checkpoint {
     return {
       source: this.source,
-      removed: [...this.removed],
+      edits: [...this.edits],
       later: [...this.later],
     };
   }
@@ -287,9 +355,9 @@ export class StepRecorder {
   }
 
   /** Puts the spec back to a version of it from this run */
-  public restore({ source, removed, later }: Checkpoint): void {
+  public restore({ source, edits, later }: Checkpoint): void {
     const own = this.parsed().length - this.later.length;
-    this.removed = [...removed];
+    this.edits = [...edits];
     this.later = [...later];
     this.writer.rewrite(() => source);
     this.steps += this.parsed().length - this.later.length - own;
@@ -360,6 +428,7 @@ export class StepRecorder {
 
   private write(event: RecorderEvent): void {
     const source = this.writer.write(event);
+    this.shift(event);
     if (event.op === "insert") this.steps++;
     else if (event.op === "remove") this.steps--;
     this.options.onStep?.(event, codeOf(event), source);
@@ -375,7 +444,7 @@ export class StepRecorder {
   /** Takes out the last `count` steps (at most the ones written in this run), and the inputs and outputs only they
    * declared, and returns how many steps went */
   public undo(count: number): number {
-    const removed = Math.max(0, Math.min(count, this.steps - this.first));
+    const removed = Math.max(0, Math.min(count, this.steps - this.floor));
     for (let i = 0; i < removed; i++)
       this.write({ op: "remove", index: this.steps - 1 });
     if (removed > 0) {

@@ -250,7 +250,7 @@ export function startAgent<
         await kind.guard?.(page, steps, {
           options,
           ask: (question, choices, send) =>
-            controller.ask(question, choices, send),
+            controller.ask(question, choices, { send }),
           emit: (event) => controller.emit(event),
         });
         const verifier = kind.verifier?.(context, steps, options, {
@@ -261,32 +261,30 @@ export function startAgent<
           again: fixtures?.again,
           mayRun: async (question) =>
             (
-              await controller.ask(
-                question,
-                ["run", "not now"],
-                undefined,
-                true,
-              )
+              await controller.ask(question, ["run", "not now"], {
+                verify: true,
+              })
             )
               .trim()
               .toLowerCase() === "run",
-          approve: async (suggestion) =>
+          approve: async (code) =>
             (await controller.ask(
-              `Run the agent's code for step ${suggestion.step}?`,
+              `Run the agent's code for step ${code.step}?`,
               ["run", "don't run"],
-              undefined,
-              undefined,
-              suggestion,
+              { code },
             )) === "run",
-          approveRemoval: async (removal) =>
-            (await controller.ask(
-              `Take step ${removal.step} out of the test?`,
-              ["remove", "keep"],
-              undefined,
-              undefined,
-              undefined,
-              removal,
-            )) === "remove",
+          approveEdit: async (edit) =>
+            edit.after === undefined
+              ? (await controller.ask(
+                  `Remove step ${edit.step}?`,
+                  ["remove", "keep"],
+                  { remove: edit },
+                )) === "remove"
+              : (await controller.ask(
+                  `Change step ${edit.step}?`,
+                  ["change", "keep"],
+                  { change: edit },
+                )) === "change",
           browserName: prepared,
           environment: options.environment,
           signal: controller.signal,
@@ -380,6 +378,7 @@ export function startAgent<
         test: steps?.testName ?? "",
         steps: steps?.total ?? steps?.count ?? 0,
         ...(verdict && { verdict }),
+        ...(steps?.changes?.length && { edits: [...steps.changes] }),
         secrets: steps ? kind.secrets(steps) : [],
         tokens: tally.tokens,
       });
