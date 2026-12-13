@@ -53,3 +53,39 @@ test("test.use refuses a wrong option when it is written", () => {
     /use\(\): isMobile must be true or false/,
   );
 });
+
+test("a test's own use options are checked and kept on that test only", () => {
+  samuraiTest(
+    "located",
+    {
+      use: {
+        permissions: ["geolocation"],
+        geolocation: { latitude: 52.37, longitude: 4.9 },
+      },
+    },
+    noop,
+  );
+  samuraiTest("plain", noop);
+  const [located, plain] = registeredTests();
+  assert.deepEqual(located?.use, {
+    permissions: ["geolocation"],
+    geolocation: { latitude: 52.37, longitude: 4.9 },
+  });
+  assert.equal(plain?.use, undefined);
+  assert.deepEqual(useOf(located!.suite), []);
+});
+
+test("a test's own use options are refused when wrong, as test.use() refuses them", () => {
+  assert.throws(
+    () => samuraiTest("t", { use: { permissions: ["push"] } } as never, noop),
+    /use\(\): unknown permission "push"/,
+  );
+  assert.throws(
+    () => samuraiTest("t", { use: { viewport: null } } as never, noop),
+    /use\(\): unknown option "viewport"/,
+  );
+  assert.throws(
+    () => samuraiTest("t", { use: "dark" } as never, noop),
+    /use\(\): the options must be an object/,
+  );
+});

@@ -67,6 +67,34 @@ describe("the use layers of a test", () => {
     });
   });
 
+  it("the test's own use options come last: config < environment < group < test.use() < test options", async () => {
+    const own = (test: RegisteredTestCase, use: object) =>
+      ({ ...test, use }) as RegisteredTestCase;
+    await inEnvironment("staging", async () => {
+      const layered = testIn("checkout", {
+        locale: "es-ES",
+        permissions: ["camera"],
+      });
+      assert.deepEqual(await effectiveUse(layered), {
+        locale: "es-ES",
+        permissions: ["camera"],
+      });
+      assert.deepEqual(
+        await effectiveUse(
+          own(layered, {
+            permissions: ["geolocation"],
+            geolocation: { latitude: 52.37, longitude: 4.9 },
+          }),
+        ),
+        {
+          locale: "es-ES",
+          permissions: ["geolocation"],
+          geolocation: { latitude: 52.37, longitude: 4.9 },
+        },
+      );
+    });
+  });
+
   it("the browser's use carries no fixture keys", async () => {
     await inEnvironment("staging", async () => {
       assert.deepEqual(

@@ -21,8 +21,8 @@ export interface ResolvedFixtureUse {
 }
 
 /**
- * The fixtures a test gets from `use`: config, then the run's environment, then the group, then `test.use()`, a
- * later layer winning key by key. The environment's `false` is the exception: it wins over a `true` anywhere, so a
+ * The fixtures a test gets from `use`: config, then the run's environment, then the group, then `test.use()` and the
+ * test's own `use` option, a later layer winning key by key. The environment's `false` is the exception: it wins over a `true` anywhere, so a
  * fixture an environment turns off cannot be switched back on for it.
  */
 export async function effectiveFixtureUse(

@@ -78,6 +78,7 @@ interface TestExtras {
   inputs?: Record<string, string>;
   outputs?: string[];
   annotations?: TestAnnotation[];
+  use?: UseOptions;
   /** Registered with `test.fail("title", fn)` */
   expectedFail?: { description?: string };
 }
@@ -89,7 +90,7 @@ function add(
   modifier?: Modifier,
   extras: TestExtras = {},
 ): void {
-  const { reason, inputs, outputs, annotations, extension, expectedFail } =
+  const { reason, inputs, outputs, annotations, use, extension, expectedFail } =
     extras;
   const suite = currentSuite(file);
   const titlePath = [...titlesOf(suite), title];
@@ -105,6 +106,7 @@ function add(
     ...(inputs && { inputs }),
     ...(outputs && { outputs }),
     ...(annotations && { annotations }),
+    ...(use && { use }),
     ...(extension && { extension }),
     ...(expectedFail && { expectedFail }),
   });
@@ -125,12 +127,14 @@ function bodyAndOptions<F>(
   title: string,
   second: unknown,
   third: unknown,
+  extension?: FixtureLayers,
 ): {
   fn: F;
   reason?: string;
   inputs?: Record<string, string>;
   outputs?: string[];
   annotations?: TestAnnotation[];
+  use?: UseOptions;
 } {
   const [options, fn] =
     typeof second === "function"
@@ -148,7 +152,16 @@ function bodyAndOptions<F>(
     ...(options &&
       call.startsWith("test") &&
       validateTestAnnotations(call, options)),
+    ...(options?.use !== undefined &&
+      call.startsWith("test") && { use: ownUse(options.use, extension) }),
   };
+}
+
+/** The `use` of a test's options: checked as `test.use()` checks its options */
+function ownUse(options: UseOptions, extension?: FixtureLayers): UseOptions {
+  const checked = validateUseOptions(options);
+  checkTestFixtureUse(checked, extension);
+  return checked;
 }
 
 /** `test()` and `test.only()`: a reason only makes sense with skip and fixme */
@@ -163,6 +176,7 @@ function registering(
       title,
       second,
       third,
+      extension,
     );
     if (reason !== undefined)
       throw new Error(`${call}(): reason only applies to skip and fixme`);
@@ -190,6 +204,7 @@ function skipping(
         first,
         second,
         third,
+        extension,
       );
       // Frames: Error, callerFile, this function, the spec
       add(callerLocation(), first, fn, annotation, {
