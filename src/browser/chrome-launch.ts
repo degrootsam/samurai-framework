@@ -43,6 +43,25 @@ export const chromeFlags = ({
   ...(headless ? ["--headless=new", "--hide-scrollbars"] : []),
 ];
 
+/**
+ * Chrome's content settings for the permissions `use.permissions` names, all at "ask" (3), where Firefox starts too.
+ * The profile chromedriver starts allows geolocation by default, and Chrome then asks its network location service for
+ * the computer's real position; a test should only get a permission it was given, and only the location it set.
+ */
+const ASK = 3;
+const permissionPrefs = Object.fromEntries(
+  [
+    "geolocation",
+    "notifications",
+    "media_stream_camera",
+    "media_stream_mic",
+    "clipboard",
+  ].map((setting) => [
+    `profile.default_content_setting_values.${setting}`,
+    ASK,
+  ]),
+);
+
 /** The capabilities chromedriver gets: a classic session that also opens a BiDi socket */
 export const chromeCapabilities = (launch: ChromeLaunch) => ({
   capabilities: {
@@ -53,6 +72,7 @@ export const chromeCapabilities = (launch: ChromeLaunch) => ({
       "goog:chromeOptions": {
         binary: launch.executablePath,
         args: chromeFlags(launch),
+        prefs: permissionPrefs,
       },
     },
   },

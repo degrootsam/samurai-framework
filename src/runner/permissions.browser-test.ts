@@ -82,3 +82,33 @@ test("after", async ({ page }) => {
     assert.deepEqual(byName.after?.states, byName.before?.states);
   },
 );
+
+test(
+  "without use.permissions a page finds geolocation at prompt in every browser, and no real position",
+  LONG,
+  async () => {
+    const { dir, json } = project(
+      `
+test("nothing ticked", async ({ page }) => {
+  await page.navigateTo(process.env.PERMISSION_A + "/");
+  logJSON(await page.evaluate(\`async () => ({
+    state: await window.asked,
+    // getCurrentPosition's own timeout only starts once the permission is given
+    position: await Promise.race([
+      new Promise((resolve) => navigator.geolocation.getCurrentPosition(
+        () => resolve("a position"),
+        (e) => resolve("error " + e.code))),
+      new Promise((resolve) => setTimeout(() => resolve("no answer"), 2000)),
+    ]),
+  })\`));
+});
+`,
+      { baseURL: process.env.PERMISSION_A },
+    );
+    passed(await run(dir, 9703));
+    const [seen] = json();
+    assert.equal(seen?.state, "prompt");
+    // Chrome turns the prompt nobody answers down at once, Firefox leaves it open until the timeout
+    assert.notEqual(seen?.position, "a position");
+  },
+);
