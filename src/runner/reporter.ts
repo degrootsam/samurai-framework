@@ -73,6 +73,8 @@ export interface ReporterOptions {
   shard?: Shard;
   /** Called with every event, in order. A throwing listener is ignored */
   onEvent?: (event: RunEvent) => void;
+  /** Whether a test is in quarantine: its failure is marked `quarantined` and does not fail the run */
+  quarantined?: (test: RegisteredTestCase) => boolean;
 }
 
 /** Results are keyed by file, full title, browser and group, so equal titles in different files or describe blocks, and the same test in two browsers or for two groups, stay apart */
@@ -142,6 +144,7 @@ export default class TestReporter implements TestSink {
   private output: string | false;
   private listener: ((event: RunEvent) => void) | undefined;
   private shard: Shard | undefined;
+  private quarantined: (test: RegisteredTestCase) => boolean;
   /** Keys of the run's tests in the order the report lists them; unset: the order they started in */
   private order: string[] | undefined;
 
@@ -152,6 +155,14 @@ export default class TestReporter implements TestSink {
       options.output ?? path.join(projectDir(), "result/report.json");
     this.listener = options.onEvent;
     this.shard = options.shard;
+    this.quarantined = options.quarantined ?? (() => false);
+  }
+
+  /** A failed result of a quarantined test, marked so; any other result as it is */
+  private marked(test: RegisteredTestCase, result: TestResult): TestResult {
+    return result.status === "failed" && this.quarantined(test)
+      ? { ...result, quarantined: true }
+      : result;
   }
 
   private emit(event: RunEvent): void {
@@ -213,7 +224,10 @@ export default class TestReporter implements TestSink {
       ...(this.shard && { shard: this.shard }),
       tests,
       status: tests.every(
-        (r: TestResult) => r.status === "success" || r.status === "skipped",
+        (r: TestResult) =>
+          r.status === "success" ||
+          r.status === "skipped" ||
+          (r.status === "failed" && r.quarantined === true),
       )
         ? "success"
         : "failed",
@@ -292,10 +306,10 @@ export default class TestReporter implements TestSink {
   ) {
     const key = keyOf(test, browser);
     const started = this.testResults.get(key);
-    const ended = {
+    const ended = this.marked(test, {
       ...result,
       ...(started && { startTime: started.startTime }),
-    } as TestResult;
+    } as TestResult);
     this.testResults.set(key, ended);
     this.emit({
       type: "test-end",
@@ -321,28 +335,31 @@ export default class TestReporter implements TestSink {
       `${key}-finish`,
     ).duration;
 
-    const result = maskDeep({
-      ...(this.testResults.get(key) as PartialTestResult),
-      duration,
-      status: error ? "failed" : "success",
-      ...(error ? error : undefined),
-      ...(extras?.logs && { logs: extras.logs }),
-      ...(extras?.logsDropped && { logsDropped: extras.logsDropped }),
-      ...(extras?.screenshots?.length && { screenshots: extras.screenshots }),
-      ...(extras?.fallbacks && { fallbacks: extras.fallbacks }),
-      ...(error && extras?.evidence && { evidence: extras.evidence }),
-      ...(extras?.inputs && { inputs: extras.inputs }),
-      ...(extras?.outputs && { outputs: extras.outputs }),
-      ...(extras?.attachments && { attachments: extras.attachments }),
-      ...(extras?.annotations && { annotations: extras.annotations }),
-      ...(extras?.steps && { steps: extras.steps }),
-      ...(extras?.fixtures?.length && { fixtures: extras.fixtures }),
-      ...(extras?.retry && { retry: extras.retry }),
-      ...(extras?.flaky && { flaky: true }),
-      ...(extras?.previousAttempts?.length && {
-        previousAttempts: extras.previousAttempts,
-      }),
-    } as TestResult);
+    const result = this.marked(
+      test,
+      maskDeep({
+        ...(this.testResults.get(key) as PartialTestResult),
+        duration,
+        status: error ? "failed" : "success",
+        ...(error ? error : undefined),
+        ...(extras?.logs && { logs: extras.logs }),
+        ...(extras?.logsDropped && { logsDropped: extras.logsDropped }),
+        ...(extras?.screenshots?.length && { screenshots: extras.screenshots }),
+        ...(extras?.fallbacks && { fallbacks: extras.fallbacks }),
+        ...(error && extras?.evidence && { evidence: extras.evidence }),
+        ...(extras?.inputs && { inputs: extras.inputs }),
+        ...(extras?.outputs && { outputs: extras.outputs }),
+        ...(extras?.attachments && { attachments: extras.attachments }),
+        ...(extras?.annotations && { annotations: extras.annotations }),
+        ...(extras?.steps && { steps: extras.steps }),
+        ...(extras?.fixtures?.length && { fixtures: extras.fixtures }),
+        ...(extras?.retry && { retry: extras.retry }),
+        ...(extras?.flaky && { flaky: true }),
+        ...(extras?.previousAttempts?.length && {
+          previousAttempts: extras.previousAttempts,
+        }),
+      } as TestResult),
+    );
     this.testResults.set(key, result);
     this.emit({
       type: "test-end",

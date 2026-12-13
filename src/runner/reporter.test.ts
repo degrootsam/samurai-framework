@@ -292,3 +292,57 @@ test("a result lists the test's inputs and outputs when there are any", async ()
     !("inputs" in summary.tests[1]) && !("outputs" in summary.tests[1]),
   );
 });
+
+test("a failure of a quarantined test is marked and does not fail the run; its pass is a plain pass", async () => {
+  const held = testCase("a.spec.ts", "held");
+  const fine = testCase("a.spec.ts", "fine");
+  const remote = testCase("b.spec.ts", "remote");
+  const summary = await report(
+    (reporter) => {
+      reporter.onTestStart(held, "firefox");
+      reporter.onTestEnd(held, "firefox", { message: "boom", type: "error" });
+      reporter.onTestStart(fine, "firefox");
+      reporter.onTestEnd(fine, "firefox");
+      reporter.onTestStart(remote, "firefox");
+      reporter.onRemoteEnd(remote, "firefox", {
+        name: "remote",
+        file: "b.spec.ts",
+        browser: "firefox",
+        startTime: 0,
+        status: "failed",
+        duration: 1,
+        message: "boom",
+        type: "error",
+      });
+    },
+    { quarantined: () => true },
+  );
+  assert.equal(summary.status, "success");
+  assert.deepEqual(
+    summary.tests.map((t: { name: string; quarantined?: true }) => [
+      t.name,
+      t.quarantined,
+    ]),
+    [
+      ["held", true],
+      ["fine", undefined],
+      ["remote", true],
+    ],
+  );
+});
+
+test("a failure of a test that is not quarantined still fails a run with quarantined failures", async () => {
+  const held = testCase("a.spec.ts", "held");
+  const broken = testCase("a.spec.ts", "broken");
+  const summary = await report(
+    (reporter) => {
+      reporter.onTestStart(held, "firefox");
+      reporter.onTestEnd(held, "firefox", { message: "boom", type: "error" });
+      reporter.onTestStart(broken, "firefox");
+      reporter.onTestEnd(broken, "firefox", { message: "boom", type: "error" });
+    },
+    { quarantined: (test) => test.name === "held" },
+  );
+  assert.equal(summary.status, "failed");
+  assert.equal(summary.tests[1].quarantined, undefined);
+});

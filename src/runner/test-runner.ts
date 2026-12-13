@@ -26,6 +26,7 @@ import {
   type PooledRunner,
 } from "./pooled-run.js";
 import { allHookFixtures } from "./fixtures.js";
+import { quarantineCheck, readQuarantine } from "./quarantine.js";
 import { runOneTest } from "./run-test.js";
 import { staticSkip } from "./skip.js";
 import {
@@ -169,12 +170,20 @@ export default class TestRunner {
     );
     const runsIn = (test: RegisteredTestCase, browser: SupportedBrowser) =>
       browsersOf(test).includes(browser);
+    // A bad quarantine file is an error before any browser starts
+    const quarantined =
+      this.options.quarantine === false
+        ? new Set<string>()
+        : await readQuarantine(projectDir());
     const reporter = new TestReporter({
       environment: this.run.settings.environment,
       browsers,
       output: runOutput(this.options, projectDir()).report,
       ...(shard && { shard }),
       ...(onEvent && { onEvent }),
+      ...(quarantined.size > 0 && {
+        quarantined: quarantineCheck(quarantined, loaded.srcDir),
+      }),
     });
 
     // How the run goes is settled first: a bad `workers` is an error before any browser starts

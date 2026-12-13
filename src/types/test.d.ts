@@ -313,6 +313,8 @@ interface TestResultSuccess extends TestResultIdentity, TestRetries {
 interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   status: "failed";
   duration: number;
+  /** The test is in the project's quarantine (`samurai.quarantine.json`): its failure does not fail the run */
+  quarantined?: true;
   /** The steps whose locator matched nothing, so that a fallback found their element; absent when there are none */
   fallbacks?: TestFallbackEntry[];
   /** What the page looked like; absent unless the run keeps it */
@@ -421,7 +423,7 @@ export interface TestError {
 export type TestSummary = TestSummarySuccess | TestSummaryFailed;
 
 interface TestSummarySuccess extends TestSummaryBase {
-  /** No test failed (skipped tests do not count as failed) */
+  /** No test failed (skipped tests, and failures of quarantined tests, do not count as failed) */
   status: "success";
 }
 

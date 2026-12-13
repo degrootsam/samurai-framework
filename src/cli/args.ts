@@ -30,6 +30,8 @@ export interface RunnerFlags {
   workers?: string;
   /** `--retries`: a whole number from 0, as typed */
   retries?: string;
+  /** `--no-quarantine`: failures of quarantined tests fail the run */
+  quarantine?: false;
   /** `--shard=current/total`, parsed */
   shard?: Shard;
   grep?: string;
@@ -40,7 +42,7 @@ export interface RunnerFlags {
   browsers?: SupportedBrowser[];
 }
 
-/** Reads `--headless`, `--port <n>`, `--workers <n|n%>`, `--retries <n>`, `--shard <current/total>`, `--grep <text>`, `--group <name>`, `--file <spec>` and `--browser <name>` (all three repeatable) from `argv`, or from values that were parsed already */
+/** Reads `--headless`, `--port <n>`, `--workers <n|n%>`, `--retries <n>`, `--no-quarantine`, `--shard <current/total>`, `--grep <text>`, `--group <name>`, `--file <spec>` and `--browser <name>` (all three repeatable) from `argv`, or from values that were parsed already */
 export function parseRunnerFlags(
   source: string[] | CommandValues,
 ): RunnerFlags {
@@ -64,6 +66,7 @@ export function parseRunnerFlags(
     parseRetries(values.retries, "--retries");
     flags.retries = values.retries;
   }
+  if (values["no-quarantine"]) flags.quarantine = false;
   if (values.shard !== undefined)
     flags.shard = parseShard(values.shard, "--shard");
   if (values.grep !== undefined) flags.grep = values.grep;

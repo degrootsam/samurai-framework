@@ -41,6 +41,12 @@ export interface RunnerOptions {
    * here, and its own default for a name missing here
    */
   inputs?: Record<string, string>;
+  /**
+   * Respects the project's `samurai.quarantine.json`: a quarantined test still runs, and its failure is marked
+   * `quarantined` and does not fail the run. `false` treats every test as a normal one (the command line's
+   * `--no-quarantine`). @default true
+   */
+  quarantine?: boolean;
   /** Run the browser without a window. @default false */
   headless?: boolean;
   /** Remote debugging port of the browser. @default DEFAULT_PORT (9223) */

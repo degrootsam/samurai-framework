@@ -2,7 +2,7 @@ import { after, afterEach } from "node:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import TestReporter from "../runner/reporter.js";
+import TestReporter, { type ReporterOptions } from "../runner/reporter.js";
 import { resetSecrets } from "../config/mask.js";
 import type { RegisteredTestCase } from "../types/test.js";
 import { newSuite } from "../runner/suite.js";
@@ -24,12 +24,16 @@ export function testCase(file: string, name: string): RegisteredTestCase {
   };
 }
 
-export async function report(run: (reporter: TestReporter) => void) {
+export async function report(
+  run: (reporter: TestReporter) => void,
+  options: Pick<ReporterOptions, "quarantined"> = {},
+) {
   const output = path.join(dir, `${Math.random()}.json`);
   const reporter = new TestReporter({
     environment: "staging",
     browsers: ["firefox"],
     output,
+    ...options,
   });
   reporter.onStart(0);
   run(reporter);

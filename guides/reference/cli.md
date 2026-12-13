@@ -64,6 +64,7 @@ The words after `run` pick spec files: each is the path of a file, or a part of 
 | `--port <n>`                  | The browser's debugging port (default 9223); with workers, worker `n` of the run uses port + `n`                                                                                                                                                                                                             |
 | `-w`, `--workers <n\|n%>`     | Tests that run at the same time: a number from 1 or a share of the CPUs like `50%`. Default: `SAMURAI_WORKERS`, else the config's `workers`, else half the CPUs                                                                                                                                              |
 | `--retries <n>`               | Run a failing test again up to `n` times, each with a fresh browser. Default: `SAMURAI_RETRIES`, else the config's `retries`, else 0                                                                                                                                                                         |
+| `--no-quarantine`             | Let failures of the tests in `samurai.quarantine.json` fail the run; see [Quarantine](/framework/run-tests/parallel/#quarantine)                                                                                                                                                                             |
 | `--shard <current/total>`     | Run one slice of the selected tests, to split a run over machines: `--shard=2/4` is the second of four. Whole files and serial blocks stay together; see [Sharding](/framework/run-tests/parallel/#sharding)                                                                                                 |
 | `--json`                      | JSON lines on stdout instead of the human output (below)                                                                                                                                                                                                                                                     |
 | `--no-input`                  | Never ask a question; see [Questions](#questions)                                                                                                                                                                                                                                                            |
@@ -105,6 +106,14 @@ Running 3 tests against staging
   ✖ Checkout > rejects an expired coupon (1.5s, failed after 2 retries)
 
 1 failed, 2 passed (1 flaky) (9.4s)
+```
+
+A failure of a test in quarantine ([Quarantine](/framework/run-tests/parallel/#quarantine)) is marked and counted apart; it does not fail the run:
+
+```text
+  ✖ Checkout > pays (1.5s) (quarantined)
+
+1 quarantined failure, 2 passed (8.1s)
 ```
 
 `--retries` must be a whole number from 0; anything else is exit code 2 (`--retries must be a whole number from 0, got "abc"`). A value that starts with `-` needs the `=`, as in `--retries=-1`. See [Retries](/framework/run-tests/parallel/#retries).

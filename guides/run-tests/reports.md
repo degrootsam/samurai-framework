@@ -166,6 +166,10 @@ A test that failed every attempt (`retries: 2`) is `failed`, with the last attem
 - Screenshots of the first attempt are in the test's folder; those of attempt n are in a `retry-<n>` folder inside it (see [Screenshots](#screenshots)). The result lists the last attempt's.
 - The console marks a retried test: `✔ pays (2.1s, passed on retry 2)`, `✖ pays (1.5s, failed after 2 retries)`, and the summary counts flaky tests inside the passed: `5 passed (1 flaky)`.
 
+### Quarantined tests
+
+A failed result of a test in the project's quarantine ([Quarantine](/framework/run-tests/parallel/#quarantine)) has `"quarantined": true` next to its error fields. The run `status` stays `"success"` when every failed test is quarantined. A quarantined test that passes has no `quarantined` field.
+
 ## Events
 
 A run reports what happens as events (`--json` prints them, `onEvent` receives them, see [Command line](/framework/reference/cli/#--json) and [Embedding in your own app](/framework/reference/embedding/)). With more than one browser the numbers and the labels change:

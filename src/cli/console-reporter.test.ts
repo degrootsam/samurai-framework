@@ -165,3 +165,25 @@ test("a shard says which slice it runs, and an empty shard says so", () => {
   assert.match(out, /Running 0 tests \(shard 3\/3\) against staging/);
   assert.match(out, /Shard 3\/3 has no tests to run/);
 });
+
+test("a quarantined failure is marked and counted apart from the failures", () => {
+  const out = print(
+    [
+      { ...identity, name: "pays", status: "success", duration: 1200 },
+      {
+        ...identity,
+        name: "held",
+        status: "failed",
+        duration: 800,
+        message: "boom",
+        type: "error",
+        quarantined: true,
+      },
+    ],
+    "success",
+  );
+  assert.match(out, /✖ held \(0\.8s\) \(quarantined\)/);
+  assert.match(out, /\nheld \(quarantined\)\n {4}boom/);
+  assert.match(out, /\n1 quarantined failure, 1 passed \(1\.0s\)/);
+  assert.doesNotMatch(out, /failed/);
+});

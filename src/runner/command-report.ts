@@ -21,6 +21,8 @@ interface ReportedTest {
   retry?: number;
   /** It passed after a failed attempt */
   flaky?: true;
+  /** It failed, and it is in the project's quarantine (`samurai.quarantine.json`): the run does not fail for it */
+  quarantined?: true;
   error?: {
     message: string;
     type: string;
@@ -47,7 +49,10 @@ interface ReportedTest {
 export interface RunReport {
   status: "passed" | "failed";
   passed: number;
+  /** Failures that fail the run: the quarantined ones are counted apart */
   failed: number;
+  /** Failures of quarantined tests; absent when there are none */
+  quarantined?: number;
   skipped: number;
   durationMs: number;
   tests: ReportedTest[];
@@ -169,6 +174,7 @@ function reported(
     ...(typeof duration === "number" && { durationMs: duration }),
     ...(typeof retry === "number" && { retry }),
     ...(result["flaky"] === true && { flaky: true as const }),
+    ...(result["quarantined"] === true && { quarantined: true as const }),
     ...(status === "failed" && {
       error: {
         message: String(result["message"] ?? ""),
@@ -208,11 +214,13 @@ export function runReport(
     event.type === "test-end" ? [reported(event, projectDir)] : [],
   );
   const count = (status: string) =>
-    tests.filter((test) => test.status === status).length;
+    tests.filter((test) => test.status === status && !test.quarantined).length;
+  const quarantined = tests.filter((test) => test.quarantined).length;
   return {
     status: end.summary.status === "success" ? "passed" : "failed",
     passed: count("passed"),
     failed: count("failed"),
+    ...(quarantined > 0 && { quarantined }),
     skipped: count("skipped"),
     durationMs: end.summary.duration,
     tests: withPages(tests, projectDir, read),

@@ -114,6 +114,34 @@ test.fixme("broken", { reason: "flaky on CI" }, async () => {});`,
     }
   });
 
+  it("exits 2 for a quarantine file that is not valid, naming it; --no-quarantine does not read it", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "samurai-cli-quarantine-"));
+    writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
+    writeFileSync(
+      path.join(dir, "samurai.config.ts"),
+      'export default { srcDir: "./specs" };',
+    );
+    writeFileSync(path.join(dir, "samurai.quarantine.json"), "{ tests: [");
+    mkdirSync(path.join(dir, "specs"));
+    writeFileSync(
+      path.join(dir, "specs/a.spec.ts"),
+      `import { test } from ${JSON.stringify(path.resolve("src/api.ts"))};
+test.skip("later", async () => {});`,
+    );
+    const previous = process.cwd();
+    process.chdir(dir);
+    try {
+      const bad = io();
+      assert.equal(await main(["run"], bad.target), 2);
+      assert.match(bad.err(), /samurai\.quarantine\.json: not valid JSON/);
+
+      const ignored = io();
+      assert.equal(await main(["run", "--no-quarantine"], ignored.target), 0);
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
   it("record always opens a window: CI and use.headless do not change that, and --headless is refused", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "samurai-cli-"));
     // The project asks for headless everywhere, and CI is set: a recording still gets a window

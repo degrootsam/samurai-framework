@@ -157,6 +157,38 @@ describe("run report", () => {
     assert.ok(tests[3]!.page!.textFile);
   });
 
+  it("counts quarantined failures apart and marks them; the verdict is the run's", () => {
+    const run = [
+      line({
+        type: "test-end",
+        name: "held",
+        file: "/p/a.spec.ts",
+        browser: "firefox",
+        result: {
+          name: "held",
+          status: "failed",
+          duration: 5,
+          message: "boom",
+          type: "error",
+          quarantined: true,
+        },
+      }),
+      line({
+        type: "run-end",
+        summary: { status: "success", duration: 9, tests: [] },
+      }),
+    ].join("\n");
+    const report = runReport(run, "/p")!;
+    assert.equal(report.status, "passed");
+    assert.deepEqual(
+      [report.passed, report.failed, report.quarantined],
+      [0, 0, 1],
+    );
+    assert.equal(report.tests[0]!.quarantined, true);
+    assert.equal(report.tests[0]!.error?.message, "boom");
+    assert.equal(runReport(RUN, "/p")!.quarantined, undefined);
+  });
+
   it("is undefined for a run that never ended", () => {
     assert.equal(runReport("not json\n", "/p"), undefined);
   });

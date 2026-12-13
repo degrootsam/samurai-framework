@@ -106,3 +106,30 @@ npx samurai run --retries 2    # a failing test gets up to three runs in all
 Retries hide a test that is unreliable, they do not fix it: treat a flaky result as a bug to look at.
 
 The first that is set wins: `--retries`, then `SAMURAI_RETRIES`, then `retries` in the config, then 0. There is no `retries` per group.
+
+## Quarantine
+
+A test that fails now and then, and that you cannot fix today, can be put in quarantine: it still runs and is still reported, but its failure does not fail the run. List it in `samurai.quarantine.json` next to `samurai.config.ts`, and commit the file with your tests:
+
+```json
+{
+  "tests": [
+    {
+      "id": "checkout.spec.ts::Checkout > pays",
+      "since": "2026-12-14",
+      "note": "times out on staging, see issue 42"
+    }
+  ]
+}
+```
+
+- **`id`** is the test's id: its spec file relative to `srcDir`, `::`, and its full name (`describe` titles and the test title joined with `>`). `samurai list --json` prints it. An id that matches no test does nothing.
+- **`since`** (when it was put in quarantine) and **`note`** (why) are optional and only for people: the run does not read them.
+- **A quarantined test that fails** has `quarantined: true` in its result, and the run `status` stays `"success"` when every failure is quarantined, so the exit code is 0. The console marks it, `✖ Checkout > pays (1.5s) (quarantined)`, prints its error like any failure, and counts it apart: `1 quarantined failure, 5 passed`.
+- **A quarantined test that passes** is a plain pass. Take it out of the file once it is fixed.
+- **Retries** still apply: a quarantined test is run again first, and only its last attempt counts.
+- **`--no-quarantine`** ignores the file for one run, so every failure counts (`runTests({ quarantine: false })` from code). Without a file every test counts.
+- A file that is not valid is a configuration error before any browser starts (exit code 2), naming the file: `samurai.quarantine.json: not valid JSON (...)`, or `samurai.quarantine.json: tests[0].id must be the test's id, ...`.
+- [Flows](/framework/run-tests/flows/) respect the file too: a node whose only failures are quarantined passes.
+
+Quarantine hides a failure, it does not fix it: keep the list short and look at what is in it.

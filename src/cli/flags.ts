@@ -52,6 +52,11 @@ export const FLAGS = {
     kind: "value",
     help: "run a failing test again up to n times (or SAMURAI_RETRIES; default 0)",
   },
+  "no-quarantine": {
+    usage: "--no-quarantine",
+    kind: "switch",
+    help: "let failures of the tests in samurai.quarantine.json fail the run",
+  },
   shard: {
     usage: "--shard <current/total>",
     kind: "value",

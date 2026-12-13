@@ -137,6 +137,13 @@ describe("parseRunnerFlags", () => {
       );
   });
 
+  test("reads --no-quarantine as quarantine: false", () => {
+    assert.deepEqual(parseRunnerFlags(["--no-quarantine"]), {
+      quarantine: false,
+    });
+    assert.deepEqual(parseRunnerFlags([]), {});
+  });
+
   test("rejects a port that is not a port number", () => {
     assert.throws(() => parseRunnerFlags(["--port", "0"]), /--port/);
     assert.throws(() => parseRunnerFlags(["--port", "abc"]), /--port/);

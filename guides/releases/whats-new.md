@@ -5,6 +5,10 @@ description: "What each release added"
 
 What each release added. A release that changes something you have to act on is also in [Upgrade notes](/framework/releases/upgrade-notes/). Every change is in the [changelog](https://github.com/degrootsam/samurai-framework/blob/main/CHANGELOG.md).
 
+## 0.24
+
+- **Quarantine:** list a test that fails now and then in `samurai.quarantine.json`; it still runs, and its failure does not fail the run. See [Quarantine](/framework/run-tests/parallel/#quarantine).
+
 ## 0.23
 
 - The package is now `@revektory/samurai-framework`, and `samurai migrate` moves a project to the new name.

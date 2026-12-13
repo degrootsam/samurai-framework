@@ -16,6 +16,10 @@ function retried(result: TestResult): string | undefined {
   return `failed after ${result.retry} ${result.retry === 1 ? "retry" : "retries"}`;
 }
 
+/** A failed result of a test in the project's quarantine: it does not fail the run */
+const quarantined = (result: TestResult) =>
+  "quarantined" in result && result.quarantined === true;
+
 /** Prints a run for a person: one line per test as it ends, then every failure in full and a count */
 export class ConsoleReporter {
   private readonly write: (text: string) => void;
@@ -64,7 +68,7 @@ export class ConsoleReporter {
       );
     return result.status === "success"
       ? `${this.paint(32, "✔")} ${name}${this.tag(browser)}${took}`
-      : `${this.paint(31, "✖")} ${name}${this.tag(browser)}${took}`;
+      : `${this.paint(31, "✖")} ${name}${this.tag(browser)}${took}${quarantined(result) ? ` ${this.paint(33, "(quarantined)")}` : ""}`;
   }
 
   private summary(summary: TestSummary): void {
@@ -75,14 +79,14 @@ export class ConsoleReporter {
       return;
     }
     const skipped = summary.tests.filter((test) => test.status === "skipped");
-    const failed = summary.tests.filter(
+    const notPassed = summary.tests.filter(
       (test) => test.status !== "success" && test.status !== "skipped",
     );
-    for (const test of failed) {
+    for (const test of notPassed) {
       if (!("name" in test)) continue;
       const message = "message" in test ? test.message : "did not finish";
       this.write(
-        `\n${this.paint(31, `${test.name}`)}${"browser" in test ? this.tag(test.browser) : ""}\n`,
+        `\n${this.paint(31, `${test.name}`)}${"browser" in test ? this.tag(test.browser) : ""}${quarantined(test) ? ` ${this.paint(33, "(quarantined)")}` : ""}\n`,
       );
       this.write(
         `${message
@@ -92,12 +96,19 @@ export class ConsoleReporter {
       );
       if ("file" in test) this.write(`    ${this.paint(90, test.file)}\n`);
     }
-    const passed = summary.tests.length - failed.length - skipped.length;
+    const held = notPassed.filter(quarantined).length;
+    const failed = notPassed.length - held;
+    const passed = summary.tests.length - notPassed.length - skipped.length;
     const flaky = summary.tests.filter(
       (test) => "flaky" in test && test.flaky,
     ).length;
     const parts = [
-      failed.length > 0 && this.paint(31, `${failed.length} failed`),
+      failed > 0 && this.paint(31, `${failed} failed`),
+      held > 0 &&
+        this.paint(
+          33,
+          `${held} quarantined ${held === 1 ? "failure" : "failures"}`,
+        ),
       this.paint(32, `${passed} passed${flaky > 0 ? ` (${flaky} flaky)` : ""}`),
       skipped.length > 0 && this.paint(90, `${skipped.length} skipped`),
     ].filter(Boolean);

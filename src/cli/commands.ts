@@ -53,11 +53,11 @@ export const COMMANDS = {
   run: {
     summary: "run the tests (the default command)",
     usage: "[file...] [options]",
-    flags: [...SELECT, ...RUN, "shard", "json", "no-input"],
+    flags: [...SELECT, ...RUN, "no-quarantine", "shard", "json", "no-input"],
     help: { json: "one JSON event per line" },
     notes: `A file is a part of a spec file’s path: "samurai run login" runs tests/login.spec.ts.
 
-Exit code: 0 when no test failed, 1 when one did, 2 for a usage or configuration error.`,
+Exit code: 0 when no test failed, 1 when one did, 2 for a usage or configuration error. A failure of a test in samurai.quarantine.json does not count.`,
   },
   list: {
     summary: "list the tests without running them",
