@@ -160,6 +160,7 @@ On the command line: `samurai generate "Add the payment" --file tests/shop.spec.
 1. The browser opens, and steps `0..continueAt-1` are **replayed** on the live page, in order, without the model. Each one is reported as `{ type: "replay", n, total, text }`; nothing is written for it, the steps are already in the file.
 2. The agent then runs as usual, and its steps are written at index `continueAt`. The test's later steps stay where they are, after the new ones, and `undo` only removes steps the agent wrote.
 3. The first message tells the model what was replayed and which steps follow the new ones (their statements, with secrets as names only), so it does not repeat what they cover.
+4. With `verify` and `earlierSteps: true`, the agent may also reach the steps around that point. `goBack` (while it has written nothing) plays the steps before an earlier step again, and its steps then go in before that step, with that step and the rest after them; it never goes back over a `custom` step. `removeStep` takes one of the test's steps after the agent's out of it, never a check, an output, a screenshot or code. A step it took out is put back where it was unless the run ends with the test `passed` or `not-run`. A move is reported as `{ type: "continue-at", at }`, a step taken out as a `step` event that removes it.
 
 `continueAt` is between 0 (nothing replayed, new steps go first) and the number of steps in the test; anything else, or no `test`, or `create` together with it, is refused before the browser opens. What the replay does:
 

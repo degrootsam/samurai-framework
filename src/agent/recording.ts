@@ -42,6 +42,13 @@ export interface StepRecorderOptions {
   ) => void;
 }
 
+/** What `StepRecorder.restore` brings back */
+export interface Checkpoint {
+  source: string;
+  removed: { step: Step; at: number }[];
+  later: Step[];
+}
+
 /** The steps that say what the application should do, or are not steps the agent can write */
 const NOT_FIXABLE: readonly Step["kind"][] = [
   "expect",
@@ -78,8 +85,10 @@ export class StepRecorder {
   private normaliser: Normaliser;
   private readonly writer: SpecWriter;
   private steps: number;
-  /** Steps the test had before the agent wrote any: `undo` never goes below them */
-  public readonly first: number;
+  /** Steps the test has before the agent's: `undo` never goes below them. `goBack` lowers it */
+  private start: number;
+  /** The person's steps the agent took out (`removeLater`), the last last, each with its place among `after` */
+  private removed: { step: Step; at: number }[] = [];
   /** What the test declared before the agent wrote anything: `undo` leaves these */
   private readonly declared: Declared;
   public readonly testIndex: number;
@@ -87,9 +96,9 @@ export class StepRecorder {
   public readonly testName: string;
   public readonly file: string;
   /** The test's steps before the index the agent writes at, in order: what continue mode replays */
-  public readonly before: readonly Step[];
+  private earlier: readonly Step[];
   /** The test's steps from that index on, which stay after the agent's */
-  public readonly after: readonly Step[];
+  private later: Step[];
   /** The agent continues an existing test: `before` was replayed, `after` stays behind its steps */
   public readonly continuing: boolean;
   /** The step at that index, when the agent is to repair it */
@@ -109,10 +118,10 @@ export class StepRecorder {
     });
     const test = parseSpec(spec.source)[spec.testIndex]!;
     const written = test.steps.map(({ step }) => step);
-    this.before = written.slice(0, spec.at);
+    this.earlier = written.slice(0, spec.at);
     this.fixing = options.fix ? fixable(written[spec.at], spec.at) : undefined;
     this.original = spec.source;
-    this.after = written.slice(spec.at + (this.fixing ? 1 : 0));
+    this.later = written.slice(spec.at + (this.fixing ? 1 : 0));
     this.inputs = test.inputs ?? [];
     this.fixtureNames = test.fixtures?.names ?? [];
     this.continuing = options.at !== undefined;
@@ -126,8 +135,88 @@ export class StepRecorder {
         linkPlan(source, spec.testIndex, planFile),
       );
     this.steps = spec.at;
-    this.first = spec.at;
+    this.start = spec.at;
     this.normaliser = this.fresh();
+  }
+
+  /** Steps the test had before the agent's own: `undo` never goes below them */
+  public get first(): number {
+    return this.start;
+  }
+
+  public get before(): readonly Step[] {
+    return this.earlier;
+  }
+
+  public get after(): readonly Step[] {
+    return this.later;
+  }
+
+  /**
+   * Continue mode: the agent writes its steps before step `n` (1-based) of the person's from now on, and the person's
+   * steps from `n` on stay after them. Only while it has written none; returns why not, or undefined
+   */
+  public goBack(n: number): string | undefined {
+    if (!this.continuing || this.fixing) return "only when continuing a test";
+    if (this.steps > this.start)
+      return `undo your ${this.steps - this.start} steps first`;
+    if (!Number.isInteger(n) || n < 1 || n > this.start)
+      return `step ${n} is not one before yours; those are 1 to ${this.start}`;
+    const code = this.earlier.findIndex(({ kind }) => kind === "custom");
+    if (code >= 0)
+      return `step ${code + 1} is custom code, which cannot be replayed`;
+    this.later = [...this.earlier.slice(n - 1), ...this.later];
+    this.earlier = this.earlier.slice(0, n - 1);
+    this.start = this.steps = n - 1;
+    this.normaliser = this.fresh();
+    return undefined;
+  }
+
+  /** Takes the person's step `n` (1-based), one after the agent's, out of the test; returns why not, or undefined */
+  public removeLater(n: number): string | undefined {
+    const at = n - 1 - this.steps;
+    const step = this.later[at];
+    if (!this.continuing || this.fixing || !step)
+      return `step ${n} is not one of yours after the agent's; those are ${this.steps + 1} to ${this.steps + this.later.length}`;
+    if (NOT_FIXABLE.includes(step.kind) || step.kind === "custom")
+      return `step ${n} (${stepToSource(step)}) is not one the agent may take out: checks, outputs, screenshots and code stay`;
+    const source = this.writer.write({ op: "remove", index: n - 1 });
+    this.later.splice(at, 1);
+    this.removed.push({ step, at });
+    this.options.onStep?.({ op: "remove", index: n - 1 }, undefined, source);
+    return undefined;
+  }
+
+  /** The person's steps the agent took out, in order */
+  public get removedSteps(): readonly Step[] {
+    return this.removed.map(({ step }) => step);
+  }
+
+  /** The person's steps the agent took out go back where they were; the agent's own stay */
+  public putBackRemoved(): void {
+    for (const { step, at } of this.removed.reverse()) {
+      const source = this.writer.write({
+        op: "insert",
+        index: this.steps + at,
+        step,
+      });
+      this.later.splice(at, 0, step);
+      this.options.onStep?.(
+        { op: "insert", index: this.steps + at, step },
+        stepToSource(step),
+        source,
+      );
+    }
+    this.removed = [];
+  }
+
+  /** The spec as it is now, with what `restore` needs to bring it back */
+  public checkpoint(): Checkpoint {
+    return {
+      source: this.source,
+      removed: [...this.removed],
+      later: [...this.later],
+    };
   }
 
   private fresh(): Normaliser {
@@ -185,11 +274,13 @@ export class StepRecorder {
     return found < 0 ? undefined : found + 1;
   }
 
-  /** Puts the spec back to `source`, a version of it from this run */
-  public restore(source: string): void {
-    const before = this.parsed().length;
+  /** Puts the spec back to a version of it from this run */
+  public restore({ source, removed, later }: Checkpoint): void {
+    const own = this.parsed().length - this.later.length;
+    this.removed = [...removed];
+    this.later = [...later];
     this.writer.rewrite(() => source);
-    this.steps += this.parsed().length - before;
+    this.steps += this.parsed().length - this.later.length - own;
     this.normaliser = this.fresh();
   }
 

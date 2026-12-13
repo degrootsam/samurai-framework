@@ -25,7 +25,7 @@ export const CONTINUE_NEEDS_TEST =
   "continueAt needs an existing test to continue: give test, not create";
 
 /** The first message in continue mode: what was replayed, what stays after the agent's steps, what to do */
-function continueSection(steps: StepRecorder): string {
+function continueSection(steps: StepRecorder, earlier: boolean): string {
   const list = (items: readonly Step[], from: number) =>
     items.map((step, i) => `${from + i + 1}. ${stepToSource(step)}`).join("\n");
   const replayed =
@@ -36,8 +36,12 @@ function continueSection(steps: StepRecorder): string {
     steps.after.length === 0
       ? "The test has no steps after that point."
       : `The test already has these steps, which stay AFTER the ones you write; do not repeat what they cover:\n${list(steps.after, steps.before.length)}`;
-  return `Continue mode: you are adding steps to the existing test "${steps.testName}". ${replayed}\n\n${later}\n\nYour steps are written right after the replayed ones. The goal is what to add.`;
+  return `Continue mode: you are adding steps to the existing test "${steps.testName}". ${replayed}\n\n${later}\n\nYour steps are written right after the replayed ones. The goal is what to add.${earlier ? EARLIER : ""}`;
 }
+
+/** What continue mode says about the tools that reach the person's steps, when it has them */
+const EARLIER =
+  " When the goal needs steps earlier in the test, or one of the test's steps is wrong for it, call goBack to write before an earlier step, and removeStep for a step of the test that yours replace. Checks are never taken out.";
 
 /** Two tries at a step: the first, and one more when the test still fails */
 const FIX_REPAIRS = 1;
@@ -163,6 +167,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       return new CodeFixer({ ...shared, approve: input.approve });
     return new Verifier({
       ...shared,
+      ...(options.earlierSteps && { earlierSteps: true }),
       repairs:
         (typeof options.verify === "object"
           ? options.verify.repairs
@@ -202,13 +207,16 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     const resume = steps.fixing
       ? `${fixSection(steps, typeof options.fix === "object" ? options.fix.error : undefined)}\n\n`
       : steps.continuing
-        ? `${continueSection(steps)}\n\n`
+        ? `${continueSection(steps, Boolean(options.verify && options.earlierSteps))}\n\n`
         : "";
     if (options.plan === undefined) return `${goal}${resume}${first}`;
     const questions = questionsSection(options.plan);
     return `${goal}${resume}Plan (written earlier by another agent; follow it, but check each step on the live page):\n${options.plan.trim()}\n\n${questions === "" ? "" : `${questions}\n\n`}${first}`;
   },
   ended: (steps, verdict) => {
+    // The person's steps the agent took out stay out only when the test passed, or nobody could run it
+    if (verdict?.status !== "passed" && verdict?.status !== "not-run")
+      steps.putBackRemoved();
     // Only a repair that is known to work, or that nobody could try, stays
     if (
       steps.fixing &&

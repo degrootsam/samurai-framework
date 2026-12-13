@@ -41,6 +41,8 @@ export type AgentEvent =
       /** Input tokens the provider read from its prompt cache, when it reports them */
       cachedInputTokens?: number;
     }
+  /** Continue mode: the agent went back, and writes its steps after the first `at` steps of the test from now on */
+  | { type: "continue-at"; at: number }
   /** Continue mode: step `n` of `total` (1-based) is being replayed on the page; it is not written again */
   | { type: "replay"; n: number; total: number; text: string }
   /** A planning run recorded step `n` of the plan file */
@@ -268,6 +270,12 @@ export interface AgentOptions extends BaseAgentOptions {
    * which a `question` event with `code` asks about, at most twice. @default false
    */
   fix?: boolean | { error?: string };
+  /**
+   * With `continueAt` and `verify`: the agent may also go back before an earlier step and write its steps there
+   * (`goBack`), and take a step of the test after its own out (`removeStep`). Checks, outputs, screenshots and code are
+   * never taken out, and a step taken out is put back unless the test passed or could not run. @default false
+   */
+  earlierSteps?: boolean;
   /** The text of a plan written earlier (see `runPlan`): a draft to follow and check on the live page */
   plan?: string;
   /**

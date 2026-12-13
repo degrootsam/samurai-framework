@@ -3,7 +3,7 @@ import { maskText } from "../../config/mask.js";
 import { stepToSource } from "../../steps/emit.js";
 import type { Step } from "../../steps/model.js";
 import { PAGE_NOW } from "../prune-history.js";
-import type { StepRecorder } from "../recording.js";
+import type { Checkpoint, StepRecorder } from "../recording.js";
 import {
   defineTool,
   shortMessage,
@@ -13,6 +13,7 @@ import {
 } from "../tools/context.js";
 import type { AgentVerdict } from "../types.js";
 import { missingChecks } from "./checks.js";
+import { earlierStepTools } from "./earlier-steps.js";
 import type { WrittenRun } from "./run-written.js";
 
 /** How often the agent may repair the test when nothing else is said */
@@ -21,6 +22,8 @@ export const DEFAULT_REPAIRS = 2;
 export interface VerifierInput {
   context: ToolContext;
   steps: StepRecorder;
+  /** Continuing a test: the agent may reach the person's steps too (`AgentOptions.earlierSteps`) */
+  earlierSteps?: boolean;
   /** How often the agent may repair the test */
   repairs: number;
   /** Runs the test as it is in the spec now */
@@ -42,16 +45,23 @@ export class Verifier {
   private runs = 0;
   /** The spec and its steps when the test failed last, and the checks it had when it failed first */
   private failed:
-    { source: string; checks: readonly Step[]; error: string } | undefined;
+    { at: Checkpoint; checks: readonly Step[]; error: string } | undefined;
 
   constructor(private readonly input: VerifierInput) {}
 
-  /** `tools` with a `finish` that runs the test first, and `rewind` to repair it */
+  /**
+   * `tools` with a `finish` that runs the test first, and `rewind` to repair it. Continuing a test, also `goBack` and
+   * `removeStep` for the person's steps
+   */
   public wrap(tools: readonly AgentTool[]): AgentTool[] {
-    const { context } = this.input;
+    const { context, steps } = this.input;
+    const earlier =
+      this.input.earlierSteps && steps.continuing && !steps.fixing
+        ? earlierStepTools(context, steps, this.input.replay)
+        : [];
     return tools.flatMap((tool) =>
       tool.name === "finish"
-        ? [this.rewindTool(context), this.finishTool(context)]
+        ? [...earlier, this.rewindTool(context), this.finishTool(context)]
         : [tool],
     );
   }
@@ -59,7 +69,7 @@ export class Verifier {
   /** The run ended in the middle of a repair: the test goes back to how it was when it ran */
   public restore(): void {
     if (this.failed && this.verdict?.status === "failed")
-      this.input.steps.restore(this.failed.source);
+      this.input.steps.restore(this.failed.at);
   }
 
   private finishTool(context: ToolContext): AgentTool {
@@ -155,7 +165,7 @@ export class Verifier {
       ...(step !== undefined && { step }),
     };
     this.failed = {
-      source: steps.source,
+      at: steps.checkpoint(),
       checks: this.failed?.checks ?? steps.written(),
       error,
     };
