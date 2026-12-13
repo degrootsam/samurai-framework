@@ -290,6 +290,8 @@ interface TestResultSuccess extends TestResultIdentity, TestRetries {
   duration: number;
   /** The steps whose locator matched nothing, so that a fallback found their element; absent when there are none */
   fallbacks?: TestFallbackEntry[];
+  /** The steps the spec limits to other browsers, so they did not run in this one; absent when there are none */
+  skippedSteps?: TestSkippedStepEntry[];
   logs?: TestLogEntry[];
   /** Entries that fell out of the page's log buffer */
   logsDropped?: number;
@@ -317,6 +319,8 @@ interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   quarantined?: true;
   /** The steps whose locator matched nothing, so that a fallback found their element; absent when there are none */
   fallbacks?: TestFallbackEntry[];
+  /** The steps the spec limits to other browsers, so they did not run in this one; absent when there are none */
+  skippedSteps?: TestSkippedStepEntry[];
   /** What the page looked like; absent unless the run keeps it */
   evidence?: TestFailureEvidence;
   logs?: TestLogEntry[];
@@ -338,6 +342,14 @@ interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
 }
 
 /** What the page of a failed test looked like, as files relative to the result folder (`SAMURAI_FAILURE_EVIDENCE=1`) */
+/** A step that did not run in the result's browser: the spec limits it to others (`if (browserName === "chrome") { … }`) */
+export interface TestSkippedStepEntry {
+  /** The step's 1-based number in the test */
+  step: number;
+  /** The browsers the step runs in */
+  browsers: SupportedBrowser[];
+}
+
 /** A step whose locator is out of date: the element was found by one of its fallbacks (`withFallbacks`) */
 export interface TestFallbackEntry {
   /** The step's 1-based number in the test */

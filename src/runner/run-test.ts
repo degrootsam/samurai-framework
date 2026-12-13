@@ -12,6 +12,7 @@ import type {
   TestError,
   TestFailureEvidence,
   TestFallbackEntry,
+  TestSkippedStepEntry,
   TestFixtureEntry,
   TestLogEntry,
 } from "../types/test.js";
@@ -25,6 +26,7 @@ import type { PreparedRun } from "./prepare-run.js";
 import type { TestEndExtras, TestSink } from "./reporter.js";
 import { beginFallbackLog, endFallbackLog } from "../locator/fallback-log.js";
 import { fallbackEntries } from "./test-fallbacks.js";
+import { skippedSteps } from "./skipped-steps.js";
 import { captureFailure, keepsEvidence } from "./failure-evidence.js";
 import { runOutput } from "./output.js";
 import { reportsLines, watchLines } from "./step-lines.js";
@@ -64,6 +66,8 @@ class TestOutcome {
   public failure: TestFailureEvidence | undefined;
   /** The steps whose locator needed a fallback */
   public fallbacks: TestFallbackEntry[] | undefined;
+  /** The steps the spec limits to other browsers */
+  public skippedSteps: TestSkippedStepEntry[] | undefined;
   /** The test's info: its attachments and annotations are listed in the report entry */
   public info: TestInfoImpl | undefined;
   /** The fixtures the test set up, as they stand when it ends */
@@ -102,6 +106,7 @@ class TestOutcome {
       screenshots: this.evidence?.screenshots,
       evidence: this.failure,
       ...(this.fallbacks && { fallbacks: this.fallbacks }),
+      ...(this.skippedSteps && { skippedSteps: this.skippedSteps }),
       ...this.info?.reportExtras(),
       ...this.io(),
       fixtures: this.fixtures(),
@@ -144,6 +149,7 @@ export async function runOneTest(
   logger.verbose("Starting test: %s in %s", test.name, browserName);
   reporter.onTestStart(test, browserName);
   const outcome = new TestOutcome(reporter, test, browserName);
+  outcome.skippedSteps = await skippedSteps(test, browserName);
   const { settings } = run;
   const timeout = settings.timeout;
   const { resultDir } = runOutput(options, projectDir());

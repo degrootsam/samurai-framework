@@ -154,6 +154,7 @@ export type {
   Modifier,
   TestError,
   TestResult,
+  TestSkippedStepEntry,
   TestSummary,
 } from "../types/test.js";
 export type { ResolvedGroup } from "./groups.js";

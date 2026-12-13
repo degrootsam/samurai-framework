@@ -12,6 +12,7 @@ import type {
   TestError,
   TestFailureEvidence,
   TestFallbackEntry,
+  TestSkippedStepEntry,
   TestLogEntry,
   TestResult,
   TestRetries,
@@ -122,6 +123,8 @@ export interface TestEndExtras extends TestRetries {
   evidence?: TestFailureEvidence;
   /** The steps whose locator no longer matches: a fallback found their element */
   fallbacks?: TestFallbackEntry[];
+  /** The steps the spec limits to other browsers */
+  skippedSteps?: TestSkippedStepEntry[];
   /** The test's inputs, when it declares any */
   inputs?: Record<string, string>;
   /** The test's saved outputs, when it declares any */
@@ -346,6 +349,7 @@ export default class TestReporter implements TestSink {
         ...(extras?.logsDropped && { logsDropped: extras.logsDropped }),
         ...(extras?.screenshots?.length && { screenshots: extras.screenshots }),
         ...(extras?.fallbacks && { fallbacks: extras.fallbacks }),
+        ...(extras?.skippedSteps && { skippedSteps: extras.skippedSteps }),
         ...(error && extras?.evidence && { evidence: extras.evidence }),
         ...(extras?.inputs && { inputs: extras.inputs }),
         ...(extras?.outputs && { outputs: extras.outputs }),
