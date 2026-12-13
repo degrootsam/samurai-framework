@@ -28,7 +28,7 @@ test("shop", async ({ page }) => {
 });
 `;
   writeFileSync(file, source);
-  return { dir, source, now: () => readFileSync(file, "utf8") };
+  return { dir, file, source, now: () => readFileSync(file, "utf8") };
 }
 
 /** A `samurai run` that passes or fails, call by call, and keeps the spec each call ran */
@@ -78,6 +78,17 @@ const fills =
       },
     ],
   });
+const seesShop: ScriptedTurn = (last) => ({
+  calls: [
+    {
+      name: "expect",
+      args: {
+        target: refIn(last, /\[(e\d+)\] heading "Shop"/),
+        matcher: "toBeVisible",
+      },
+    },
+  ],
+});
 const finish = (args: object = {}): ScriptedTurn => ({
   calls: [{ name: "finish", args: { summary: "done", ...args } }],
 });
@@ -191,12 +202,28 @@ test("a run that is stopped leaves the test as it was", OPTIONS, async () => {
   assert.equal(p.now(), p.source);
 });
 
-test("a check is never repaired", OPTIONS, async () => {
+test("a check is written again as the page is now", OPTIONS, async () => {
   const p = project();
+  writeFileSync(
+    p.file,
+    p.source
+      .replace('getByTestId("old-email")', 'getByLabel("Email")')
+      .replace('name: "Shop"', 'name: "Store"'),
+  );
   const fake = outcomes(p.now, "passed");
-  const { session } = start([finish()], p.dir, fake.run, 2);
+  const { session, model } = start(
+    [snapshot, seesShop, finish()],
+    p.dir,
+    fake.run,
+    2,
+  );
   const result = await session.result;
-  ended(result, "error");
-  assert.match(result.error!, /step 3 .* is not one the agent may change/);
-  assert.equal(p.now(), p.source);
+  ended(result, "finished");
+  assert.equal(result.verdict?.status, "passed");
+  assert.doesNotMatch(p.now(), /Store/);
+  assert.match(
+    p.now(),
+    /await expect\(page\.getByRole\("heading", \{ name: "Shop" \}\).*\)\.toBeVisible\(\);/,
+  );
+  assert.match(promptsText(model), /The step is a check/);
 });

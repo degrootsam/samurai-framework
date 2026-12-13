@@ -138,8 +138,8 @@ The plan has ${input.planSteps} numbered steps. Call planStep(step) with the pla
       `## The test is run before you are done
 finish runs the test once in a fresh browser, as a new visitor. If it fails you are told where and why. Find out whether the test or the application is wrong before you change anything.
 - The test is wrong: rewind to the step to write again from, do it differently, call finish.
-- The application is wrong, or a check you wrote expects the wrong thing: call finish with wrong, and say in the summary what you expected and what you saw.
-- Never remove or change a check to make the test pass.`,
+- A check expects what the page no longer shows, and the page looks right (the application changed on purpose, such as new wording or a new count): change the check to what the page shows now, or take it out when it no longer fits the test. Say in the summary which check you changed and why.
+- The application looks broken (an error, missing content, a page that does not do what the test is about): call finish with wrong, and say in the summary what you expected and what you saw. Do not change a check to hide a bug.`,
     );
   if (input.narrate) sections.push(NARRATION_RULES);
   if (input.hasContinue)

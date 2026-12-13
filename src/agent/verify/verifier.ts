@@ -12,7 +12,6 @@ import {
   type ToolResult,
 } from "../tools/context.js";
 import type { AgentVerdict, StepEditQuestion } from "../types.js";
-import { missingChecks } from "./checks.js";
 import { earlierStepTools } from "./earlier-steps.js";
 import type { WrittenRun } from "./run-written.js";
 
@@ -38,17 +37,16 @@ export interface VerifierInput {
 }
 
 /**
- * Runs the test the agent wrote before its run may end, and gives a failure back to it to repair. The model cannot
- * make a failing test pass by asking less of the application: a check that was in the test when it first failed has
- * to be there still, word for word, or the run does not finish.
+ * Runs the test the agent wrote before its run may end, and gives a failure back to it to repair. A repair may change
+ * or take out a check too: the agent is told to do so only when the page shows the check is out of date, and to say so
+ * in its summary.
  */
 export class Verifier {
   /** How it went so far; undefined until the test ran */
   public verdict: AgentVerdict | undefined;
   private runs = 0;
-  /** The spec and its steps when the test failed last, and the checks it had when it failed first */
-  private failed:
-    { at: Checkpoint; checks: readonly Step[]; error: string } | undefined;
+  /** The spec and its steps when the test failed last */
+  private failed: { at: Checkpoint; error: string } | undefined;
 
   constructor(private readonly input: VerifierInput) {}
 
@@ -91,7 +89,7 @@ export class Verifier {
           .enum(["app", "check"])
           .optional()
           .describe(
-            "Only after the test failed, when repairing a step is not the answer: app, the application does the wrong thing; check, a check you wrote expects the wrong thing. The person decides what to do",
+            "Only after the test failed, when repairing a step is not the answer: app, the application does the wrong thing; check, a check expects the wrong thing and you cannot tell what it should expect. The person decides what to do",
           ),
       }),
       execute: ({ summary, wrong }) => this.finish(summary, wrong),
@@ -121,20 +119,12 @@ export class Verifier {
       return done();
     }
     if (steps.count === 0) return done();
-    if (this.failed) {
-      const missing = missingChecks(this.failed.checks, steps.written());
-      if (missing.length > 0)
-        return {
-          ok: false,
-          error: `finish(): the test no longer has ${missing.length === 1 ? "this check" : "these checks"}: ${missing.map(stepToSource).join(" ")} A failing check may have found a bug, so it is never removed or changed: write it again, and then, if it is wrong or the application is, call finish with wrong.`,
-        };
-      if (wrong) {
-        this.verdict = {
-          ...this.verdict!,
-          status: wrong === "app" ? "app" : "failed",
-        };
-        return done();
-      }
+    if (this.failed && wrong) {
+      this.verdict = {
+        ...this.verdict!,
+        status: wrong === "app" ? "app" : "failed",
+      };
+      return done();
     }
     if (this.runs === 0 && (await this.input.mayRun?.()) === false) {
       this.verdict = { status: "not-run", repairs: 0 };
@@ -170,11 +160,7 @@ export class Verifier {
       error,
       ...(step !== undefined && { step }),
     };
-    this.failed = {
-      at: steps.checkpoint(),
-      checks: this.failed?.checks ?? steps.written(),
-      error,
-    };
+    this.failed = { at: steps.checkpoint(), error };
     context.emit({
       ...told,
       state: "failed",
@@ -190,7 +176,8 @@ export class Verifier {
       error:
         `finish(): the test was run in a fresh browser and failed${step === undefined ? "" : ` at step ${step}${statement}`}: ${error}\n\n` +
         `Find out which it is. The test is wrong (a step is missing, or an element is found the wrong way): call rewind with the step to write again from, do it differently, then finish. ` +
-        `The application is wrong, or a check you wrote is: call finish with wrong. You may repair ${left === 1 ? "once more" : `${left} more times`}, and never by removing or changing a check.` +
+        `A check expects what the page no longer shows because the application changed on purpose: rewind to it and write it again as the page is now, or take it out. ` +
+        `The application looks broken: call finish with wrong. You may repair ${left === 1 ? "once more" : `${left} more times`}.` +
         (result.page === undefined
           ? ""
           : `\n\nThe page when it failed:\n\n${maskText(result.page)}`),

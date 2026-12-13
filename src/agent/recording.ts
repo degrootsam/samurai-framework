@@ -51,13 +51,8 @@ export interface Checkpoint {
   permissions: PermissionsChange | undefined;
 }
 
-/** The steps that say what the application should do, or are not steps the agent can write */
-const NOT_FIXABLE: readonly Step["kind"][] = [
-  "expect",
-  "expectPage",
-  "saveOutput",
-  "screenshot",
-];
+/** The steps the agent cannot write: evidence for the person, not something the page does */
+const NOT_FIXABLE: readonly Step["kind"][] = ["saveOutput", "screenshot"];
 
 function fixable(step: Step | undefined, at: number): Step {
   if (!step) throw new Error(`fix: the test has no step ${at + 1}`);
@@ -187,7 +182,7 @@ export class StepRecorder {
       };
     if (NOT_FIXABLE.includes(step.kind) || step.kind === "custom")
       return {
-        problem: `step ${n} (${stepToSource(step)}) is not one the agent may take out: checks, outputs, screenshots and code stay`,
+        problem: `step ${n} (${stepToSource(step)}) is not one the agent may take out: outputs, screenshots and code stay`,
       };
     return { step };
   }
