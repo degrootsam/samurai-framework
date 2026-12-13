@@ -46,6 +46,7 @@ export class CodeFixer {
     return [
       ...tools.filter(({ name }) => LOOKS.has(name)),
       this.suggestTool(context),
+      this.removeTool(context),
       this.finishTool(context),
     ];
   }
@@ -79,6 +80,26 @@ export class CodeFixer {
           ),
       }),
       execute: ({ code, why }) => this.suggest(code, why),
+    })(context);
+  }
+
+  private removeTool(context: ToolContext): AgentTool {
+    return defineTool({
+      name: "removeStep",
+      description:
+        "Suggest taking the step out of the test, when it is no part of what the test does: a stray or broken statement " +
+        "such as a name that is not defined. The person decides, as for suggestCode; then the whole test is run without " +
+        "it. A step with a check (expect) is never taken out.",
+      inputSchema: z.object({
+        why: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe(
+            "One sentence for the person: why the test does not need the step",
+          ),
+      }),
+      execute: ({ why }) => this.suggest("", why),
     })(context);
   }
 

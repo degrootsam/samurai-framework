@@ -1,14 +1,19 @@
 import ts from "typescript";
 import { parseSpec } from "../../steps/parse.js";
+import { applyEdit } from "../../steps/edit.js";
 import { indentOf, splice } from "../../steps/text.js";
 
-/** The spec with step `index` of a test written as `code`, which may be several statements */
+/** Code that is nothing: the step is taken out of the test */
+const removes = (code: string) => code.trim() === "";
+
+/** The spec with step `index` of a test written as `code`, which may be several statements, or without it when `code` is nothing */
 export function replaceWithCode(
   source: string,
   test: number,
   index: number,
   code: string,
 ): string {
+  if (removes(code)) return applyEdit(source, { op: "remove", test, index });
   const { start, end } = parseSpec(source)[test]!.steps[index]!;
   const indent = indentOf(source, start);
   const text = code.trim();
@@ -88,6 +93,14 @@ export function codeProblem(
   const error = diagnostics?.[0];
   if (error)
     return `the code does not parse: ${ts.flattenDiagnosticMessageText(error.messageText, " ")}`;
+  // A check may have found a bug: it stays, word for word, and so a step with one is never taken out
+  const left = checksIn(code);
+  for (const check of checksIn(old)) {
+    const at = left.indexOf(check);
+    if (at < 0)
+      return `the code no longer has this check, which is never changed: ${check}`;
+    left.splice(at, 1);
+  }
   // Statements of this step only: nothing that closes the test and goes on after it
   const after = parseSpec(next);
   const codes = (text: string, tests: typeof before) =>
@@ -98,18 +111,12 @@ export function codeProblem(
   const [was, is] = [codes(source, before), codes(next, after)];
   const own = is[test];
   const more = (own?.steps.length ?? 0) - was[test]!.steps.length;
-  if (!own || more < 0) return "the code has no statement";
+  if (!own || more < (removes(code) ? -1 : 0))
+    return "the code has no statement";
   own.steps.splice(index, more + 1);
   was[test]!.steps.splice(index, 1);
   if (JSON.stringify(was) !== JSON.stringify(is))
     return "the code must be statements of this step and nothing else";
-  const left = checksIn(code);
-  for (const check of checksIn(old)) {
-    const at = left.indexOf(check);
-    if (at < 0)
-      return `the code no longer has this check, which is never changed: ${check}`;
-    left.splice(at, 1);
-  }
   const allowed = new Set([...secrets, ...namesOf(old, "secrets")]);
   for (const name of namesOf(code, "secrets"))
     if (!allowed.has(name))

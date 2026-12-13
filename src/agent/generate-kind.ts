@@ -57,7 +57,8 @@ function fixSection(steps: StepRecorder, error: string | undefined): string {
       ? ""
       : `These steps come after it and stay:\n${steps.after.map((step, i) => `${n + i + 1}. ${stepToSource(step)}`).join("\n")}\n`) +
     (fixesCode(steps)
-      ? "\nThe step is code, so this run is different: your only tools are snapshot, screenshot, suggestCode and finish. You do nothing on the page yourself. Look at the page, then suggest code that does the same for the person who uses it, in the style of the code now: usually the same thing with elements found as they are now. The person reads it and decides whether it runs. " +
+      ? "\nThe step is code, so this run is different: your only tools are snapshot, screenshot, suggestCode, removeStep and finish. You do nothing on the page yourself. Look at the page, then suggest code that does the same for the person who uses it, in the style of the code now: usually the same thing with elements found as they are now. " +
+        "When the step is no part of the test (a stray or broken statement, such as a name that is not defined), suggest taking it out with removeStep instead. The person reads either and decides whether it runs. " +
         "When other code would not help, call finish with wrong, saying in the summary what you looked for and what the page has instead."
       : "\nWrite the step that does the same for the person who uses the page: usually the same action on the element as it is now. Add nothing else, unless the page needs a step before it. " +
         "If the page cannot do it any more, or the application is wrong, write nothing and call finish with wrong, saying in the summary what you looked for and what the page has instead.")
