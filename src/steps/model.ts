@@ -1,3 +1,4 @@
+import type { BrowserPermission } from "../flows/core/permissions.js";
 import type { Modifier, TestAnnotation } from "../types/test.js";
 
 /**
@@ -206,10 +207,28 @@ export interface ParsedTest {
   outputs?: string[];
   /** The `annotations` of the test's options object; undefined without the key or with an empty list */
   annotations?: TestAnnotation[];
+  /**
+   * The `permissions` and `geolocation` of the test's own `use` option; undefined without both. Its other options are
+   * not read (they stay as written when it is edited)
+   */
+  use?: TestUse;
   /** The range of the test's options object (`test(title, { … }, fn)`), when it has one */
   options?: { start: number; end: number };
   /** Offset just after the title argument, where an options object goes */
   titleEnd: number;
+}
+
+/** A fixed place, as `use.geolocation` sets it */
+export interface TestLocation {
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+}
+
+/** What the codec reads and writes of a test's own `use` option: its browser permissions and its location */
+export interface TestUse {
+  permissions?: BrowserPermission[];
+  geolocation?: TestLocation;
 }
 
 /** A declared input and the value it gets when nothing supplies one */

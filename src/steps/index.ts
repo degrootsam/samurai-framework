@@ -22,6 +22,8 @@ export type {
   Step,
   TextMatcher,
   TestInput,
+  TestLocation,
+  TestUse,
   TextValue,
   UnparsedTest,
 } from "./model.js";

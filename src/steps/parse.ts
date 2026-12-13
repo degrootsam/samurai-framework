@@ -204,7 +204,7 @@ export function parseSpecFile(source: string): {
         return;
       }
       const { callback, options = {}, range } = args;
-      const { reason, inputs, outputs, annotations } = options;
+      const { reason, inputs, outputs, annotations, use } = options;
       const body = callbackBody(callback);
       if (!body) {
         unparsed.push(unreadable(node, kind, "not-inline"));
@@ -234,6 +234,7 @@ export function parseSpecFile(source: string): {
           ...(inputs && { inputs }),
           ...(outputs && { outputs }),
           ...(annotations && { annotations }),
+          ...(use && { use }),
           ...(range && { options: range }),
           titleEnd: node.arguments[0]!.end,
         });

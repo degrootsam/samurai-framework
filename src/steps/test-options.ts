@@ -2,7 +2,8 @@ import ts from "typescript";
 import { isIoName } from "../flows/core/steps.js";
 import type { Modifier, TestAnnotation } from "../types/test.js";
 import { IDENTIFIER } from "./emit.js";
-import type { ParsedTest, TestInput } from "./model.js";
+import type { ParsedTest, TestInput, TestUse } from "./model.js";
+import { readUse } from "./test-use.js";
 import { stringOf } from "./parse/literals.js";
 import { keyOf, setOption } from "./options-object.js";
 
@@ -12,6 +13,7 @@ export interface TestOptionsRead {
   inputs?: TestInput[];
   outputs?: string[];
   annotations?: TestAnnotation[];
+  use?: TestUse;
 }
 
 type ListKey = "inputs" | "outputs" | "annotations";
@@ -63,8 +65,8 @@ function readAnnotations(node: ts.Expression): TestAnnotation[] | undefined {
 }
 
 /**
- * The options object of a test or describe call: a describe takes only `reason`, a test also `inputs` and
- * `outputs`. Undefined when the object isn't a literal the codec can read, so the call is left unparsed. An
+ * The options object of a test or describe call: a describe takes only `reason`, a test also `inputs`, `outputs`,
+ * `annotations` and `use` (see `readUse`). Undefined when the object isn't a literal the codec can read, so the call is left unparsed. An
  * empty list is left out, as the runtime leaves it out. A `reason` counts only for skip and fixme, and one that
  * isn't a string literal is passed over, as before
  */
@@ -95,6 +97,10 @@ export function readTestOptions(
       const annotations = readAnnotations(value);
       if (!annotations) return undefined;
       if (annotations.length > 0) read.annotations = annotations;
+    } else if (kind === "test" && key === "use") {
+      const use = readUse(value);
+      if (!use) return undefined;
+      if (use.permissions || use.geolocation) read.use = use;
     } else return undefined;
   }
   return read;
