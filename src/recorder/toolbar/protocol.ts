@@ -2,6 +2,7 @@ import type {
   Expectation,
   LocatorCall,
   PageExpectation,
+  StoreSource,
 } from "../../steps/model.js";
 
 /** The BiDi sandbox realm the toolbar script runs in */
@@ -94,6 +95,18 @@ export type ToolbarMessage = { type: "toolbar" } &
         name: string;
         pattern?: string;
       }
+    /** Store a value from the element picked with the same id, or from the page; `pattern` is a RegExp's source, no flags */
+    | {
+        action: "store";
+        id: number;
+        target: unknown;
+        candidates: LocatorCall[];
+        from: StoreSource["from"];
+        /** The attribute Attribute reads */
+        attribute?: string;
+        name: string;
+        pattern?: string;
+      }
     /** The pattern of Save as output for an element that shows a secret, as typed: answered with an `OutputPreview` */
     | { action: "output-preview"; id: number; pattern: string }
     /** The Page panel opened: answered with a `PageInfo` */
@@ -149,6 +162,6 @@ export type OutputPreview = { preview: true; pattern: string } & (
   { ok: true; value: string; secret: boolean } | { ok: false; error: string }
 );
 
-/** The answer to `insert`, `add-insertable`, `assert`, `assert-page` and `save-output` */
+/** The answer to `insert`, `add-insertable`, `assert`, `assert-page`, `save-output` and `store` */
 export type ActionReply =
   { ok: true } | { ok: false; error: string; field?: "name" };

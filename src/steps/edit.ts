@@ -1,6 +1,6 @@
 import ts from "typescript";
-import { IDENTIFIER, stepToSource } from "./emit.js";
-import { variablesUsed } from "./variables.js";
+import { stepToSource } from "./emit.js";
+import { storedNameProblem, variablesUsed } from "./variables.js";
 import type { TestAnnotation } from "../types/test.js";
 import type { ParsedTest, Step, TestInput, TestLocation } from "./model.js";
 import type { BrowserPermission } from "../flows/core/permissions.js";
@@ -136,20 +136,13 @@ function checkInputs(parsed: ParsedTest, step: Step) {
     throw new Error(`applyEdit(): input "${name}" is not declared`);
 }
 
-/** Names a variable can't take: the fixtures and globals a test reads, and the words JavaScript reserves */
-const TAKEN_NAMES = new Set(
-  "page expect env secrets inputs outputs test request browser context generatedFile await break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof undefined var void while with yield".split(
-    " ",
-  ),
-);
-
 /**
  * Refuses a `store` step whose name isn't a plain, free name, and a step that reads a variable no step of the test
  * stores: its statement would not read back as that step
  */
 function checkVariables(parsed: ParsedTest, step: Step) {
   if (step.kind === "store") {
-    if (!IDENTIFIER.test(step.name) || TAKEN_NAMES.has(step.name))
+    if (storedNameProblem(step.name))
       throw new Error(
         `applyEdit(): "${step.name}" can’t be the name of a variable`,
       );

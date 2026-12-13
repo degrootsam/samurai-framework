@@ -6,6 +6,7 @@ import { assertPageAction, pageInfoOf } from "./actions/assert-page.js";
 import { addInsertableAction, insertAction } from "./actions/insert.js";
 import { withoutSecrets } from "./actions/pick.js";
 import { outputPreview, saveOutputAction } from "./actions/save-output.js";
+import { storeAction } from "./actions/store.js";
 import { fail, PAUSED, UNIDENTIFIABLE } from "./actions/reply.js";
 import { insertablesOf } from "./insertables.js";
 import { LEFT, PageScope } from "./page-scope.js";
@@ -226,6 +227,8 @@ export class ToolbarController {
         return this.replying(message, () =>
           saveOutputAction(this.actions, message),
         );
+      case "store":
+        return this.replying(message, () => storeAction(this.actions, message));
       case "output-preview":
         return this.reply(message.id, outputPreview(this.actions, message));
       case "wait":

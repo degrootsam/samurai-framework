@@ -43,6 +43,7 @@ While you record, a small toolbar sits at the top right of the page. It stays ou
 | Assert     | Click an element, then choose a matcher. See below                                                                                                |
 | Page       | Assert the page's URL (relative to `baseURL`) or title. See below                                                                                 |
 | Output     | Click an element, then save its text as an output of the test. See [Save as output](#save-as-output)                                              |
+| Store a value | Click an element, then store its text, value or an attribute, or the page's URL or title, for later steps of the test. See [Store a value](#store-a-value) |
 | Insert     | Types a variable, secret or input into the field you had focused. See below                                                                       |
 | Wait       | "Until the page settles" (`waitForNetworkIdle`, "No requests for 500 ms") or "For N seconds" (0.1 to 60, default 2; `waitForTimeout`)             |
 | Screenshot | A name (prefilled `screenshot-<n>`) and "Visible part" or "Whole page". Nothing is captured while recording; the step takes it when the test runs |
@@ -75,6 +76,22 @@ The first choice follows the Alt+click rule above. The Not checkbox writes `.not
 Press Output and click an element, as for Assert. The "Save as output" panel shows the element's text, a Name, an optional Pattern (a regular expression, such as `Order #(\d+)`) and what would be saved: the pattern's first group, else its whole match, else the whole text. Save records `await outputs.save("<name>", <locator>, /<pattern>/);` and adds the name to the test's `outputs`.
 
 It refuses a name `test()` would reject (`name: use letters, digits and _`, or `name: "status" is reserved`), a pattern that is not valid or doesn't match the text, an element with no text when there is no pattern (`the element has no text`), and an element whose text shows a secret (`this element shows a secret; it can't be an output`).
+
+### Store a value
+
+Press Store a value and click an element. The panel shows the element's locator ("From …"), a Store choice (Text, Value, Attribute, URL or Title), the attribute for Attribute, a Name and an optional Pattern with what it matches ("Pattern matches: 59,90": its first group, else its whole match). Store records a plain `const` that later steps of the same test can use:
+
+```ts
+const total = (await page.getByTestId("order-total").innerText())?.match(/(\d+[.,]\d+)/)?.[1] ?? "";
+const orderId = (await page.getByRole("article").getAttribute("data-order-id")) ?? "";
+const returnUrl = await page.url();
+
+await page.getByLabel("Amount").fill(total);
+await expect(page.getByRole("heading")).toContainText(total);
+await page.goto(`/orders/${orderId}`);
+```
+
+The step codec reads a stored value in a `fill`, as the text of `toHaveText`, `toContainText`, `toHaveValue`, `toHaveAttribute`, the other text checks, `toHaveURL` and `toHaveTitle`, and in a `goto` URL written as a template. A name is letters, digits and `_`, starting with a letter, and can't be a name the test already uses (`page`, `expect`, `env`, …). A stored value lives only in its own test; to hand a value to later tests, [save it as an output](#save-as-output).
 
 ### Page
 

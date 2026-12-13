@@ -36,7 +36,7 @@ export const SETUP_JS = String.raw`  if (window !== window.top) return;
   // Local UI state; everything about steps lives in the recorder
   const ui = {
     panel: null, picking: false, pickFor: "assert", busy: false, closeOnUpdate: false, pending: 0, focus: null,
-    field: null, assert: null, output: null, page: null, insert: null, form: null,
+    field: null, assert: null, output: null, store: null, page: null, insert: null, form: null,
     wait: { kind: "idle", seconds: "2" }, shot: { name: "", fullPage: false },
     drag: null, dropped: null, toastId: null,
   };

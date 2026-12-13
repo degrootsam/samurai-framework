@@ -4,6 +4,7 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     ui.panel = null;
     ui.assert = null;
     ui.output = null;
+    ui.store = null;
     ui.page = null;
     ui.busy = false;
     ui.closeOnUpdate = false;
@@ -12,7 +13,7 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
   };
   const stopPicking = () => {
     ui.picking = false;
-    if (ui.panel !== "assert" && ui.panel !== "output") hideOutline();
+    if (ui.panel !== "assert" && ui.panel !== "output" && ui.panel !== "store") hideOutline();
   };
   const usable = () => !paused() && !state.collapsed;
   const openTool = (tool) => {
@@ -44,7 +45,7 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     }
     render();
   };
-  // The tool's picker: Assert or Save as output
+  // The tool's picker: Assert, Save as output or Store a value
   const startPicking = (tool) => {
     if (!usable()) return;
     const wasOn = toolOn(tool);
@@ -64,13 +65,15 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     const rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     if (ui.pickFor === "output") {
       ui.output = { id, target, candidates, info: null, name: "", pattern: "", preview: null, nameError: null, error: null, rect };
+    } else if (ui.pickFor === "store") {
+      ui.store = { id, target, candidates, info: null, from: "text", attribute: "", name: "", pattern: "", nameError: null, error: null, rect };
     } else {
       ui.assert = {
         id, target, candidates, info: null, matcher: "toBeVisible", expected: "", attribute: null, countIndex: 0,
         cssName: "", cssValue: "", not: false, error: null, rect,
       };
     }
-    ui.panel = ui.pickFor === "output" ? "output" : "assert";
+    ui.panel = ui.pickFor === "output" || ui.pickFor === "store" ? ui.pickFor : "assert";
     ui.pending = id;
     showOutline(target);
     post({ action: "pick", id, target, candidates });

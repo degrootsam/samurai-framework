@@ -3,8 +3,10 @@ import type {
   FileEntry,
   LocatorSpec,
   PageExpectation,
+  Pattern,
   SelectChoice,
   Step,
+  StoreSource,
   TestInput,
 } from "../steps/model.js";
 import { expectationFor, secretNameFor } from "./expectation.js";
@@ -56,6 +58,13 @@ export type Observation =
       locator: LocatorSpec;
       name: string;
       pattern?: { source: string; flags: string };
+    }
+  /** The toolbar's Store a value: what the step reads, kept under `name` */
+  | {
+      type: "store";
+      name: string;
+      source: StoreSource;
+      pattern?: Pattern;
     }
   /** An action with no argument that a page event does not tell apart: the AI agent's hover, double click and clear */
   | {
@@ -180,6 +189,13 @@ export class Normaliser {
           kind: "saveOutput",
           name: observation.name,
           locator: observation.locator,
+          ...(observation.pattern && { pattern: observation.pattern }),
+        };
+      case "store":
+        return {
+          kind: "store",
+          name: observation.name,
+          source: observation.source,
           ...(observation.pattern && { pattern: observation.pattern }),
         };
       case "expectPage":

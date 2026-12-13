@@ -79,7 +79,12 @@ export interface PickState {
 
 /** The messages that expect a reply, and that a double click sends twice */
 export type Replying = Of<
-  "assert" | "assert-page" | "insert" | "add-insertable" | "save-output"
+  | "assert"
+  | "assert-page"
+  | "insert"
+  | "add-insertable"
+  | "save-output"
+  | "store"
 >;
 
 /** What the action handlers (assert, insert, add a variable, secret or input, save as output) use of the controller */

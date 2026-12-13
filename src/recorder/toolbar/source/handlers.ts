@@ -21,6 +21,7 @@ export const HANDLERS_JS = String.raw`  // Every action is what a click on its c
     "resume-no": () => { if (state.resumeQuestion) post({ action: "resume-goto", add: false }); },
     assert: () => startPicking("assert"),
     output: () => startPicking("output"),
+    store: () => startPicking("store"),
     page: () => openTool("page"),
     insert: () => openTool("insert"),
     wait: () => openTool("wait"),
@@ -60,6 +61,23 @@ export const HANDLERS_JS = String.raw`  // Every action is what a click on its c
       const message = { action: "save-output", id: o.id, target: o.target, candidates: o.candidates, name: o.name.trim() };
       if (o.pattern.trim()) message.pattern = o.pattern.trim();
       post(message);
+      render();
+    },
+    "store-save": () => {
+      const s = ui.panel === "store" && ui.store;
+      if (!s || ui.busy || !s.info || !s.info.ok || !s.name.trim()) return;
+      ui.busy = true;
+      s.nameError = null;
+      s.error = null;
+      const message = { action: "store", id: s.id, target: s.target, candidates: s.candidates, from: s.from, name: s.name.trim() };
+      if (s.from === "attribute") message.attribute = s.attribute;
+      if (s.pattern.trim()) message.pattern = s.pattern.trim();
+      post(message);
+      render();
+    },
+    "store-cancel": () => {
+      if (ui.panel !== "store") return;
+      closePanel();
       render();
     },
     "page-matcher": (detail) => {

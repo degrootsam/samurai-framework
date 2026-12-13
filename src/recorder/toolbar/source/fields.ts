@@ -22,6 +22,22 @@ export const FIELDS_JS = String.raw`  const press = (action, detail) => {
       }
       render();
     }
+    else if ((field === "storeName" || field === "storePattern") && ui.store) {
+      const key = field === "storeName" ? "name" : "pattern";
+      if (ui.store[key] === value) return;
+      ui.store[key] = value;
+      if (key === "name") ui.store.nameError = null;
+      else ui.store.error = null;
+      render();
+    } else if (field === "storeFrom" && ui.store) {
+      ui.store.from = value;
+      if (value === "attribute" && !ui.store.attribute && ui.store.info && ui.store.info.ok && ui.store.info.attributes[0])
+        ui.store.attribute = ui.store.info.attributes[0].name;
+      render();
+    } else if (field === "storeAttribute" && ui.store) {
+      ui.store.attribute = value;
+      render();
+    }
     else if (field === "attribute" && ui.assert) {
       ui.assert.attribute = value;
       ui.assert.expected = prefill(ui.assert, "toHaveAttribute");

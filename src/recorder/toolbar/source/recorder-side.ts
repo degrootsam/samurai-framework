@@ -52,6 +52,9 @@ export const RECORDER_SIDE_JS = String.raw`  // ---- The recorder's side ----
       ui.output.info = result;
       if (ok) ui.focus = "outputName";
       if (ok && result.showsSecret) askPreview(ui.output);
+    } else if (ui.panel === "store" && ui.store && !ui.store.info) {
+      ui.store.info = result;
+      if (ok) ui.focus = "storeName";
     } else if (ui.panel === "page" && ui.page && !ui.page.info) {
       ui.page.info = result;
       if (ok) {
@@ -65,6 +68,9 @@ export const RECORDER_SIDE_JS = String.raw`  // ---- The recorder's side ----
     } else if (ui.panel === "output" && ui.output) {
       if (result.field === "name") ui.output.nameError = result.error;
       else ui.output.error = result.error;
+    } else if (ui.panel === "store" && ui.store) {
+      if (result.field === "name") ui.store.nameError = result.error;
+      else ui.store.error = result.error;
     } else if (ui.panel === "page" && ui.page) {
       ui.page.error = result.error;
     } else if (ui.panel === "insert") {

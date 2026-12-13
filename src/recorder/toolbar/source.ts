@@ -4,6 +4,7 @@ import { NAMES_JS } from "./source/names.js";
 import { PLACEMENT_JS } from "./source/placement.js";
 import { VIEWS_RAIL_JS } from "./source/views-rail.js";
 import { VIEWS_PANELS_JS } from "./source/views-panels.js";
+import { VIEWS_STORE_JS } from "./source/views-store.js";
 import { VIEWS_RENDER_JS } from "./source/views-render.js";
 import { PICKING_JS } from "./source/picking.js";
 import { HANDLERS_JS } from "./source/handlers.js";
@@ -53,6 +54,7 @@ ${DOM_JS}
 ${NAMES_JS}
 ${PLACEMENT_JS}
 ${VIEWS_RAIL_JS}
+${VIEWS_STORE_JS}
 ${VIEWS_PANELS_JS}
 ${VIEWS_RENDER_JS}
 ${PICKING_JS}

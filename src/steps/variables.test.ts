@@ -198,7 +198,7 @@ describe("editing steps with variables", () => {
     );
   });
 
-  it("refuses a name that isn't free", () => {
+  it("refuses a name that isn’t free", () => {
     for (const name of ["page", "1st", "my var", "const"])
       assert.throws(
         () =>

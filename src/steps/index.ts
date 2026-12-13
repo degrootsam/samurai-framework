@@ -11,6 +11,7 @@ export { formatSize, humanSize, parseSize, sizeFromSource } from "./files.js";
 export { locatorFromSpec } from "./build.js";
 export {
   renameVariable,
+  storedNameProblem,
   variableProblems,
   variablesUsed,
   type VariableProblem,

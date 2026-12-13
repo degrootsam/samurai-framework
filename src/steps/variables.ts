@@ -1,5 +1,23 @@
 import type { ExpectedText, Step } from "./model.js";
 
+/** A name that can stand alone in code: a letter or `_` first, then letters, digits and `_` */
+const STORED_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** Names a stored value can't take: the fixtures and globals a test reads, and the words JavaScript reserves */
+const TAKEN_NAMES = new Set(
+  "page expect env secrets inputs outputs test request browser context generatedFile await break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof undefined var void while with yield".split(
+    " ",
+  ),
+);
+
+/** What is wrong with `name` as a stored value's name, as the Name field shows it; undefined when nothing is */
+export function storedNameProblem(name: string): string | undefined {
+  if (!STORED_NAME.test(name))
+    return "Use letters, digits and _, starting with a letter";
+  if (TAKEN_NAMES.has(name)) return `“${name}” is already used by the test`;
+  return undefined;
+}
+
 /** The expected text of a check, when it has one */
 function expectedOf(step: Step): ExpectedText | undefined {
   if (step.kind !== "expect" && step.kind !== "expectPage") return undefined;
