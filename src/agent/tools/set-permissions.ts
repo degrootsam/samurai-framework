@@ -14,7 +14,7 @@ export interface PermissionsRun {
   /** Grants permissions on the live browser */
   browser: Pick<Browser, "grantPermissions">;
   /** The `use` options the run's browser started with */
-  use: Pick<UseOptions, "permissions">;
+  use: Pick<UseOptions, "permissions" | "geolocation">;
   /** Shows the person what the agent asks for and whether they allow it */
   approve(question: PermissionsQuestion): Promise<boolean>;
 }
@@ -29,7 +29,7 @@ export function setPermissions(steps: StepRecorder, run: PermissionsRun) {
     name: "setPermissions",
     description:
       "Give the test browser permissions (geolocation, notifications, camera, microphone, clipboard-read, clipboard-write) " +
-      "and, when the page needs a location, a fixed one. Use it when the page asks for a permission or a location the " +
+      "and, with geolocation, the fixed location the page gets (always give one: without it the browser has no position). Use it when the page asks for a permission or a location the " +
       "browser does not give it (a prompt, a 'location unavailable' message, a test that behaves differently per " +
       "browser). It is written in the test's own options and applies to the page at once; the permissions it has stay. " +
       "The person is asked first, every time; mention the change in your summary.",
@@ -52,6 +52,17 @@ export function setPermissions(steps: StepRecorder, run: PermissionsRun) {
         .describe("One line for the person: why the test needs this"),
     }),
     async execute({ permissions, location, reason }, context) {
+      if (
+        permissions.includes("geolocation") &&
+        !location &&
+        !steps.ownUse.geolocation &&
+        !run.use.geolocation
+      )
+        return {
+          ok: false,
+          error:
+            "setPermissions(): geolocation needs a location: give location, the place the page should get",
+        };
       const question: PermissionsQuestion = {
         permissions,
         ...(location && { location }),

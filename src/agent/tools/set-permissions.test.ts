@@ -128,11 +128,13 @@ test("the permissions the run already has stay, and the test's other use options
   const run = setup({ spec: EXISTING, runPermissions: ["notifications"] });
   const result = await run.call({
     permissions: ["geolocation"],
+    location: HERE,
     reason: "The map asks where you are.",
   });
   assert.equal(result.ok, true);
   assert.deepEqual(run.use(), {
     permissions: ["geolocation", "notifications", "camera"],
+    geolocation: HERE,
   });
   assert.match(run.now(), /locale: "nl-NL"/);
   assert.deepEqual(run.steps.permissions?.before, { permissions: ["camera"] });
@@ -189,4 +191,16 @@ test("a permission SAMURAI does not know is refused before anyone is asked", asy
   const result = await run.call({ permissions: ["push"], reason: "x" });
   assert.equal(result.ok, false);
   assert.deepEqual(run.asked, []);
+});
+
+test("geolocation without a location is refused before anyone is asked: the browser would have no position to give", async () => {
+  const run = setup();
+  const result = await run.call({
+    permissions: ["geolocation"],
+    reason: "Finds the shop.",
+  });
+  assert.equal(result.ok, false);
+  assert.match(!result.ok ? result.error : "", /geolocation needs a location/);
+  assert.deepEqual(run.asked, []);
+  assert.deepEqual(run.calls, []);
 });

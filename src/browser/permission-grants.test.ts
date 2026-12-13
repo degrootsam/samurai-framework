@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, describe, it } from "node:test";
+import logger from "../logger/index.js";
+import { resetWarnOnce } from "../logger/warn-once.js";
 import { failing, setup, stops } from "../testing/browser-context-fixture.js";
 
 afterEach(() => stops.splice(0).forEach((stop) => stop()));
@@ -124,5 +126,37 @@ describe("use.permissions", () => {
       browser.grantPermissions(["geolocation"], "https://shop.test"),
       /broken/,
     );
+  });
+});
+
+describe("geolocation without a location", () => {
+  it("warns that the page gets no position, and not when a location is set", async () => {
+    resetWarnOnce();
+    const lines: string[] = [];
+    const warn = logger.warn.bind(logger);
+    logger.warn = ((message: string) => (lines.push(message), logger)) as never;
+    try {
+      const { browser } = setup({
+        "permissions.setPermission": () => ({}),
+        "emulation.setGeolocationOverride": () => ({}),
+      });
+      await browser.setUse(
+        {
+          permissions: ["geolocation"],
+          geolocation: { latitude: 1, longitude: 2 },
+        },
+        "/p",
+      );
+      assert.deepEqual(lines, []);
+      await browser.setUse({ permissions: ["geolocation"] }, "/p");
+      assert.equal(lines.length, 1);
+      assert.match(
+        lines[0]!,
+        /geolocation without a use\.geolocation location/,
+      );
+    } finally {
+      logger.warn = warn;
+      resetWarnOnce();
+    }
   });
 });
