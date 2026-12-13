@@ -1,5 +1,6 @@
 import ts from "typescript";
-import { stepToSource } from "./emit.js";
+import { IDENTIFIER, stepToSource } from "./emit.js";
+import { variablesUsed } from "./variables.js";
 import type { TestAnnotation } from "../types/test.js";
 import type { ParsedTest, Step, TestInput, TestLocation } from "./model.js";
 import type { BrowserPermission } from "../flows/core/permissions.js";
@@ -110,7 +111,12 @@ const VALUE_FIXTURES = { env: "env", secret: "secrets", input: "inputs" };
 /** The fixtures a step's statement reads */
 function fixturesOf(step: Step): string[] {
   if (step.kind === "saveOutput") return ["outputs"];
-  if (step.kind !== "fill" || step.value.kind === "literal") return [];
+  if (
+    step.kind !== "fill" ||
+    step.value.kind === "literal" ||
+    step.value.kind === "variable"
+  )
+    return [];
   return [VALUE_FIXTURES[step.value.kind]];
 }
 
@@ -128,6 +134,34 @@ function checkInputs(parsed: ParsedTest, step: Step) {
   const { name } = step.value;
   if (!parsed.inputs?.some((input) => input.name === name))
     throw new Error(`applyEdit(): input "${name}" is not declared`);
+}
+
+/** Names a variable can't take: the fixtures and globals a test reads, and the words JavaScript reserves */
+const TAKEN_NAMES = new Set(
+  "page expect env secrets inputs outputs test request browser context generatedFile await break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof undefined var void while with yield".split(
+    " ",
+  ),
+);
+
+/**
+ * Refuses a `store` step whose name isn't a plain, free name, and a step that reads a variable no step of the test
+ * stores: its statement would not read back as that step
+ */
+function checkVariables(parsed: ParsedTest, step: Step) {
+  if (step.kind === "store") {
+    if (!IDENTIFIER.test(step.name) || TAKEN_NAMES.has(step.name))
+      throw new Error(
+        `applyEdit(): "${step.name}" can’t be the name of a variable`,
+      );
+    return;
+  }
+  for (const name of variablesUsed(step))
+    if (
+      !parsed.steps.some(
+        ({ step: other }) => other.kind === "store" && other.name === name,
+      )
+    )
+      throw new Error(`applyEdit(): no step stores variable "${name}"`);
 }
 
 /** Refuses an output the runtime can't save: from a negated check, or from a matcher that doesn't take one */
@@ -161,6 +195,7 @@ function withStep(
 ): string {
   checkInputs(parsed, step);
   checkOutput(step);
+  checkVariables(parsed, step);
   const next = withOutput(
     withFixtures(place(source, stepToSource(step)), parsed, step),
     parsed,

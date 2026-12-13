@@ -9,7 +9,14 @@ export {
 } from "./emit.js";
 export { formatSize, humanSize, parseSize, sizeFromSource } from "./files.js";
 export { locatorFromSpec } from "./build.js";
+export {
+  renameVariable,
+  variableProblems,
+  variablesUsed,
+  type VariableProblem,
+} from "./variables.js";
 export type {
+  ExpectedText,
   Expectation,
   FileEntry,
   GeneratedFileSpec,
@@ -20,6 +27,9 @@ export type {
   ParsedStep,
   ParsedTest,
   Step,
+  Pattern,
+  StoreSource,
+  UrlTemplate,
   TextMatcher,
   TestInput,
   TestLocation,

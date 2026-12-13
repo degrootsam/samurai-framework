@@ -134,7 +134,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       });
     steps.takeOut();
     return steps.before.flatMap((step) =>
-      step.kind === "goto" ? step.url : [],
+      step.kind === "goto" && typeof step.url === "string" ? step.url : [],
     );
   },
   opened: (steps, url) => {

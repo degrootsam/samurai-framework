@@ -3,6 +3,7 @@ import { generatedFile } from "../browser/generated-files.js";
 import { maskText } from "../config/mask.js";
 import { stepToSource } from "../steps/emit.js";
 import { locatorFromSpec } from "../steps/build.js";
+import { patternGroup } from "../steps/pattern.js";
 import type { FileEntry, Step, TextValue } from "../steps/model.js";
 
 /** What replaying steps needs from the run: where values come from and how long an action may wait */
@@ -27,8 +28,21 @@ const SKIPPED: ReadonlySet<Step["kind"]> = new Set([
   "screenshot",
 ]);
 
-function textOf(value: TextValue, ctx: ReplayContext): string {
+/** What the replayed `store` steps stored, by variable name */
+type Stored = Map<string, string>;
+
+function textOf(
+  value: TextValue,
+  ctx: ReplayContext,
+  stored: Stored,
+): string {
   switch (value.kind) {
+    case "variable": {
+      const found = stored.get(value.name);
+      if (found === undefined)
+        throw new Error(`${value.name} is not stored by an earlier step`);
+      return found;
+    }
     case "literal":
       return value.value;
     case "env": {
@@ -66,15 +80,58 @@ function filesOf(files: readonly FileEntry[]) {
   );
 }
 
+/** What a `store` step stores: what it reads, through its pattern as its statement applies it */
+async function storedValue(
+  page: Page,
+  step: Extract<Step, { kind: "store" }>,
+  ctx: ReplayContext,
+): Promise<string> {
+  const read = await readStored(page, step, ctx);
+  if (!step.pattern) return read;
+  const { source, flags } = step.pattern;
+  return read.match(new RegExp(source, flags))?.[patternGroup(step.pattern)] ?? "";
+}
+
+/** What a `store` step reads from the page; an element's read that gives nothing stores "" */
+async function readStored(
+  page: Page,
+  step: Extract<Step, { kind: "store" }>,
+  ctx: ReplayContext,
+): Promise<string> {
+  const { source } = step;
+  if (!("locator" in source))
+    return source.from === "url" ? page.url() : page.title();
+  const locator = locatorFromSpec(page, source.locator);
+  await locator.waitFor({ state: "attached", timeout: ctx.timeout });
+  const read =
+    "attribute" in source
+      ? await locator.getAttribute(source.attribute)
+      : source.from === "text"
+        ? await locator.innerText()
+        : await locator.inputValue();
+  return read ?? "";
+}
+
 async function perform(
   page: Page,
   step: Step,
   ctx: ReplayContext,
+  stored: Stored,
 ): Promise<void> {
   const options = { timeout: ctx.timeout };
   switch (step.kind) {
     case "goto":
-      await page.goto(step.url);
+      await page.goto(
+        typeof step.url === "string"
+          ? step.url
+          : step.url.parts
+              .map((part) =>
+                typeof part === "string"
+                  ? part
+                  : textOf({ kind: "variable", name: part.variable }, ctx, stored),
+              )
+              .join(""),
+      );
       return;
     case "click":
       return locatorFromSpec(page, step.locator).click(options);
@@ -92,7 +149,7 @@ async function perform(
       return;
     case "fill":
       return locatorFromSpec(page, step.locator).fill(
-        textOf(step.value, ctx),
+        textOf(step.value, ctx, stored),
         options,
       );
     case "press":
@@ -112,6 +169,9 @@ async function perform(
         filesOf(step.files),
         options,
       );
+    case "store":
+      stored.set(step.name, await storedValue(page, step, ctx));
+      return;
     default:
       throw new Error("cannot be replayed");
   }
@@ -144,7 +204,8 @@ function reasonOf(error: unknown): string {
 
 /**
  * Plays typed steps on the live page, in order and without a model: the actions (`goto`, `click`, `fill`, `press`,
- * `selectOption`, `check`, `uncheck`, `hover`, `dblclick`, `clear`, `setInputFiles`, `dropFiles`) and the waits.
+ * `selectOption`, `check`, `uncheck`, `hover`, `dblclick`, `clear`, `setInputFiles`, `dropFiles`), the waits and the
+ * `store` steps, whose variables the later steps read.
  * Assertions and evidence (`expect`, `expectPage`, `saveOutput`, `screenshot`) are skipped: they do not change the
  * page. A `custom` step is code the framework cannot play, so it stops the replay. A step that fails throws an
  * error naming its number and statement, with secret values masked. The test's fixtures are set up before it.
@@ -161,13 +222,14 @@ export async function replaySteps(
       custom + 1,
       "custom code cannot be replayed",
     );
+  const stored: Stored = new Map();
   for (const [index, step] of steps.entries()) {
     const n = index + 1;
     const text = stepToSource(step);
     if (SKIPPED.has(step.kind)) continue;
     ctx.onStep?.(n, steps.length, text);
     try {
-      await perform(page, step, ctx);
+      await perform(page, step, ctx, stored);
     } catch (error) {
       throw new ReplayError(
         maskText(`step ${n} (${text}) failed: ${reasonOf(error)}`),

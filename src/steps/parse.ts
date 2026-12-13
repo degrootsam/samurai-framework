@@ -3,18 +3,20 @@ import type { Modifier } from "../types/test.js";
 import type { ParsedStep, ParsedTest, UnparsedTest } from "./model.js";
 import { stringOf } from "./parse/literals.js";
 import { readStep } from "./parse/step.js";
+import { storedNames } from "./parse/store.js";
 import { readTestOptions, type TestOptionsRead } from "./test-options.js";
 
 function parseStatement(
   source: string,
   statement: ts.Statement,
   sourceFile: ts.SourceFile,
+  variables: ReadonlySet<string>,
 ): ParsedStep {
   const start = statement.getStart(sourceFile);
   const end = statement.end;
   const comments = ts.getLeadingCommentRanges(source, statement.getFullStart());
   return {
-    step: readStep(statement) ?? {
+    step: readStep(statement, variables) ?? {
       kind: "custom",
       code: source.slice(start, end),
     },
@@ -22,6 +24,18 @@ function parseStatement(
     end,
     anchor: comments?.[0]?.pos ?? start,
   };
+}
+
+/** The steps of a test body; a value may use a variable that any `store` step of the body declares */
+function parseBody(
+  source: string,
+  body: ts.Block,
+  sourceFile: ts.SourceFile,
+): ParsedStep[] {
+  const variables = storedNames(body.statements);
+  return body.statements.map((statement) =>
+    parseStatement(source, statement, sourceFile, variables),
+  );
 }
 
 function callbackFixtures(
@@ -219,9 +233,7 @@ export function parseSpecFile(source: string): {
         tests.push({
           titlePath,
           name: titlePath.join(" > "),
-          steps: body.statements.map((statement) =>
-            parseStatement(source, statement, sourceFile),
-          ),
+          steps: parseBody(source, body, sourceFile),
           bodyStart: body.getStart(sourceFile) + 1,
           bodyEnd: body.end - 1,
           ...wholeRange(node),

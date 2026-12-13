@@ -259,3 +259,71 @@ test("an engine failure while replaying is a ReplayError too, whatever it throws
   assert.equal(error.step, 1);
   assert.match(error.message, /^step 1 .*failed: browsing context is gone/);
 });
+
+test("a store step keeps what it reads for the later steps", async () => {
+  const calls: string[] = [];
+  const page = {
+    url: async () => "https://shop/orders/42",
+    getByTestId: (id: string) => ({
+      waitFor: async () => undefined,
+      innerText: async () => `text of ${id}`,
+      getAttribute: async () => null,
+      fill: async (value: string) => void calls.push(`${id}.fill(${value})`),
+    }),
+  } as unknown as Page;
+  await replaySteps(
+    page,
+    [
+      { kind: "store", name: "here", source: { from: "url" } },
+      { kind: "store", name: "sum", source: { from: "text", locator: at("total") } },
+      {
+        kind: "store",
+        name: "none",
+        source: { from: "attribute", locator: at("total"), attribute: "x" },
+      },
+      { kind: "fill", locator: at("a"), value: { kind: "variable", name: "here" } },
+      { kind: "fill", locator: at("b"), value: { kind: "variable", name: "sum" } },
+      { kind: "fill", locator: at("c"), value: { kind: "variable", name: "none" } },
+    ],
+    ctx(),
+  );
+  assert.deepEqual(calls, [
+    "a.fill(https://shop/orders/42)",
+    "b.fill(text of total)",
+    "c.fill()",
+  ]);
+});
+
+test("a variable no earlier step stored stops the replay", async () => {
+  await assert.rejects(
+    replaySteps(
+      fakePage([]),
+      [{ kind: "fill", locator: at("a"), value: { kind: "variable", name: "x" } }],
+      ctx(),
+    ),
+    (error: ReplayError) =>
+      error.step === 1 && /x is not stored by an earlier step/.test(error.message),
+  );
+});
+
+test("a goto puts the stored values in its URL, and a pattern keeps its group", async () => {
+  const calls: string[] = [];
+  const page = {
+    url: async () => "https://shop/orders/4812",
+    goto: async (url: string) => void calls.push(`goto(${url})`),
+  } as unknown as Page;
+  await replaySteps(
+    page,
+    [
+      {
+        kind: "store",
+        name: "id",
+        source: { from: "url" },
+        pattern: { source: "orders/(\\d+)", flags: "" },
+      },
+      { kind: "goto", url: { parts: ["/receipts/", { variable: "id" }] } },
+    ],
+    ctx(),
+  );
+  assert.deepEqual(calls, ["goto(/receipts/4812)"]);
+});

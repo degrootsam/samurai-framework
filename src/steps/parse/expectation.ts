@@ -1,5 +1,6 @@
 import ts from "typescript";
 import type {
+  ExpectedText,
   Expectation,
   PageExpectation,
   TextMatcher,
@@ -31,13 +32,28 @@ const TEXT_ARGUMENT_MATCHERS = [
   "toHaveAccessibleDescription",
 ] as const;
 
+const NO_VARIABLES: ReadonlySet<string> = new Set();
+
+/** A plain name that one of the test's `store` steps declares */
+function variableOf(
+  node: ts.Expression,
+  variables: ReadonlySet<string>,
+): string | undefined {
+  return ts.isIdentifier(node) && variables.has(node.text)
+    ? node.text
+    : undefined;
+}
+
 /** `env.NAME`, `secrets.NAME`, `inputs.NAME` (or `env["NAME"]` and so on) or a string literal */
 export function readValue(
   node: ts.Expression | undefined,
+  variables: ReadonlySet<string> = NO_VARIABLES,
 ): TextValue | undefined {
   if (!node) return undefined;
   const literal = stringOf(node);
   if (literal !== undefined) return { kind: "literal", value: literal };
+  const variable = variableOf(node, variables);
+  if (variable !== undefined) return { kind: "variable", name: variable };
   let object: ts.Expression;
   let name: string | undefined;
   if (ts.isPropertyAccessExpression(node)) {
@@ -73,6 +89,15 @@ export function readTextMatcher(
   return regex && { regex };
 }
 
+/** A text, a RegExp, or a variable one of the test's `store` steps declares */
+function readExpected(
+  node: ts.Expression | undefined,
+  variables: ReadonlySet<string>,
+): ExpectedText | undefined {
+  const variable = node && variableOf(node, variables);
+  return variable !== undefined ? { variable } : readTextMatcher(node);
+}
+
 /** The matchers that take `{ output }` as their last argument */
 export const OUTPUT_MATCHERS: readonly string[] = [
   ...TEXT_MATCHERS,
@@ -82,6 +107,7 @@ export const OUTPUT_MATCHERS: readonly string[] = [
 export function readExpectation(
   matcher: string,
   args: readonly ts.Expression[],
+  variables: ReadonlySet<string> = NO_VARIABLES,
 ): Expectation | undefined {
   if ((NO_ARGUMENT_MATCHERS as readonly string[]).includes(matcher))
     return args.length === 0
@@ -108,13 +134,13 @@ export function readExpectation(
   }
   if (matcher === "toHaveAttribute") {
     const name = stringOf(args[0]);
-    const expected = readTextMatcher(args[1]);
+    const expected = readExpected(args[1], variables);
     return args.length === 2 && name !== undefined && expected !== undefined
       ? { matcher, name, expected }
       : undefined;
   }
   if ((TEXT_ARGUMENT_MATCHERS as readonly string[]).includes(matcher)) {
-    const expected = readTextMatcher(args[0]);
+    const expected = readExpected(args[0], variables);
     return args.length === 1 && expected !== undefined
       ? {
           matcher: matcher as (typeof TEXT_ARGUMENT_MATCHERS)[number],
@@ -128,9 +154,10 @@ export function readExpectation(
 export function readPageExpectation(
   matcher: string,
   args: readonly ts.Expression[],
+  variables: ReadonlySet<string> = NO_VARIABLES,
 ): PageExpectation | undefined {
   if (matcher !== "toHaveURL" && matcher !== "toHaveTitle") return undefined;
-  const expected = readTextMatcher(args[0]);
+  const expected = readExpected(args[0], variables);
   return args.length === 1 && expected !== undefined
     ? { matcher, expected }
     : undefined;

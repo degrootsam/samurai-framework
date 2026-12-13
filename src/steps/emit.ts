@@ -1,5 +1,7 @@
 import { formatSize, sizeFromSource } from "./files.js";
+import { patternGroup } from "./pattern.js";
 import type {
+  ExpectedText,
   Expectation,
   FileEntry,
   LocatorCall,
@@ -7,6 +9,8 @@ import type {
   PageExpectation,
   SelectChoice,
   Step,
+  StoreSource,
+  UrlTemplate,
   TextMatcher,
   TextValue,
 } from "./model.js";
@@ -111,6 +115,7 @@ export function locatorToSource({ chain, fallbacks }: LocatorSpec): string {
 
 export function valueToSource(value: TextValue): string {
   if (value.kind === "literal") return str(value.value);
+  if (value.kind === "variable") return value.name;
   const object =
     value.kind === "env"
       ? "env"
@@ -142,6 +147,50 @@ function matcherToSource(expected: TextMatcher): string {
     : regexToSource(expected.regex);
 }
 
+/** A text check's expected text: a variable as its name, else as `matcherToSource` */
+function expectedToSource(expected: ExpectedText): string {
+  return typeof expected === "object" && "variable" in expected
+    ? expected.variable
+    : matcherToSource(expected);
+}
+
+/** A URL as a string, or with stored values as a template literal */
+function urlToSource(url: string | UrlTemplate): string {
+  if (typeof url === "string") return str(url);
+  const text = url.parts
+    .map((part) =>
+      typeof part === "string"
+        ? part.replace(/[\\`]|\$\{/g, (m) => `\\${m}`)
+        : `\${${part.variable}}`,
+    )
+    .join("");
+  return `\`${text}\``;
+}
+
+/** What a `store` step assigns: its read, with the pattern's group kept and `""` when there is nothing */
+function storeToSource(step: Extract<Step, { kind: "store" }>): string {
+  const read = storeSourceToSource(step.source);
+  if (!step.pattern) return read;
+  const plain = read.replace(/ \?\? ""$/, "");
+  const awaited = plain.startsWith("(") ? plain : `(${plain})`;
+  return `${awaited}?.match(${regexToSource(step.pattern)})?.[${patternGroup(step.pattern)}] ?? ""`;
+}
+
+/** The read a `store` step awaits; the element reads end in `?? ""`, as they type as `string | null` */
+function storeSourceToSource(source: StoreSource): string {
+  switch (source.from) {
+    case "url":
+    case "title":
+      return `await page.${source.from}()`;
+    case "text":
+      return `(await ${locatorToSource(source.locator)}.innerText()) ?? ""`;
+    case "value":
+      return `(await ${locatorToSource(source.locator)}.inputValue()) ?? ""`;
+    case "attribute":
+      return `(await ${locatorToSource(source.locator)}.getAttribute(${str(source.attribute)})) ?? ""`;
+  }
+}
+
 /** The `{ output }` option a fill or a check ends with, as its last argument */
 const outputOption = (output: string | undefined) =>
   output === undefined ? "" : `, { output: ${str(output)} }`;
@@ -164,13 +213,13 @@ function expectationToSource(
     case "toBeEmpty":
       return `${expectation.matcher}()`;
     case "toHaveAttribute":
-      return `toHaveAttribute(${str(expectation.name)}, ${matcherToSource(expectation.expected)}${tail})`;
+      return `toHaveAttribute(${str(expectation.name)}, ${expectedToSource(expectation.expected)}${tail})`;
     case "toHaveCSS":
       return `toHaveCSS(${str(expectation.name)}, ${matcherToSource(expectation.expected)})`;
     case "toHaveCount":
       return `toHaveCount(${expectation.expected})`;
     default:
-      return `${expectation.matcher}(${matcherToSource(expectation.expected)}${tail})`;
+      return `${expectation.matcher}(${expectedToSource(expectation.expected)}${tail})`;
   }
 }
 
@@ -184,7 +233,7 @@ function choiceToSource(option: SelectChoice): string {
 export function stepToSource(step: Step): string {
   switch (step.kind) {
     case "goto":
-      return `await page.goto(${str(step.url)});`;
+      return `await page.goto(${urlToSource(step.url)});`;
     case "click":
       return `await ${locatorToSource(step.locator)}.click();`;
     case "fill":
@@ -214,6 +263,8 @@ export function stepToSource(step: Step): string {
       return `await ${locatorToSource(step.locator)}.${step.kind}(${filesToSource(step.files)});`;
     case "saveOutput":
       return `await outputs.save(${str(step.name)}, ${locatorToSource(step.locator)}${step.pattern ? `, ${regexToSource(step.pattern)}` : ""});`;
+    case "store":
+      return `const ${step.name} = ${storeToSource(step)};`;
     case "custom":
       return step.code;
   }

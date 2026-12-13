@@ -56,10 +56,15 @@ export type TextValue =
   | { kind: "env"; name: string }
   | { kind: "secret"; name: string }
   /** One of the test's declared `inputs`, `inputs.name` */
-  | { kind: "input"; name: string };
+  | { kind: "input"; name: string }
+  /** A variable an earlier step of the test stored, `const name = await …` */
+  | { kind: "variable"; name: string };
 
 /** What an assertion expects of text: a string or a regular expression */
 export type TextMatcher = string | { regex: { source: string; flags: string } };
+
+/** What a text check expects: a text, a regular expression, or a variable an earlier step of the test stored */
+export type ExpectedText = TextMatcher | { variable: string };
 
 export type Expectation =
   | {
@@ -85,15 +90,15 @@ export type Expectation =
         | "toHaveId"
         | "toHaveAccessibleName"
         | "toHaveAccessibleDescription";
-      expected: TextMatcher;
+      expected: ExpectedText;
     }
-  | { matcher: "toHaveAttribute"; name: string; expected: TextMatcher }
+  | { matcher: "toHaveAttribute"; name: string; expected: ExpectedText }
   | { matcher: "toHaveCount"; expected: number };
 
 /** What an assertion expects of the page itself: its URL or title */
 export interface PageExpectation {
   matcher: "toHaveURL" | "toHaveTitle";
-  expected: TextMatcher;
+  expected: ExpectedText;
 }
 
 /** A file generated when the step runs: seeded random bytes of `size`, never stored in the project */
@@ -117,9 +122,30 @@ export type FileEntry = { path: string } | { generate: GeneratedFileSpec };
 export type SelectChoice =
   string | { value: string } | { label: string } | { index: number };
 
+/**
+ * What a `store` step reads: an element's text (`innerText`), a field's value (`inputValue`), an element's attribute
+ * (`getAttribute`), or the page's URL or title
+ */
+/** A pattern as written in a regex literal */
+export interface Pattern {
+  source: string;
+  flags: string;
+}
+
+/** A URL with stored values in it, `` `/orders/${orderId}` ``: its text and the values' names, in order */
+export interface UrlTemplate {
+  parts: (string | { variable: string })[];
+}
+
+export type StoreSource =
+  | { from: "text" | "value"; locator: LocatorSpec }
+  | { from: "attribute"; locator: LocatorSpec; attribute: string }
+  | { from: "url" | "title" };
+
 /** The restricted set of statements the recorder writes. Anything else in a test is a `custom` step */
 export type Step =
-  | { kind: "goto"; url: string }
+  /** `url` is a template when it holds stored values */
+  | { kind: "goto"; url: string | UrlTemplate }
   | { kind: "click"; locator: LocatorSpec }
   /** An action on an element with no argument: ticks or unticks it, moves the pointer over it, double-clicks it, empties a field */
   | {
@@ -161,6 +187,17 @@ export type Step =
   | { kind: "setInputFiles"; locator: LocatorSpec; files: FileEntry[] }
   /** Drops files on an element, as dragging them from the desktop does */
   | { kind: "dropFiles"; locator: LocatorSpec; files: FileEntry[] }
+  /**
+   * Stores what it reads from the page in a variable that later steps of the test use,
+   * `const name = (await locator.innerText()) ?? "";` or `const name = await page.url();`
+   */
+  | {
+      kind: "store";
+      name: string;
+      source: StoreSource;
+      /** Keeps part of what is read: the first group, else the whole match, else "" (`?.match(/…/)?.[1] ?? ""`) */
+      pattern?: Pattern;
+    }
   /** A statement the codec does not understand, kept verbatim */
   | { kind: "custom"; code: string };
 
