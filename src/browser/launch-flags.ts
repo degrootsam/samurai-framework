@@ -108,6 +108,9 @@ const browserProfiles: Record<SupportedBrowser, string> = {
     user_pref("browser.startup.page", 0);
     user_pref("browser.startup.homepage", "about:blank");
     user_pref("browser.newtabpage.enabled", false);
+    // Permissions (use.permissions, grantPermission) end with the browser: a later run on this profile starts at
+    // the browser's defaults instead of with what an earlier one was granted
+    user_pref("permissions.memory_only", true);
   `,
 };
 

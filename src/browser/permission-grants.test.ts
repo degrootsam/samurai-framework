@@ -116,30 +116,6 @@ describe("use.permissions", () => {
     );
   });
 
-  it("close() puts the grants of the browser's own context back to prompt; a user context goes with its grants", async () => {
-    const { ws, browser, commands } = setup({
-      "permissions.setPermission": () => ({}),
-      "browser.close": () => ({}),
-    });
-    await browser.grantPermissions(["geolocation"], "https://shop.test");
-    ws.emitEvent(
-      "browsingContext.navigationStarted",
-      navigation("u7", "https://maps.test/"),
-    );
-    await sleep(30);
-    await browser.close();
-    assert.deepEqual(
-      commands("permissions.setPermission").filter((p) => p.state === "prompt"),
-      [
-        {
-          descriptor: { name: "geolocation" },
-          state: "prompt",
-          origin: "https://shop.test",
-        },
-      ],
-    );
-  });
-
   it("another failure is not taken for a missing permission", async () => {
     const { browser } = setup({
       "permissions.setPermission": () => failing("unknown error", "broken"),

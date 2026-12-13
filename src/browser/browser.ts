@@ -279,7 +279,6 @@ export class Browser {
     const exited = new Promise((resolve) =>
       this.browserProc.once("exit", resolve),
     );
-    await this.permissions?.takeBack();
     // User contexts outlive the browser in its profile unless they are removed
     await Promise.allSettled(
       [...this.userContexts.values()].map((context) => context.close()),

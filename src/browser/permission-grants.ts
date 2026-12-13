@@ -32,8 +32,8 @@ function webOrigin(url: string): string | undefined {
  * Grants `use.permissions` to every origin the browser's pages open. A new origin is granted as soon as a navigation to
  * it starts (`browsingContext.navigationStarted`), before its document runs; the origins known up front (the base
  * URL's, those the pages are on) at once. A permission the browser does not have is reported once and skipped from then
- * on. A permission that is not listed is never touched: it stays as the browser has it. Firefox keeps a grant of the
- * browser's own context in its profile, after the browser closed, so `takeBack` puts those back to "prompt" at the end.
+ * on. A permission that is not listed is never touched: it stays as the browser has it. Firefox keeps permissions in
+ * memory only (`permissions.memory_only` in the profile's prefs), so a grant ends with the browser.
  */
 export class PermissionGrants {
   private readonly names: BrowserPermission[] = [];
@@ -92,25 +92,6 @@ export class PermissionGrants {
   public async userContext(id: string): Promise<void> {
     for (const origin of this.origins)
       await this.grant({ userContext: id, url: origin });
-  }
-
-  /**
-   * Puts what was granted in the browser's own context back to "prompt", where a browser starts: otherwise Firefox
-   * would still grant it in the next run on this profile. Failures are left: the browser may be going away already
-   */
-  public async takeBack(): Promise<void> {
-    for (const place of this.granted) {
-      const [userContext, origin] = place.split(" ") as [string, string];
-      if (userContext !== "default") continue;
-      for (const name of this.names)
-        await this.connector
-          .send("permissions.setPermission", {
-            descriptor: { name },
-            state: "prompt",
-            origin,
-          })
-          .catch(() => undefined);
-    }
   }
 
   private readonly onNavigation = ({ userContext, url }: NavigationInfo) => {
