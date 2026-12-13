@@ -129,6 +129,16 @@ export class Normaliser {
     return this.next;
   }
 
+  /** Starts again at index `at`, as a new recording would: what came before is not built on */
+  public restart(at: number): void {
+    this.next = at;
+    this.lastFill = undefined;
+    this.lastAction = -Infinity;
+    this.lastStep = undefined;
+    this.lastClick = undefined;
+    this.picker = undefined;
+  }
+
   private insert(step: Step, declare?: TestInput): RecorderEvent {
     this.lastStep = step;
     this.picker = undefined;

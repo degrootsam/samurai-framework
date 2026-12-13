@@ -11,6 +11,8 @@ import {
 import type { PreparedRun } from "../runner/prepare-run.js";
 import type { ParsedTest } from "../steps/model.js";
 import type { SupportedBrowser } from "../types/browser.js";
+import type { Recorder } from "./recorder.js";
+import type { RecordResult } from "./session.js";
 
 /** Time (ms) a replayed action waits for its element, as the agent's replay */
 const REPLAY_TIMEOUT = 10000;
@@ -84,4 +86,81 @@ export async function replayBefore(input: {
       ...(input.onStep && { onStep: input.onStep }),
     },
   );
+}
+
+/** What a replay before recording needs besides `replayBefore`'s input */
+interface ReplayIntoInput {
+  test: ParsedTest;
+  at: number;
+  page: Page;
+  run: PreparedRun;
+  /** Started with `replaying`: shows the progress in its toolbar */
+  recorder: Recorder;
+  /** Settles when the person stops: the signal, the window or the toolbar's Stop */
+  ended: Promise<void>;
+  onStep?: ReplayProgress | undefined;
+  onFailed?: ((error: ReplayError) => Promise<void>) | undefined;
+}
+
+/**
+ * Replays steps `0…at-1` for a recording that continues a test. Returns the index to record from: `at`, or the
+ * failed step's when `onFailed` resolves (the person records from there); undefined when the person stopped during
+ * the replay or instead. A failed step without `onFailed`, or any other error, is thrown.
+ */
+export async function replayInto(
+  input: ReplayIntoInput,
+): Promise<number | undefined> {
+  const { recorder } = input;
+  const replay = replayBefore({
+    ...input,
+    onStep: (n, total, text) => {
+      recorder.replayProgress(`Replaying ${n} of ${total}…`);
+      input.onStep?.(n, total, text);
+    },
+  });
+  // Stopping wins the race; the replay that then fails (its page is gone) is not reported
+  replay.catch(() => undefined);
+  let failed: ReplayError;
+  try {
+    const done = await Promise.race([
+      replay.then(() => true),
+      input.ended.then(() => false),
+    ]);
+    return done ? input.at : undefined;
+  } catch (error) {
+    if (
+      !(error instanceof ReplayError) ||
+      error.step === undefined ||
+      !input.onFailed
+    )
+      throw error;
+    failed = error;
+  }
+  const step = failed.step!;
+  recorder.replayProgress(`Replay stopped at step ${step}.`);
+  const record = await Promise.race([
+    input.onFailed(failed).then(() => true),
+    input.ended.then(() => false),
+  ]);
+  return record ? step - 1 : undefined;
+}
+
+/** The result of a recording that was stopped before it recorded anything */
+export function emptyResult(
+  file: string,
+  test: string,
+  folder: { relative: string },
+): RecordResult {
+  return {
+    file,
+    test,
+    events: [],
+    secrets: [],
+    unsetSecrets: [],
+    files: [],
+    missingFiles: [],
+    filesFolder: folder.relative,
+    filesIgnored: false,
+    firstFiles: false,
+  };
 }

@@ -51,6 +51,12 @@ export interface RecorderOptions {
   at?: number;
   /** Write the page the recording starts on as a `goto` step. Pass false when `at` > 0. @default true */
   initialGoto?: boolean;
+  /**
+   * Start without recording, while the caller replays the test's earlier steps on the page: nothing is recorded, the
+   * toolbar says "Replaying…" (see `replayProgress`) with its tools off, and `initialGoto` is not written. Recording
+   * starts with `startRecording`. @default false
+   */
+  replaying?: boolean;
   /** URLs inside it are written relative to it, as `page.goto` resolves them */
   baseURL?: string;
   /** Shows the recorder toolbar in the page (pause, assert, page, insert, wait, screenshot, stop). Without it, no toolbar */

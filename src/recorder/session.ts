@@ -18,9 +18,11 @@ import {
   prepareRecordingBrowser,
   recordingUse,
 } from "./session-browser.js";
+import type { ReplayError } from "../agent/replay.js";
 import {
+  emptyResult,
   recordingFixtures,
-  replayBefore,
+  replayInto,
   type ReplayProgress,
 } from "./session-replay.js";
 import { resultSecrets, toolbarOptions } from "./session-secrets.js";
@@ -44,11 +46,18 @@ export interface RecordSpecOptions extends ProjectOptions {
   /**
    * Continue an existing test: set up its fixtures, as a run would, then replay steps `0…at-1` (checks and evidence
    * skipped) before recording, so the page is where they leave it. A step that fails, or custom code, stops the
-   * recording before anything is written: the error is a `ReplayError` that names the step. @default false
+   * recording before anything is written (see `onReplayFailed`): the error is a `ReplayError` that names the step.
+   * @default false
    */
   replay?: boolean;
   /** Called before each step that `replay` plays, with its 1-based number, the total and its statement (secrets masked) */
   onReplay?: ReplayProgress;
+  /**
+   * With `replay`: a step could not be replayed. The browser stays open on the page as it is; resolve to record from
+   * there, before the failed step (which stays after the new ones). Stopping while it waits ends the recording with
+   * nothing written. Without it the `ReplayError` is thrown.
+   */
+  onReplayFailed?: (error: ReplayError) => Promise<void>;
   /** The page to start on. @default the environment's base URL; without one the browser starts blank */
   url?: string;
   /** The browser to record in. @default the first of the config's `browsers`, else Firefox */
@@ -148,6 +157,19 @@ export async function recordSpec(
     };
     let stopRequested!: () => void;
     const stopped = new Promise<void>((resolve) => (stopRequested = resolve));
+    let windowClosed = false;
+    void browser.exited.then(() => (windowClosed = true));
+    // The person stops: the signal, the window or the toolbar's Stop
+    const ended = new Promise<void>((resolve) => {
+      if (options.signal?.aborted) return resolve();
+      options.signal?.addEventListener("abort", () => resolve(), {
+        once: true,
+      });
+      void browser.exited.then(resolve);
+      void stopped.then(resolve);
+    });
+    // Only a test with steps before `at` is replayed; an empty one records at once
+    const replaying = continuing && at > 0;
     try {
       const start = options.url ?? settings.baseURL;
       // The test's fixtures first, as in a run: before the page goes anywhere
@@ -163,17 +185,10 @@ export async function recordSpec(
       if (options.url !== undefined) await page.goto(options.url);
       else if (settings.baseURL !== undefined)
         await page.navigateTo(settings.baseURL);
-      if (continuing)
-        await replayBefore({
-          test: spec.test,
-          at,
-          page,
-          run,
-          onStep: options.onReplay,
-        });
       recorder = await page.record({
         at,
         initialGoto: at === 0 && start !== undefined,
+        replaying,
         ...(settings.baseURL !== undefined && { baseURL: settings.baseURL }),
         toolbar: {
           ...(await toolbarOptions(
@@ -202,25 +217,33 @@ export async function recordSpec(
           options.onEvent?.(event, text);
         },
       });
+      const from = replaying
+        ? await replayInto({
+            test: spec.test,
+            at,
+            page,
+            run,
+            recorder,
+            ended,
+            onStep: options.onReplay,
+            onFailed: options.onReplayFailed,
+          })
+        : at;
+      // Stopped during the replay (or after a step failed): nothing was recorded
+      if (from === undefined) return emptyResult(file, spec.testName, folder);
+      if (replaying)
+        await recorder.startRecording(from, from === 0 && start !== undefined);
       await options.onStarted?.({ page, browser });
       const queued = waiting ?? [];
       waiting = undefined;
       options.onStatus?.({ state: "recording", toolbar: toolbarLoaded });
       for (const status of queued) options.onStatus?.(status);
 
-      let windowClosed = false;
-      void browser.exited.then(() => (windowClosed = true));
-      await new Promise<void>((resolve) => {
-        if (options.signal?.aborted) return resolve();
-        options.signal?.addEventListener("abort", () => resolve(), {
-          once: true,
-        });
-        void browser.exited.then(resolve);
-        void stopped.then(resolve);
-      });
-      // With the window gone there is nothing to ask: what was reported before is in the file
-      if (!windowClosed) await recorder.stop().catch(() => undefined);
+      await ended;
     } finally {
+      // With the window gone there is nothing to ask: what was reported before is in the file
+      if (recorder && !windowClosed)
+        await recorder.stop().catch(() => undefined);
       await fixtures?.teardown().catch(() => undefined);
       await browser.close().catch(() => undefined);
     }

@@ -13,7 +13,10 @@ type MatcherChoice = Expectation["matcher"];
 
 /** What the toolbar draws; secrets are names only */
 export interface ToolbarState {
-  status: "recording" | "paused";
+  /** `replaying`: the test's earlier steps are being replayed before recording; nothing is recorded and the tools are off */
+  status: "recording" | "paused" | "replaying";
+  /** While `replaying`: what the toolbar says ("Replaying 3 of 7…") */
+  replay?: string;
   collapsed: boolean;
   /** Top-left corner in CSS pixels; null = the default spot (top right, 12 px in) */
   position: { x: number; y: number } | null;

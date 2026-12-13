@@ -51,6 +51,7 @@ export const SETUP_JS = String.raw`  if (window !== window.top) return;
     listening.push([target, type, handler, capture === true]);
   };
   const paused = () => state.status === "paused";
+  const replaying = () => state.status === "replaying";
   // Whole pixels, so a rail at the far edge does not overhang it by a rounding error
   const clamp = (value, max) => Math.max(0, Math.min(value, Math.floor(max)));
 `;

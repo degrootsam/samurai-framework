@@ -169,6 +169,49 @@ test(
 );
 
 test(
+  "recordSpec with replay records from a step that did not replay when onReplayFailed resolves",
+  OPTIONS,
+  async () => {
+    const { dir, config } = project();
+    const file = path.join(dir, "tests/e.spec.ts");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `import { test } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n  await page.goto(${JSON.stringify(PAGE)});\n  await page.evaluate(() => localStorage.clear());\n  await page.getByLabel("Name").fill("Sam");\n});\n`,
+    );
+    const controller = new AbortController();
+    let failedAt: number | undefined;
+    await recordSpec({
+      projectDir: dir,
+      config,
+      dataDir: path.join(dir, "data"),
+      file: "tests/e.spec.ts",
+      replay: true,
+      onReplayFailed: async (error) => {
+        failedAt = error.step;
+      },
+      url: PAGE,
+      headless: true,
+      port: 9286,
+      signal: controller.signal,
+      onStarted: async ({ page }) => {
+        await page.getByText("Save").click();
+        await pause(500);
+        controller.abort();
+      },
+    });
+    assert.equal(failedAt, 2);
+    assert.deepEqual(
+      parseSpec(readFileSync(file, "utf8"))[0]!.steps.map(
+        ({ step }) => step.kind,
+      ),
+      ["goto", "click", "custom", "fill"],
+      "the new step goes before the one that did not replay",
+    );
+  },
+);
+
+test(
   "recordSpec refuses a missing file without --new, and does not create it",
   OPTIONS,
   async () => {

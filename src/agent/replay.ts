@@ -125,6 +125,8 @@ export class ReplayError extends Error {
   constructor(
     message: string,
     readonly step?: number,
+    /** Why the step failed, without the step itself ("secrets.TEST_CARD has no value"); secrets masked */
+    readonly reason?: string,
   ) {
     super(message);
   }
@@ -157,6 +159,7 @@ export async function replaySteps(
     throw new ReplayError(
       `step ${custom + 1} is custom code and cannot be replayed`,
       custom + 1,
+      "custom code cannot be replayed",
     );
   for (const [index, step] of steps.entries()) {
     const n = index + 1;
@@ -169,6 +172,7 @@ export async function replaySteps(
       throw new ReplayError(
         maskText(`step ${n} (${text}) failed: ${reasonOf(error)}`),
         n,
+        maskText(reasonOf(error)),
       );
     }
   }

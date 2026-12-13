@@ -79,6 +79,38 @@ export class Recorder {
     return this.toolbar?.controller;
   }
 
+  /** Still replaying the test's earlier steps (`replaying`) */
+  private replaying = false;
+
+  /** Nothing is recorded now: paused, or replaying */
+  private get quiet(): boolean {
+    return this.replaying || this.controller?.paused === true;
+  }
+
+  /** While `replaying`: what the toolbar says, such as "Replaying 3 of 7…" */
+  public replayProgress(text: string): void {
+    if (this.replaying) this.controller?.replaying(text);
+  }
+
+  /**
+   * Ends `replaying`: steps are recorded from index `at` on (the page is where the replayed steps left it), with the
+   * page it is on as a first `goto` when `initialGoto`
+   */
+  public async startRecording(at: number, initialGoto: boolean): Promise<void> {
+    if (!this.replaying) return;
+    this.enqueue(async () => {
+      this.normaliser.restart(at);
+      if (initialGoto) {
+        const url = await this.page.url();
+        if (url !== "about:blank") this.emit(this.normaliser.initialGoto(url));
+      }
+      await this.unmute();
+      this.replaying = false;
+      this.controller?.recordingStarted();
+    });
+    await this.queue.tail;
+  }
+
   /** Files stored or reused in the files folder by this recording, project-relative */
   public get storedFiles(): string[] {
     return this.files?.storedFiles ?? [];
@@ -108,7 +140,8 @@ export class Recorder {
       `samurai-recorder-${randomUUID()}`,
       `samurai-toolbar-${randomUUID()}`,
     );
-    await recorder.begin(options.initialGoto ?? true);
+    recorder.replaying = options.replaying === true;
+    await recorder.begin(!recorder.replaying && (options.initialGoto ?? true));
     return recorder;
   }
 
@@ -179,7 +212,7 @@ export class Recorder {
     this.known.clear();
     this.enqueue(async () => {
       // Paused: navigations are not recorded either
-      if (this.controller?.paused) return;
+      if (this.quiet) return;
       this.emit(this.normaliser.navigated(params.url, Date.now()));
     });
   };
@@ -191,6 +224,7 @@ export class Recorder {
   private async begin(initialGoto: boolean): Promise<void> {
     const toolbar = this.options.toolbar;
     if (toolbar) this.toolbar = this.createToolbar(toolbar);
+    if (this.replaying) this.controller?.replaying("Replaying…");
     this.files = this.createFiles();
     this.connector.onEvent("script.message", this.onMessage);
     this.connector.onEvent(
@@ -214,6 +248,7 @@ export class Recorder {
         arguments: [new ChannelArg(this.channel)],
         onRunError: "log",
       });
+      if (this.replaying) await this.mute();
       if (this.options.files) {
         this.filesPreload = await addPreload(this.connector, {
           source: filesCaptureSource({
@@ -305,7 +340,7 @@ export class Recorder {
 
   private async handle(message: PageMessage): Promise<void> {
     // Paused: what the capture script still reports (before a new document is muted) is dropped
-    if (this.controller?.paused) return;
+    if (this.quiet) return;
     const locator = await this.locatorFor(message);
     if (!locator) {
       logger.warn(
@@ -321,7 +356,7 @@ export class Recorder {
   private async fromFiles(message: FilesMessage): Promise<void> {
     const now = Date.now();
     if (message.type !== "files") {
-      if (!this.controller?.paused)
+      if (!this.quiet)
         this.emit(this.normaliser.observe(message, now));
       return;
     }
@@ -333,7 +368,7 @@ export class Recorder {
             releasePageFile(this.connector, this.context, file.id),
           ),
       );
-    if (this.controller?.paused) return void (await release(0));
+    if (this.quiet) return void (await release(0));
     // storePageFile releases its own file; whatever it never reached is released here, on any exit
     let started = 0;
     try {
@@ -413,7 +448,7 @@ export class Recorder {
       onRunError: "log",
     }).catch(() => undefined);
     // A later recording of this document must not start muted
-    if (this.controller?.paused) await this.unmute().catch(() => undefined);
+    if (this.quiet) await this.unmute().catch(() => undefined);
     if (this.toolbarPreload) {
       // The window may stay open: take the toolbar and its listeners off the page
       await runInLoadedContexts(this.connector, {

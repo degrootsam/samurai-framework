@@ -40,7 +40,8 @@ const READY_WITHIN = 2000;
  * their names and whether they are set.
  */
 export class ToolbarController {
-  private status: "recording" | "paused" = "recording";
+  private status: ToolbarState["status"] = "recording";
+  private replayText: string | undefined;
   private collapsed = false;
   private position: { x: number; y: number } | null = null;
   private steps = 0;
@@ -97,13 +98,32 @@ export class ToolbarController {
   /** What the action handlers (assert, insert, add) use of this controller */
   private readonly actions: ActionContext;
 
+  /** Nothing is recorded: paused, or still replaying the test's earlier steps */
   public get paused(): boolean {
-    return this.status === "paused";
+    return this.status !== "recording";
+  }
+
+  /** The test's earlier steps are replayed: the toolbar says `text` and its tools are off until `recordingStarted` */
+  public replaying(text: string): void {
+    if (this.status === "paused") return;
+    this.status = "replaying";
+    this.replayText = text;
+    this.pick = undefined;
+    this.push();
+  }
+
+  /** The replay is over: recording starts */
+  public recordingStarted(): void {
+    if (this.status !== "replaying") return;
+    this.status = "recording";
+    this.replayText = undefined;
+    this.push();
   }
 
   private state(): ToolbarState {
     return {
       status: this.status,
+      ...(this.replayText !== undefined && { replay: this.replayText }),
       collapsed: this.collapsed,
       position: this.position,
       steps: this.steps,
@@ -131,7 +151,8 @@ export class ToolbarController {
   }
 
   private reportStatus(): void {
-    if (!this.disposed)
+    // A replay is not a recording status: the first one is reported when recording starts
+    if (!this.disposed && this.status !== "replaying")
       this.deps.onStatus({ state: this.status, toolbar: this.toolbar });
   }
 
@@ -318,7 +339,7 @@ export class ToolbarController {
   }
 
   private async resume(): Promise<void> {
-    if (!this.paused) return;
+    if (this.status !== "paused") return;
     const url = await this.deps.currentUrl();
     await this.deps.unmute();
     this.status = "recording";

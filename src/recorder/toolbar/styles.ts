@@ -23,6 +23,8 @@ code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .st { display: flex; align-items: center; gap: 6px; padding: 4px 6px; font-weight: 600; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 3px rgba(255,77,79,.25); flex: none; }
 .dot.pause { background: #f5b301; box-shadow: 0 0 0 3px rgba(245,179,1,.25); }
+.dot.replay { width: 12px; height: 12px; background: none; box-shadow: none; border: 2px solid #1d3a66; border-top-color: #60a5fa; animation: samurai-spin 1s linear infinite; }
+@keyframes samurai-spin { to { transform: rotate(360deg); } }
 .b { padding: 5px 7px; border-radius: 6px; display: flex; align-items: center; gap: 6px; width: 100%; }
 .b:hover:not(:disabled) { background: #2a2c33; }
 .b.on, .b.on:hover:not(:disabled) { background: #2f6fed; color: #fff; }

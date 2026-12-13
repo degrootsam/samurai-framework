@@ -40,6 +40,27 @@ describe("ToolbarController", () => {
     controller.dispose();
   });
 
+  it("replaying: says the progress, ignores pause and resume and tools, then records", async () => {
+    const { controller, last, statuses, calls, observed } = setup();
+    controller.replaying("Replaying 3 of 7…");
+    assert.equal(controller.paused, true, "nothing is recorded while replaying");
+    assert.equal(last().status, "replaying");
+    assert.equal(last().replay, "Replaying 3 of 7…");
+    await controller.handle(msg({ action: "pause" }));
+    await controller.handle(msg({ action: "resume" }));
+    assert.equal(last().status, "replaying");
+    await controller.handle(insert(1, "env", "testUser"));
+    assert.deepEqual(observed, []);
+    assert.deepEqual(statuses, [], "a replay is not a recording status");
+    assert.ok(!calls.includes("unmute"));
+
+    controller.recordingStarted();
+    assert.equal(controller.paused, false);
+    assert.equal(last().status, "recording");
+    assert.equal(last().replay, undefined);
+    controller.dispose();
+  });
+
   it("pauses: mutes capture, reports paused and ignores tools", async () => {
     const { controller, last, statuses, calls, observed, replies } = setup();
     await controller.handle(msg({ action: "pause" }));
