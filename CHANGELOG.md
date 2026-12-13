@@ -1,3 +1,23 @@
+## 0.24.2 (2026-12-13)
+
+### 🚀 Features
+
+- **framework:** ask the agent to write its closing summary in Markdown
+- **framework:** runPlan takes the plan's title
+- **framework:** let the agent replace a step of the person's, after asking
+- **framework:** ask the person before the agent takes a step of theirs out
+- **framework:** let a continuing agent go back and take out steps of the test
+
+### 🩹 Fixes
+
+- **framework:** apply the config's use options when recording
+- **framework:** keep the test's line in a failed check's stack
+- **framework:** let the agent take a stray step of code out of the test
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.1 (2026-12-11)
 
 ### 🚀 Features
