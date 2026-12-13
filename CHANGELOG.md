@@ -1,3 +1,23 @@
+## 0.24.3 (2026-12-13)
+
+### 🚀 Features
+
+- **framework:** the recorder's toolbar shows the replay, and a failed step can be recorded from
+- **framework:** recordSpec can replay a test's steps before recording
+- **framework:** let the agent give a test browser permissions
+- **framework:** read and write a test's own permissions in the step codec
+- **framework:** give a test its own use options
+- **framework:** grant browser permissions with use.permissions
+
+### 🩹 Fixes
+
+- **framework:** keep Firefox's permissions in memory only
+- **framework:** keep replayBefore private to session-replay
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.2 (2026-12-13)
 
 ### 🚀 Features
