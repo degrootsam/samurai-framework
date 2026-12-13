@@ -254,7 +254,7 @@ An option the browser does not support is handled by where it was set:
 | config `use`, a group's `use`, `test.use()`           | Skipped with a warning, printed once per process (`isMobile` and `hasTouch` on Firefox); the rest is applied         |
 | `page.use()`, `context.use()`, `browser.newContext()` | Throws `UseUnsupportedError` naming the option and what was applied before it; `newContext` leaves no context behind |
 
-Firefox 158 does not support `hasTouch` and `javaScriptEnabled` at run time (`javaScriptEnabled` is a profile setting there: put it in config `use`, a group's `use` or `test.use()`); Chrome 155 supports every run-time option. If a later option fails, the earlier ones stay applied and `UseError` lists which. Geolocation only answers once the permission is granted.
+Firefox 158 does not support `hasTouch` and `javaScriptEnabled` at run time (`javaScriptEnabled` is a profile setting there: put it in config `use`, a group's `use` or `test.use()`); Chrome 155 supports every run-time option. If a later option fails, the earlier ones stay applied and `UseError` lists which. Geolocation only answers once the permission is granted: list it in `use.permissions` (see [Browser permissions](/framework/write-tests/fixtures/#browser-permissions)) or call `page.grantPermission("geolocation")`.
 
 ## Contexts
 

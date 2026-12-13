@@ -282,22 +282,23 @@ test.describe("as a customer", () => {
 });
 ```
 
-| Option                | Value                                                                      | What it does                                                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `locale`              | BCP 47 tag, `"nl-NL"`                                                      | `navigator.language`, `Intl` formatting and the `Accept-Language` header                                                                                                |
-| `timezone`            | IANA name, `"Asia/Tokyo"`                                                  | The timezone of `Date` and `Intl`                                                                                                                                       |
-| `userAgent`           | string                                                                     | The `User-Agent` header and `navigator.userAgent`                                                                                                                       |
-| `geolocation`         | `{ latitude, longitude, accuracy? }`                                       | The position `navigator.geolocation` reports; it answers once the permission is granted (`page.grantPermission("geolocation")`)                                         |
-| `offline`             | `boolean`                                                                  | `true`: no network, `navigator.onLine` is false and requests fail                                                                                                       |
-| `orientation`         | `"portrait" \| "landscape"` or a full type such as `"landscape-secondary"` | What `screen.orientation` reports                                                                                                                                       |
-| `screen`              | `{ width, height }`                                                        | What `screen.width` and `screen.height` report                                                                                                                          |
-| `javaScriptEnabled`   | `boolean`                                                                  | `false` runs pages without JavaScript                                                                                                                                   |
-| `acceptInsecureCerts` | `boolean`                                                                  | Open sites with a self-signed, expired or mismatched certificate                                                                                                        |
-| `hasTouch`            | `boolean`                                                                  | Touch input: `navigator.maxTouchPoints` is 1. **Chrome only**                                                                                                           |
-| `isMobile`            | `boolean`                                                                  | A phone-like page: the layout viewport follows the page's `<meta name="viewport">`. **Chrome only**                                                                     |
-| `storageState`        | path or `{ cookies, origins }`                                             | Cookies and local storage to start with, in the format Playwright's `storageState` files use. A path is relative to the project folder; it is read when the test starts |
-| `extraHTTPHeaders`    | `Record<string, string>`                                                   | Headers added to every request of the page. An inner value replaces the whole outer object, headers are not merged                                                      |
-| `colorScheme`         | `"light" \| "dark" \| "no-preference"`                                     | What `prefers-color-scheme` reports. On Firefox `"no-preference"` means the browser's own setting                                                                       |
+| Option                | Value                                                                                                             | What it does                                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `locale`              | BCP 47 tag, `"nl-NL"`                                                                                             | `navigator.language`, `Intl` formatting and the `Accept-Language` header                                                                                                |
+| `timezone`            | IANA name, `"Asia/Tokyo"`                                                                                         | The timezone of `Date` and `Intl`                                                                                                                                       |
+| `userAgent`           | string                                                                                                            | The `User-Agent` header and `navigator.userAgent`                                                                                                                       |
+| `geolocation`         | `{ latitude, longitude, accuracy? }`                                                                              | The position `navigator.geolocation` reports; it answers once the permission is granted (`permissions: ["geolocation"]`, or `page.grantPermission("geolocation")`)      |
+| `permissions`         | a list of `"geolocation"`, `"notifications"`, `"camera"`, `"microphone"`, `"clipboard-read"`, `"clipboard-write"` | Granted to every site the test's pages open, before the page's own script runs (below)                                                                                  |
+| `offline`             | `boolean`                                                                                                         | `true`: no network, `navigator.onLine` is false and requests fail                                                                                                       |
+| `orientation`         | `"portrait" \| "landscape"` or a full type such as `"landscape-secondary"`                                        | What `screen.orientation` reports                                                                                                                                       |
+| `screen`              | `{ width, height }`                                                                                               | What `screen.width` and `screen.height` report                                                                                                                          |
+| `javaScriptEnabled`   | `boolean`                                                                                                         | `false` runs pages without JavaScript                                                                                                                                   |
+| `acceptInsecureCerts` | `boolean`                                                                                                         | Open sites with a self-signed, expired or mismatched certificate                                                                                                        |
+| `hasTouch`            | `boolean`                                                                                                         | Touch input: `navigator.maxTouchPoints` is 1. **Chrome only**                                                                                                           |
+| `isMobile`            | `boolean`                                                                                                         | A phone-like page: the layout viewport follows the page's `<meta name="viewport">`. **Chrome only**                                                                     |
+| `storageState`        | path or `{ cookies, origins }`                                                                                    | Cookies and local storage to start with, in the format Playwright's `storageState` files use. A path is relative to the project folder; it is read when the test starts |
+| `extraHTTPHeaders`    | `Record<string, string>`                                                                                          | Headers added to every request of the page. An inner value replaces the whole outer object, headers are not merged                                                      |
+| `colorScheme`         | `"light" \| "dark" \| "no-preference"`                                                                            | What `prefers-color-scheme` reports. On Firefox `"no-preference"` means the browser's own setting                                                                       |
 
 A `storageState` object looks like this (`expires` is in seconds; `-1` or no value is a session cookie):
 
@@ -326,6 +327,44 @@ test.use({
 ```
 
 Local storage can only be written once the browser is on its origin, so the framework opens a scratch tab on each origin of the state (the request is answered by the framework and never reaches the network), writes the entries and closes the tab before the test starts.
+
+### Browser permissions
+
+`permissions` grants browser permissions, so a page that asks for one gets it instead of a prompt nobody answers. Browsers do not agree on what a page gets without it (headless Chrome grants geolocation, Firefox leaves it at "prompt"), so a test that depends on a permission says so:
+
+```ts
+test.use({
+  permissions: ["geolocation"],
+  geolocation: { latitude: 52.37, longitude: 4.9 },
+});
+```
+
+Each listed permission is granted to the base URL's site when the test starts, and to every other site a page of the test opens as soon as the navigation to it starts, before the page's own script runs, in every context of the test. A permission that is not listed is left as the browser has it: it is never set to "prompt" or "denied". The list of a later layer replaces the one before it (a test's list replaces the config's), it is not merged. Firefox keeps a granted permission in its profile, so at the end of the test the grants are put back to "prompt" and the next test starts as the browser does.
+
+| Permission                          | Firefox                    | Chrome |
+| ----------------------------------- | -------------------------- | ------ |
+| `geolocation`, `notifications`      | yes                        | yes    |
+| `camera`, `microphone`              | yes                        | yes    |
+| `clipboard-read`, `clipboard-write` | no: skipped with a warning | yes    |
+
+### A test's own use options
+
+`test.use()` applies to the whole file or `describe` block. For one test only, give `use` in the test's options; it comes after the `test.use()` calls around the test, so it wins, and the other tests keep theirs. It takes the options of `test.use()` and is checked the same way:
+
+```ts
+test(
+  "shows the nearest shop",
+  {
+    use: {
+      permissions: ["geolocation"],
+      geolocation: { latitude: 52.37, longitude: 4.9 },
+    },
+  },
+  async ({ page }) => {
+    await page.goto("/shops");
+  },
+);
+```
 
 The options apply to the test's `page`, to every page opened in its `context`, and to the contexts the test creates with `browser.newContext()`; options passed to `newContext` win. A wrong value is refused with `use(): what is wrong`, for example `use(): invalid locale "xx!"`, `use(): isMobile must be true or false, got "yes"` or `use(): storageState file "auth.json" could not be read: ...`. `test.use` itself refuses an option it does not know.
 
