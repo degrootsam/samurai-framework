@@ -46,7 +46,8 @@ export async function storeAction(
         ? { from: "attribute", locator: pick.locator, attribute }
         : { from: message.from, locator: pick.locator };
   const read = message.from === "text" ? pick.text : String(message.read ?? "");
-  const kept = keptByPattern(read, pattern && { source: pattern.source, flags: "" }) ?? "";
+  const kept =
+    keptByPattern(read, pattern && { source: pattern.source, flags: "" }) ?? "";
   ctx.setPick(undefined);
   ctx.deps.stored?.(name, maskSecrets(ctx.secrets)(kept));
   ctx.deps.observe({

@@ -26,7 +26,10 @@ function withPattern(
   )
     return undefined;
   const pattern = readRegex(match.arguments[0]);
-  if (!pattern || Number(node.argumentExpression.text) !== patternGroup(pattern))
+  if (
+    !pattern ||
+    Number(node.argumentExpression.text) !== patternGroup(pattern)
+  )
     return undefined;
   return { read: unwrap(match.expression.expression), pattern };
 }

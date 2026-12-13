@@ -33,11 +33,7 @@ const SKIPPED: ReadonlySet<Step["kind"]> = new Set([
 /** What the replayed `store` steps stored, by variable name */
 type Stored = Map<string, string>;
 
-function textOf(
-  value: TextValue,
-  ctx: ReplayContext,
-  stored: Stored,
-): string {
+function textOf(value: TextValue, ctx: ReplayContext, stored: Stored): string {
   switch (value.kind) {
     case "variable": {
       const found = stored.get(value.name);
@@ -128,7 +124,11 @@ async function perform(
                 typeof part === "string"
                   ? part
                   : "variable" in part
-                    ? textOf({ kind: "variable", name: part.variable }, ctx, stored)
+                    ? textOf(
+                        { kind: "variable", name: part.variable },
+                        ctx,
+                        stored,
+                      )
                     : textOf({ kind: "env", name: part.env }, ctx, stored),
               )
               .join(""),

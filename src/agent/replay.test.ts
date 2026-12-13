@@ -275,15 +275,31 @@ test("a store step keeps what it reads for the later steps", async () => {
     page,
     [
       { kind: "store", name: "here", source: { from: "url" } },
-      { kind: "store", name: "sum", source: { from: "text", locator: at("total") } },
+      {
+        kind: "store",
+        name: "sum",
+        source: { from: "text", locator: at("total") },
+      },
       {
         kind: "store",
         name: "none",
         source: { from: "attribute", locator: at("total"), attribute: "x" },
       },
-      { kind: "fill", locator: at("a"), value: { kind: "variable", name: "here" } },
-      { kind: "fill", locator: at("b"), value: { kind: "variable", name: "sum" } },
-      { kind: "fill", locator: at("c"), value: { kind: "variable", name: "none" } },
+      {
+        kind: "fill",
+        locator: at("a"),
+        value: { kind: "variable", name: "here" },
+      },
+      {
+        kind: "fill",
+        locator: at("b"),
+        value: { kind: "variable", name: "sum" },
+      },
+      {
+        kind: "fill",
+        locator: at("c"),
+        value: { kind: "variable", name: "none" },
+      },
     ],
     ctx(),
   );
@@ -298,11 +314,18 @@ test("a variable no earlier step stored stops the replay", async () => {
   await assert.rejects(
     replaySteps(
       fakePage([]),
-      [{ kind: "fill", locator: at("a"), value: { kind: "variable", name: "x" } }],
+      [
+        {
+          kind: "fill",
+          locator: at("a"),
+          value: { kind: "variable", name: "x" },
+        },
+      ],
       ctx(),
     ),
     (error: ReplayError) =>
-      error.step === 1 && /x is not stored by an earlier step/.test(error.message),
+      error.step === 1 &&
+      /x is not stored by an earlier step/.test(error.message),
   );
 });
 

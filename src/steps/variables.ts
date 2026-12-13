@@ -78,7 +78,9 @@ export function renameVariable(step: Step, from: string, to: string): Step {
       ...step,
       url: {
         parts: step.url.parts.map((part) =>
-          typeof part !== "string" && "variable" in part && part.variable === from
+          typeof part !== "string" &&
+          "variable" in part &&
+          part.variable === from
             ? { variable: to }
             : part,
         ),

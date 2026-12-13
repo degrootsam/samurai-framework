@@ -56,7 +56,7 @@ describe("store steps", () => {
     });
   }
 
-  it("reads an element's read without the ?? \"\"", () => {
+  it('reads an element\'s read without the ?? ""', () => {
     assert.deepEqual(
       stepsOf(spec('const sum = await page.getByTestId("total").innerText();')),
       [SAMPLES[0]![0]],
@@ -67,9 +67,9 @@ describe("store steps", () => {
     for (const line of [
       'let sum = await page.getByTestId("total").innerText();',
       'const sum = await page.getByTestId("total").textContent();',
-      'const a = await page.url(), b = await page.url();',
-      'const sum: string = await page.url();',
-      'const { x } = await page.url();',
+      "const a = await page.url(), b = await page.url();",
+      "const sum: string = await page.url();",
+      "const { x } = await page.url();",
       'const sum = (await page.getByTestId("total").innerText()) ?? "none";',
       "const sum = page.url();",
     ])
@@ -108,7 +108,13 @@ describe("steps that use a variable", () => {
       "await expect(page).not.toHaveTitle(here);",
     );
     const written = stepsOf(source).map(stepToSource);
-    assert.deepEqual(written, source.split("\n").slice(3, 7).map((l) => l.trim()));
+    assert.deepEqual(
+      written,
+      source
+        .split("\n")
+        .slice(3, 7)
+        .map((l) => l.trim()),
+    );
   });
 
   it("finds a variable stored after its use, so a moved step still reads", () => {
@@ -262,11 +268,17 @@ describe("patterns and URLs", () => {
   it("reads and writes a URL with stored values in it", () => {
     const line = "await page.goto(`/orders/${id}?from=${here}`);";
     const steps = stepsOf(
-      spec("const id = await page.title();", "const here = await page.url();", line),
+      spec(
+        "const id = await page.title();",
+        "const here = await page.url();",
+        line,
+      ),
     );
     assert.deepEqual(steps[2], {
       kind: "goto",
-      url: { parts: ["/orders/", { variable: "id" }, "?from=", { variable: "here" }] },
+      url: {
+        parts: ["/orders/", { variable: "id" }, "?from=", { variable: "here" }],
+      },
     });
     assert.equal(stepToSource(steps[2]!), line);
     assert.deepEqual(variablesUsed(steps[2]!), ["id", "here"]);
@@ -294,7 +306,14 @@ describe("patterns and URLs", () => {
     const steps = stepsOf(spec("const id = await page.url();", line));
     assert.deepEqual(steps[1], {
       kind: "goto",
-      url: { parts: ["/orders/", { variable: "id" }, "?as=", { env: "customerEmail" }] },
+      url: {
+        parts: [
+          "/orders/",
+          { variable: "id" },
+          "?as=",
+          { env: "customerEmail" },
+        ],
+      },
     });
     assert.equal(stepToSource(steps[1]!), line);
     const next = applyEdit(spec("const id = await page.url();"), {
@@ -310,7 +329,7 @@ describe("patterns and URLs", () => {
     for (const line of [
       "await page.goto(`/orders/${secrets.X}`);",
       "await page.goto(`/orders/${BASE}`);",
-      "await page.goto(`/orders/${env[\"A\"]}`);",
+      'await page.goto(`/orders/${env["A"]}`);',
     ])
       assert.equal(stepsOf(spec(line))[0]!.kind, "custom", line);
   });

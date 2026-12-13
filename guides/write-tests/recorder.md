@@ -34,20 +34,20 @@ For every element the recorder tries locators in order of stability — test id,
 
 While you record, a small toolbar sits at the top right of the page. It stays out of the page's reach: the page's scripts cannot read or drive it, and what you do on it is never recorded as a click. Add a secret only on a page you trust, because keys you type on the first page of a recording can still reach listeners that page had already set.
 
-| Control    | What it does                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Grip       | Drag it to move the rail anywhere in the window. It stays fully inside the window and keeps its spot across page loads                            |
-| Chevron    | Collapses the rail to a chip ("Rec · 7 steps"). Recording continues, and the chip can still be dragged                                            |
-| Pause      | Nothing you do is recorded, navigations included. The rail says "Paused" and "Nothing you do now is recorded."                                    |
-| Resume     | Records again. When the page changed while paused, the rail asks "Add a step that opens this page?": Yes writes a `goto`, No adds nothing         |
-| Assert     | Click an element, then choose a matcher. See below                                                                                                |
-| Page       | Assert the page's URL (relative to `baseURL`) or title. See below                                                                                 |
-| Output     | Click an element, then save its text as an output of the test. See [Save as output](#save-as-output)                                              |
+| Control       | What it does                                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Grip          | Drag it to move the rail anywhere in the window. It stays fully inside the window and keeps its spot across page loads                                     |
+| Chevron       | Collapses the rail to a chip ("Rec · 7 steps"). Recording continues, and the chip can still be dragged                                                     |
+| Pause         | Nothing you do is recorded, navigations included. The rail says "Paused" and "Nothing you do now is recorded."                                             |
+| Resume        | Records again. When the page changed while paused, the rail asks "Add a step that opens this page?": Yes writes a `goto`, No adds nothing                  |
+| Assert        | Click an element, then choose a matcher. See below                                                                                                         |
+| Page          | Assert the page's URL (relative to `baseURL`) or title. See below                                                                                          |
+| Output        | Click an element, then save its text as an output of the test. See [Save as output](#save-as-output)                                                       |
 | Store a value | Click an element, then store its text, value or an attribute, or the page's URL or title, for later steps of the test. See [Store a value](#store-a-value) |
-| Insert     | Types a variable, secret or input into the field you had focused. See below                                                                       |
-| Wait       | "Until the page settles" (`waitForNetworkIdle`, "No requests for 500 ms") or "For N seconds" (0.1 to 60, default 2; `waitForTimeout`)             |
-| Screenshot | A name (prefilled `screenshot-<n>`) and "Visible part" or "Whole page". Nothing is captured while recording; the step takes it when the test runs |
-| Stop       | Ends the recording, as closing the window does. An open panel is dropped                                                                          |
+| Insert        | Types a variable, secret or input into the field you had focused. See below                                                                                |
+| Wait          | "Until the page settles" (`waitForNetworkIdle`, "No requests for 500 ms") or "For N seconds" (0.1 to 60, default 2; `waitForTimeout`)                      |
+| Screenshot    | A name (prefilled `screenshot-<n>`) and "Visible part" or "Whole page". Nothing is captured while recording; the step takes it when the test runs          |
+| Stop          | Ends the recording, as closing the window does. An open panel is dropped                                                                                   |
 
 Wait and Screenshot show a toast ("Wait step added", "Screenshot step added"). While paused, Assert, Output, Insert, Wait and Screenshot are disabled; Stop is not. Esc, or a click outside a panel, closes it without adding a step.
 
@@ -82,8 +82,12 @@ It refuses a name `test()` would reject (`name: use letters, digits and _`, or `
 Press Store a value and click an element. The panel shows the element's locator ("From …"), a Store choice (Text, Value, Attribute, URL or Title), the attribute for Attribute, a Name and an optional Pattern with what it matches ("Pattern matches: 59,90": its first group, else its whole match). Store records a plain `const` that later steps of the same test can use:
 
 ```ts
-const total = (await page.getByTestId("order-total").innerText())?.match(/(\d+[.,]\d+)/)?.[1] ?? "";
-const orderId = (await page.getByRole("article").getAttribute("data-order-id")) ?? "";
+const total =
+  (await page.getByTestId("order-total").innerText())?.match(
+    /(\d+[.,]\d+)/,
+  )?.[1] ?? "";
+const orderId =
+  (await page.getByRole("article").getAttribute("data-order-id")) ?? "";
 const returnUrl = await page.url();
 
 await page.getByLabel("Amount").fill(total);

@@ -44,13 +44,21 @@ describe("ToolbarController store a value", () => {
     const first = setup();
     await first.controller.handle(pick(51));
     await first.controller.handle(
-      store(51, { from: "attribute", attribute: "data-order-id", name: "orderId" }),
+      store(51, {
+        from: "attribute",
+        attribute: "data-order-id",
+        name: "orderId",
+      }),
     );
     assert.deepEqual(first.observed, [
       {
         type: "store",
         name: "orderId",
-        source: { from: "attribute", locator: LOCATOR, attribute: "data-order-id" },
+        source: {
+          from: "attribute",
+          locator: LOCATOR,
+          attribute: "data-order-id",
+        },
       },
     ]);
     const second = setup();
@@ -99,7 +107,11 @@ describe("ToolbarController store a value", () => {
       {},
       {
         inspect: async (): Promise<Inspection> => ({
-          info: { ...INFO, text: "€ 59,90 incl. VAT", outputText: "€ 59,90 incl. VAT" },
+          info: {
+            ...INFO,
+            text: "€ 59,90 incl. VAT",
+            outputText: "€ 59,90 incl. VAT",
+          },
           counts: [COUNT_CALL],
         }),
         stored: (name, value) => stored.push([name, value]),
@@ -108,7 +120,9 @@ describe("ToolbarController store a value", () => {
     await controller.handle(pick(60));
     await controller.handle(store(60, { pattern: "(\\d+[.,]\\d+)" }));
     await controller.handle(pick(61));
-    await controller.handle(store(61, { from: "url", name: "here", read: "http://localhost/a" }));
+    await controller.handle(
+      store(61, { from: "url", name: "here", read: "http://localhost/a" }),
+    );
     assert.deepEqual(stored, [
       ["total", "59,90"],
       ["here", "http://localhost/a"],
