@@ -331,6 +331,8 @@ export interface AgentOptions extends BaseAgentOptions {
 export interface PlanOptions extends BaseAgentOptions {
   /** The plan file, absolute or relative to the project folder */
   out: string;
+  /** The plan's title (`# Plan: {title}`), which is also what the run reports as the name of the test. @default the goal's first 80 characters */
+  title?: string;
   /** Overwrite `out` when it exists. @default false */
   force?: boolean;
   /**

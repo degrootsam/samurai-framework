@@ -38,6 +38,23 @@ test("createPlan writes the title, the goal, the start and the four headings", (
   assert.equal(plan.file, out);
 });
 
+test("createPlan writes a given title in place of the goal's start", () => {
+  const out = fresh();
+  const plan = createPlan({
+    goal: "Register with the Pro plan and check the welcome mail",
+    title: "  Register\nwith Pro ",
+    start: "",
+    out,
+  });
+  const text = readFileSync(out, "utf8");
+  assert.match(text, /^# Plan: Register with Pro\n/);
+  assert.match(
+    text,
+    /\nGoal: Register with the Pro plan and check the welcome mail\n/,
+  );
+  assert.equal(plan.title, "Register with Pro");
+});
+
 test("addStep appends numbered steps with an optional expectation and returns the number", () => {
   const out = fresh();
   const plan = createPlan({ goal: "g", start: "", out });

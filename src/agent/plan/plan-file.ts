@@ -119,10 +119,12 @@ class PlanFile {
     public readonly file: string,
     private readonly goal: string,
     private start: string,
+    private readonly given = "",
   ) {}
 
-  /** The title, which is also what the run reports as the name of the test */
+  /** The title, which is also what the run reports as the name of the test: the given one, else the goal's start */
   public get title(): string {
+    if (this.given !== "") return this.given;
     const first = this.goal.slice(0, TITLE_LENGTH).trim();
     return first.length < this.goal.length ? `${first}…` : first;
   }
@@ -230,6 +232,8 @@ export type { PlanFile, ParsedPlan, PlanDocument, PlanQuestion };
 /** Starts a plan file: the headings are written at once. An existing file is an error unless `force` is set */
 export function createPlan(input: {
   goal: string;
+  /** The plan's title; empty or missing: made from the goal */
+  title?: string;
   start: string;
   out: string;
   force?: boolean;
@@ -239,7 +243,12 @@ export function createPlan(input: {
     throw new Error(
       `createPlan(): ${file} already exists; pass force (--force) to replace it`,
     );
-  const plan = new PlanFile(file, oneLine(input.goal), oneLine(input.start));
+  const plan = new PlanFile(
+    file,
+    oneLine(input.goal),
+    oneLine(input.start),
+    oneLine(input.title ?? ""),
+  );
   plan.create();
   return plan;
 }

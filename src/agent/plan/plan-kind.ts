@@ -19,6 +19,7 @@ export const planKind: RunKind<PlanOptions, PlanRecorder> = {
     new PlanRecorder(
       createPlan({
         goal: options.goal,
+        ...(options.title !== undefined && { title: options.title }),
         start: options.url ?? baseURL ?? "",
         out: options.out,
         ...(options.force !== undefined && { force: options.force }),
