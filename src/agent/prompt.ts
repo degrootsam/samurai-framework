@@ -23,6 +23,8 @@ export interface PromptInput {
   verifies?: boolean;
   /** The tools take an optional `note`: a short sentence for the person watching */
   narrate?: boolean;
+  /** The run can give the test browser permissions and a location (`setPermissions`) */
+  permissions?: boolean;
 }
 
 type Field = { name?: string; path?: string; label?: string };
@@ -104,11 +106,11 @@ export function buildSystemPrompt(input: PromptInput): string {
 - screenshot: ${input.vision ? "an image of the page for you to look at, for layout and colours; it adds nothing to the test (use addScreenshot for that)" : "not available with this model: you cannot look at images (addScreenshot still works, it only writes a step)"}.
 - undo(count?): take your last steps out of the test (a failed attempt, a detour). The page does not change, so snapshot again.
 - useSecret(name): types a secret into the focused field. Click the field first. The person is asked before it goes into a field that is not a password field, or on a site they let you open.${input.variables?.length ? "\n- useVariable(name): types an environment variable into the focused field. Click the field first." : ""}
-- ask(question, options?) and finish(summary).${input.planSteps !== undefined && input.planSteps > 0 ? "\n- planStep(step): say which step of the plan you start." : ""}`,
+- ask(question, options?) and finish(summary).${input.permissions ? "\n- setPermissions(permissions, location?, reason): give the test browser permissions (geolocation, notifications, camera, microphone, clipboard) and a fixed location. The person is asked first." : ""}${input.planSteps !== undefined && input.planSteps > 0 ? "\n- planStep(step): say which step of the plan you start." : ""}`,
 
     `## What a test can contain
 - Steps: goto (navigate), click, fill, select, check, uncheck, hover, dblclick, clear, press (act), expect checks (expect), screenshot (addScreenshot), waitForNetworkIdle and waitForTimeout (wait).
-- You cannot write file uploads, saved outputs or custom code. If the person asks for one, say plainly that you cannot write that step and that they can add it in the editor; do not blame your model.
+- You cannot write file uploads, saved outputs or custom code. If the person asks for one, say plainly that you cannot write that step and that they can add it in the editor; do not blame your model.${input.permissions ? '\n- Browser permissions and a location are settings of the test, and you can set them: when the page asks for a permission or a location (a prompt, "location unavailable", a page that behaves differently per browser), call setPermissions instead of saying you cannot change settings. If the person allows it, say in your summary which permissions and location the test now has.' : ""}
 - When asked for a screenshot in the test, use addScreenshot, not screenshot.`,
 
     `## Secrets and data

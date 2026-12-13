@@ -17,8 +17,8 @@ import { applyEdit } from "../steps/edit.js";
 import { indentOf } from "../steps/text.js";
 import { codeProblem, replaceWithCode } from "./verify/code-edit.js";
 import { parseSpec } from "../steps/parse.js";
-import type { Step, TestInput } from "../steps/model.js";
-import type { StepEdit } from "./types.js";
+import type { Step, TestInput, TestUse } from "../steps/model.js";
+import type { PermissionsChange, StepEdit } from "./types.js";
 
 export interface StepRecorderOptions {
   /** The spec file, absolute or relative to the project folder */
@@ -48,6 +48,7 @@ export interface Checkpoint {
   source: string;
   edits: StepEdit[];
   later: Step[];
+  permissions: PermissionsChange | undefined;
 }
 
 /** The steps that say what the application should do, or are not steps the agent can write */
@@ -90,6 +91,8 @@ export class StepRecorder {
   private start: number;
   /** The person's steps the agent changed or took out, the last last; every write keeps their `index` true */
   private edits: StepEdit[] = [];
+  /** The test's own permissions and location the agent changed */
+  private useChange: PermissionsChange | undefined;
   /** What the test declared before the agent wrote anything: `undo` leaves these */
   private readonly declared: Declared;
   public readonly testIndex: number;
@@ -242,6 +245,31 @@ export class StepRecorder {
     this.normaliser = this.fresh();
   }
 
+  /** The test's own permissions and location the agent changed, from before its first change to now */
+  public get permissions(): PermissionsChange | undefined {
+    return this.useChange;
+  }
+
+  /** The test's own `use.permissions` and `use.geolocation` now */
+  public get ownUse(): TestUse {
+    return parseSpec(this.source)[this.testIndex]?.use ?? {};
+  }
+
+  /** Writes the test's own permissions and location (`after`), the rest of its options as they are */
+  public setOwnUse(after: TestUse, reason: string): PermissionsChange {
+    const before = this.useChange?.before ?? this.ownUse;
+    this.writer.rewrite((source) =>
+      applyEdit(source, {
+        op: "use",
+        test: this.testIndex,
+        permissions: after.permissions ?? [],
+        geolocation: after.geolocation ?? null,
+      }),
+    );
+    this.useChange = { before, after: this.ownUse, reason };
+    return this.useChange;
+  }
+
   /** The person's steps the agent changed or took out, in order */
   public get changes(): readonly StepEdit[] {
     return this.edits;
@@ -296,6 +324,7 @@ export class StepRecorder {
       source: this.source,
       edits: [...this.edits],
       later: [...this.later],
+      permissions: this.useChange,
     };
   }
 
@@ -355,8 +384,9 @@ export class StepRecorder {
   }
 
   /** Puts the spec back to a version of it from this run */
-  public restore({ source, edits, later }: Checkpoint): void {
+  public restore({ source, edits, later, permissions }: Checkpoint): void {
     const own = this.parsed().length - this.later.length;
+    this.useChange = permissions;
     this.edits = [...edits];
     this.later = [...later];
     this.writer.rewrite(() => source);
@@ -417,6 +447,7 @@ export class StepRecorder {
   /** The step was not repaired: the spec goes back to how it was before the run */
   public putBack(): void {
     this.writer.rewrite(() => this.original);
+    this.useChange = undefined;
     this.steps = this.first;
     this.normaliser = this.fresh();
   }

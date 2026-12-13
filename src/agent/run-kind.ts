@@ -9,11 +9,13 @@ import type { PromptInput } from "./prompt.js";
 import type { PersonRecording } from "./take-over.js";
 import type { Snapshotter } from "./snapshot.js";
 import type { AgentTool, ToolContext, ToolSink } from "./tools/context.js";
+import type { PermissionsRun } from "./tools/set-permissions.js";
 import type {
   AgentEvent,
   AgentVerdict,
   BaseAgentOptions,
   CodeSuggestion,
+  PermissionsChange,
   StepEdit,
   StepEditQuestion,
 } from "./types.js";
@@ -30,6 +32,8 @@ export interface RunSink extends ToolSink {
   readonly testName: string;
   /** The person's steps the run changed or took out (`earlierSteps`) */
   readonly changes?: readonly StepEdit[];
+  /** The test's own permissions and location the run changed */
+  readonly permissions?: PermissionsChange | undefined;
 }
 
 /** Runs the written work before a run may end */
@@ -122,7 +126,13 @@ export interface RunKind<
   replay?(sink: S, input: ReplayInput): Promise<string[]>;
   /** The page is open on `url`: a first step may be recorded */
   opened?(sink: S, url: string): void;
-  tools(context: ToolContext, sink: S, options: O): AgentTool[];
+  /** `run` is what a tool that changes the test's permissions needs (`setPermissions`) */
+  tools(
+    context: ToolContext,
+    sink: S,
+    options: O,
+    run: PermissionsRun,
+  ): AgentTool[];
   /** Puts running the written work in front of `finish`; undefined when the run does not */
   verifier?(
     context: ToolContext,

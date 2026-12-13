@@ -144,3 +144,12 @@ test("the variables are named, with the tool that types them", () => {
   assert.match(text, /- useVariable\(name\)/);
   assert.doesNotMatch(buildSystemPrompt(base), /- useVariable/);
 });
+
+test("the agent hears of setPermissions only when the run has it, as a setting it can write", () => {
+  const without = buildSystemPrompt(base);
+  assert.doesNotMatch(without, /setPermissions/);
+  const prompt = buildSystemPrompt({ ...base, permissions: true });
+  assert.match(prompt, /- setPermissions\(permissions, location\?, reason\)/);
+  assert.match(prompt, /call setPermissions instead of saying you cannot/);
+  assert.match(prompt, /say in your summary which permissions/);
+});
