@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { Inspection } from "./types.js";
 import {
   CANDIDATES,
+  COUNT_CALL,
+  INFO,
   LOCATOR,
   TARGET,
   lastOf,
@@ -88,5 +91,27 @@ describe("ToolbarController store a value", () => {
       id: 99,
       result: { ok: false, error: "Pick the element again" },
     });
+  });
+
+  it("reports what it stored: the pick's text through the pattern, or what the panel read", async () => {
+    const stored: [string, string][] = [];
+    const { controller } = setup(
+      {},
+      {
+        inspect: async (): Promise<Inspection> => ({
+          info: { ...INFO, text: "€ 59,90 incl. VAT", outputText: "€ 59,90 incl. VAT" },
+          counts: [COUNT_CALL],
+        }),
+        stored: (name, value) => stored.push([name, value]),
+      },
+    );
+    await controller.handle(pick(60));
+    await controller.handle(store(60, { pattern: "(\\d+[.,]\\d+)" }));
+    await controller.handle(pick(61));
+    await controller.handle(store(61, { from: "url", name: "here", read: "http://localhost/a" }));
+    assert.deepEqual(stored, [
+      ["total", "59,90"],
+      ["here", "http://localhost/a"],
+    ]);
   });
 });

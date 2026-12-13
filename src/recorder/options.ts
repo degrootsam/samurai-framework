@@ -12,6 +12,8 @@ export type ToolbarOptions = ControllerOptions & {
   onStatus?: ControllerDeps["onStatus"];
   /** A secret was saved to `.env.<environment>` from the panel (before its value is typed) */
   onSecretAdded?: (name: string) => void;
+  /** Store a value recorded a step: its name and what it read on the page, through its pattern, secrets masked */
+  onStored?: (name: string, value: string) => void;
   /**
    * The toolbar's Stop; the caller then stops the recording (`recorder.stop()`), as `recordSpec` does.
    * Without it, Stop runs `recorder.stop()` itself: the toolbar goes away and nothing more is recorded, but

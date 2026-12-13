@@ -323,7 +323,7 @@ test("a goto puts the stored values in its URL, and a pattern keeps its group", 
       },
       { kind: "goto", url: { parts: ["/receipts/", { variable: "id" }] } },
     ],
-    ctx(),
+    ctx({ onStored: (name, value) => void calls.push(`${name}=${value}`) }),
   );
-  assert.deepEqual(calls, ["goto(/receipts/4812)"]);
+  assert.deepEqual(calls, ["id=4812", "goto(/receipts/4812)"]);
 });

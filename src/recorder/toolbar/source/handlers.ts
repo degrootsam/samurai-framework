@@ -71,6 +71,7 @@ export const HANDLERS_JS = String.raw`  // Every action is what a click on its c
       s.error = null;
       const message = { action: "store", id: s.id, target: s.target, candidates: s.candidates, from: s.from, name: s.name.trim() };
       if (s.from === "attribute") message.attribute = s.attribute;
+      if (s.from !== "text") message.read = storeRead(s);
       if (s.pattern.trim()) message.pattern = s.pattern.trim();
       post(message);
       render();

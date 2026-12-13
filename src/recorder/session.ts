@@ -24,6 +24,7 @@ import {
   recordingFixtures,
   replayInto,
   type ReplayProgress,
+  type StoredValue,
 } from "./session-replay.js";
 import { resultSecrets, toolbarOptions } from "./session-secrets.js";
 import { prepareSpec, readSpec, SpecWriter } from "./spec-source.js";
@@ -52,6 +53,8 @@ export interface RecordSpecOptions extends ProjectOptions {
   replay?: boolean;
   /** Called before each step that `replay` plays, with its 1-based number, the total and its statement (secrets masked) */
   onReplay?: ReplayProgress;
+  /** What each stored value read in this recording: a replayed `store` step's, or one the toolbar stored (secrets masked) */
+  onStored?: StoredValue;
   /**
    * With `replay`: a step could not be replayed. The browser stays open on the page as it is; resolve to record from
    * there, before the failed step (which stays after the new ones). Stopping while it waits ends the recording with
@@ -202,6 +205,7 @@ export async function recordSpec(
           projectDir: projectDir(),
           ...(options.onStatus && { onStatus }),
           onSecretAdded: (name) => addedSecrets.add(name),
+          ...(options.onStored && { onStored: options.onStored }),
           onStop: () => stopRequested(),
         },
         files: {
@@ -227,6 +231,7 @@ export async function recordSpec(
             recorder,
             ended,
             onStep: options.onReplay,
+            onStored: options.onStored,
             onFailed: options.onReplayFailed,
           })
         : at;

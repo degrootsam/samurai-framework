@@ -104,6 +104,8 @@ export type ToolbarMessage = { type: "toolbar" } &
         from: StoreSource["from"];
         /** The attribute Attribute reads */
         attribute?: string;
+        /** What the panel read on the page for Value, Attribute, URL and Title; Text is read from the pick */
+        read?: string;
         name: string;
         pattern?: string;
       }

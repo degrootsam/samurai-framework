@@ -47,6 +47,8 @@ export interface ControllerDeps {
   setSecret(name: string, value: string): Promise<void>;
   /** A secret was written to the project (called before its value is typed) */
   secretAdded(name: string): void;
+  /** Store a value recorded a step that read `value` (secrets masked) */
+  stored?(name: string, value: string): void;
   observe(observation: Observation): void;
   stop(): void;
   onStatus(status: { state: "recording" | "paused"; toolbar: boolean }): void;

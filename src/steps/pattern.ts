@@ -8,3 +8,22 @@ export function patternGroup({ source, flags }: Pattern): 0 | 1 {
     return 0;
   }
 }
+
+/**
+ * What a stored value keeps of what it read, as its statement does (`?.match(/…/)?.[group] ?? ""`): the read without a
+ * pattern, else the pattern's first group or whole match; undefined when the pattern doesn't match or isn't valid
+ */
+export function keptByPattern(
+  read: string,
+  pattern: Pattern | undefined,
+): string | undefined {
+  if (!pattern) return read;
+  let re: RegExp;
+  try {
+    re = new RegExp(pattern.source, pattern.flags);
+  } catch {
+    return undefined;
+  }
+  const match = read.match(re);
+  return match ? (match[patternGroup(pattern)] ?? "") : undefined;
+}

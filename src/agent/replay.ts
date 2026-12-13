@@ -3,7 +3,7 @@ import { generatedFile } from "../browser/generated-files.js";
 import { maskText } from "../config/mask.js";
 import { stepToSource } from "../steps/emit.js";
 import { locatorFromSpec } from "../steps/build.js";
-import { patternGroup } from "../steps/pattern.js";
+import { keptByPattern } from "../steps/pattern.js";
 import type { FileEntry, Step, TextValue } from "../steps/model.js";
 
 /** What replaying steps needs from the run: where values come from and how long an action may wait */
@@ -18,6 +18,8 @@ export interface ReplayContext {
   inputs: Readonly<Record<string, string>>;
   /** Called before each step that is replayed, with its 1-based number, the total and its statement */
   onStep?(n: number, total: number, text: string): void;
+  /** Called with what each `store` step stored (secrets masked) */
+  onStored?(name: string, value: string): void;
 }
 
 /** Step kinds that only check or save evidence: replay skips them, the page is not changed by them */
@@ -86,10 +88,7 @@ async function storedValue(
   step: Extract<Step, { kind: "store" }>,
   ctx: ReplayContext,
 ): Promise<string> {
-  const read = await readStored(page, step, ctx);
-  if (!step.pattern) return read;
-  const { source, flags } = step.pattern;
-  return read.match(new RegExp(source, flags))?.[patternGroup(step.pattern)] ?? "";
+  return keptByPattern(await readStored(page, step, ctx), step.pattern) ?? "";
 }
 
 /** What a `store` step reads from the page; an element's read that gives nothing stores "" */
@@ -171,9 +170,12 @@ async function perform(
         filesOf(step.files),
         options,
       );
-    case "store":
-      stored.set(step.name, await storedValue(page, step, ctx));
+    case "store": {
+      const value = await storedValue(page, step, ctx);
+      stored.set(step.name, value);
+      ctx.onStored?.(step.name, maskText(value));
       return;
+    }
     default:
       throw new Error("cannot be replayed");
   }

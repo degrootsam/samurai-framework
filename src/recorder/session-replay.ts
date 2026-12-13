@@ -17,6 +17,9 @@ import type { RecordResult } from "./session.js";
 /** Time (ms) a replayed action waits for its element, as the agent's replay */
 const REPLAY_TIMEOUT = 10000;
 
+/** A stored value the recording read: by a replayed `store` step, or by Store a value in the toolbar (secrets masked) */
+export type StoredValue = (name: string, value: string) => void;
+
 /** Step `n` of `total` (1-based) is being replayed; `text` is its statement, secrets masked */
 export type ReplayProgress = (n: number, total: number, text: string) => void;
 
@@ -70,6 +73,7 @@ async function replayBefore(input: {
   page: Page;
   run: PreparedRun;
   onStep?: ReplayProgress | undefined;
+  onStored?: StoredValue | undefined;
 }): Promise<void> {
   const { test, run } = input;
   const inputs = Object.fromEntries(
@@ -84,6 +88,7 @@ async function replayBefore(input: {
       secret: (name) => run.secrets.get(name),
       inputs,
       ...(input.onStep && { onStep: input.onStep }),
+      ...(input.onStored && { onStored: input.onStored }),
     },
   );
 }
@@ -99,6 +104,7 @@ interface ReplayIntoInput {
   /** Settles when the person stops: the signal, the window or the toolbar's Stop */
   ended: Promise<void>;
   onStep?: ReplayProgress | undefined;
+  onStored?: StoredValue | undefined;
   onFailed?: ((error: ReplayError) => Promise<void>) | undefined;
 }
 

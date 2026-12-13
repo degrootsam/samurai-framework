@@ -106,8 +106,14 @@ export class ToolbarBridge {
 
   private createController(toolbar: ToolbarOptions): ToolbarController {
     const { page, connector, context, baseURL } = this.host;
-    const { projectDir, environment, onStatus, onStop, onSecretAdded } =
-      toolbar;
+    const {
+      projectDir,
+      environment,
+      onStatus,
+      onStop,
+      onSecretAdded,
+      onStored,
+    } = toolbar;
     return new ToolbarController(
       {
         push: (state) => this.call("update", [state]),
@@ -138,6 +144,7 @@ export class ToolbarBridge {
         setSecret: (name, value) =>
           setSecret(projectDir, environment, name, value),
         secretAdded: (name) => onSecretAdded?.(name),
+        stored: (name, value) => onStored?.(name, value),
         observe: (observation) => this.host.observe(observation),
         stop: () => {
           if (onStop) onStop();

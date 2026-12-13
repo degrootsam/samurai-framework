@@ -1,5 +1,7 @@
 import type { ExpectedText, Step } from "./model.js";
 
+export { keptByPattern, patternGroup } from "./pattern.js";
+
 /** A name that can stand alone in code: a letter or `_` first, then letters, digits and `_` */
 const STORED_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

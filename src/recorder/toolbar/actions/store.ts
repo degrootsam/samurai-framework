@@ -1,5 +1,6 @@
 import type { StoreSource } from "../../../steps/model.js";
-import { storedNameProblem } from "../../../steps/variables.js";
+import { keptByPattern, storedNameProblem } from "../../../steps/variables.js";
+import { maskSecrets } from "./pick.js";
 import type { ActionReply } from "../protocol.js";
 import type { ActionContext, Of } from "../types.js";
 import { fail, PAUSED } from "./reply.js";
@@ -44,7 +45,10 @@ export async function storeAction(
       : message.from === "attribute"
         ? { from: "attribute", locator: pick.locator, attribute }
         : { from: message.from, locator: pick.locator };
+  const read = message.from === "text" ? pick.text : String(message.read ?? "");
+  const kept = keptByPattern(read, pattern && { source: pattern.source, flags: "" }) ?? "";
   ctx.setPick(undefined);
+  ctx.deps.stored?.(name, maskSecrets(ctx.secrets)(kept));
   ctx.deps.observe({
     type: "store",
     name,

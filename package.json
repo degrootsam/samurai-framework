@@ -16,6 +16,10 @@
       "types": "./dist/steps/index.d.ts",
       "default": "./dist/steps/index.js"
     },
+    "./steps/variables": {
+      "types": "./dist/steps/variables.d.ts",
+      "default": "./dist/steps/variables.js"
+    },
     "./recorder": {
       "types": "./dist/recorder/index.d.ts",
       "default": "./dist/recorder/index.js"
