@@ -356,8 +356,7 @@ export class Recorder {
   private async fromFiles(message: FilesMessage): Promise<void> {
     const now = Date.now();
     if (message.type !== "files") {
-      if (!this.quiet)
-        this.emit(this.normaliser.observe(message, now));
+      if (!this.quiet) this.emit(this.normaliser.observe(message, now));
       return;
     }
     const release = (from: number) =>

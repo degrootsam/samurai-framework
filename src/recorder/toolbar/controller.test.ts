@@ -43,7 +43,11 @@ describe("ToolbarController", () => {
   it("replaying: says the progress, ignores pause and resume and tools, then records", async () => {
     const { controller, last, statuses, calls, observed } = setup();
     controller.replaying("Replaying 3 of 7…");
-    assert.equal(controller.paused, true, "nothing is recorded while replaying");
+    assert.equal(
+      controller.paused,
+      true,
+      "nothing is recorded while replaying",
+    );
     assert.equal(last().status, "replaying");
     assert.equal(last().replay, "Replaying 3 of 7…");
     await controller.handle(msg({ action: "pause" }));
