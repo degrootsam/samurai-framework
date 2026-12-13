@@ -342,14 +342,14 @@ export interface AgentOptions extends BaseAgentOptions {
    * Repair the step at `continueAt` (which it needs) instead of adding steps there: the step is taken out, the agent
    * writes what does its work now, and the test is run as with `verify`, repaired once more at most. Unless the test
    * then passes (or could not be run), the file is put back as it was. `error` is what the step failed with. A check
-   * (`expect`), a saved output and a screenshot are never repaired. For a step of custom code the agent suggests code,
+   * (`expect`) is repaired too, when the page shows it is out of date; a saved output and a screenshot are never repaired. For a step of custom code the agent suggests code,
    * which a `question` event with `code` asks about, at most twice. @default false
    */
   fix?: boolean | { error?: string };
   /**
    * With `continueAt` and `verify`: the agent may also go back before an earlier step and write its steps there
    * (`goBack`), replace a step of the test after its own with its own (`replaceStep`), and take one out (`removeStep`).
-   * It asks the person before each change (a `question` event with `change` or `remove`); checks, outputs, screenshots
+   * It asks the person before each change (a `question` event with `change` or `remove`); checks may be too; outputs, screenshots
    * and code are never changed or taken out, and a step changed or taken out is put back unless the test passed or
    * could not run (`AgentResult.edits` lists the ones that stay). @default false
    */

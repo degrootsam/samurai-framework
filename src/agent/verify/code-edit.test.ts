@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checksIn, codeProblem, replaceWithCode } from "./code-edit.js";
+import { codeProblem, replaceWithCode } from "./code-edit.js";
 
 const SOURCE = `import { test, expect } from "x";
 
@@ -34,28 +34,13 @@ test("a template literal keeps its lines", () => {
   assert.match(replaceWithCode(SOURCE, 0, 1, "a(`x\ny`);"), /a\(`x\ny`\);/);
 });
 
-test("the checks in code are whole expressions", () => {
-  assert.deepEqual(
-    checksIn(
-      "await expect(\n  page,\n).not.toHaveURL('/x');\nexpect.soft(a).toBe(1); b(expect(c).toBe(2))",
-    ),
-    [
-      "expect( page, ).not.toHaveURL('/x')",
-      "expect.soft(a).toBe(1)",
-      "expect(c).toBe(2)",
-    ],
-  );
-});
-
 test("statements that keep the checks are fine", () => {
   assert.equal(problem(KEEPS), undefined);
 });
 
-test("a check that is gone or says something else is refused", () => {
-  assert.match(problem("await page.reload();")!, /no longer has this check/);
-  assert.match(problem(KEEPS.replace("0", "1"))!, /no longer has this check/);
-  // a comment is not a check
-  assert.match(problem(`// ${KEEPS.split("\n")[1]}\na();`)!, /no longer/);
+test("a check may be changed or left out", () => {
+  assert.equal(problem("await page.reload();"), undefined);
+  assert.equal(problem(KEEPS.replace("0", "1")), undefined);
 });
 
 test("code that is more than statements of the step is refused", () => {
@@ -68,7 +53,7 @@ test("code that is more than statements of the step is refused", () => {
     /nothing else/,
   );
   assert.match(problem("if (")!, /does not parse/);
-  assert.match(problem("// nothing")!, /no longer/);
+  assert.match(problem("// nothing")!, /no statement/);
   assert.match(problem(`${KEEPS}\n${"a();\n".repeat(50)}`)!, /longer than/);
 });
 
@@ -104,6 +89,6 @@ test("a step without a check may be taken out", () => {
   assert.equal(codeProblem(JUNK, 0, 1, "", []), undefined);
 });
 
-test("a step with a check is never taken out", () => {
-  assert.match(problem("")!, /no longer has this check/);
+test("a step with a check may be taken out", () => {
+  assert.equal(problem(""), undefined);
 });

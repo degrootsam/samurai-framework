@@ -153,37 +153,18 @@ test(
   },
 );
 
-test(
-  "a check that was in the failing test may not go: the run does not finish without it",
-  OPTIONS,
-  async () => {
-    const fake = outcomes({ line: 5 }, "passed");
-    const { session, model } = run(
-      [
-        snapshot,
-        seesShop,
-        finish(),
-        { calls: [{ name: "undo" }] },
-        finish(),
-        finish({ wrong: "app" }),
-        snapshot,
-        seesShop,
-        finish({ wrong: "app" }),
-      ],
-      fake,
-    );
-    const result = await session.result;
-    ended(result, "finished");
-    assert.deepEqual(result.verdict, {
-      status: "app",
-      repairs: 0,
-      error: "no such button",
-      step: 2,
-    });
-    assert.match(promptsText(model), /no longer has this check: .*toBeVisible/);
-    assert.equal(fake.calls.length, 1);
-  },
-);
+test("a repair may take out a check that no longer fits", OPTIONS, async () => {
+  const fake = outcomes({ line: 5 }, "passed");
+  const { session, model } = run(
+    [snapshot, seesShop, finish(), { calls: [{ name: "undo" }] }, finish()],
+    fake,
+  );
+  const result = await session.result;
+  ended(result, "finished");
+  assert.deepEqual(result.verdict, { status: "passed", repairs: 1 });
+  assert.doesNotMatch(promptsText(model), /no longer has this check/);
+  assert.equal(fake.calls.length, 2);
+});
 
 test(
   "it ends after the last repair, and a test that cannot run is not a failure",

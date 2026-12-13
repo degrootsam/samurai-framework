@@ -14,8 +14,7 @@ import {
 /**
  * Continue mode: the tools that reach the person's steps. `goBack` lets the agent write before an earlier step of
  * theirs; `removeStep` takes one of theirs out and `replaceStep` puts the agent's last step in its place, each only
- * after the person said yes to it, every time. A check, an output,
- * a screenshot or code of theirs is never taken out.
+ * after the person said yes to it, every time. An output, a screenshot or code of theirs is never taken out.
  */
 export function earlierStepTools(
   context: ToolContext,
@@ -69,7 +68,7 @@ export function earlierStepTools(
     name: "removeStep",
     description:
       "Take one of the test's steps after yours out of it, when it is not needed any more (to change one, use " +
-      "replaceStep). A check, an output, a screenshot or code is never taken out. The person is asked first, every " +
+      "replaceStep). A check may be taken out when it no longer fits the test; an output, a screenshot or code is never taken out. The person is asked first, every " +
       "time, and gets the step back when the test does not pass at the end.",
     inputSchema: z.object({
       step: z.number().int().min(1).describe("The number of the step"),
@@ -98,8 +97,8 @@ export function earlierStepTools(
     name: "replaceStep",
     description:
       "Replace the test's step right after your last step with that last step of yours, when the test's step no longer " +
-      "works: do the step the right way on the page first, then call this. A check, an output, a screenshot or code is " +
-      "never replaced. The person is asked first, every time: without their yes your step is taken out and theirs " +
+      "works: do the step the right way on the page first, then call this. A check is replaced the same way: write the check as the page is now first. An output, a " +
+      "screenshot or code is never replaced. The person is asked first, every time: without their yes your step is taken out and theirs " +
       "stays. Your next steps go after the replaced step, and they get their step back when the test does not pass.",
     inputSchema: z.object({
       step: z
