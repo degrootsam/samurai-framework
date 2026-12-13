@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import type { RunSamurai } from "../../runner/samurai-process.js";
+import type { AgentEvent } from "../types.js";
 import {
   agentRunFixture,
   ended,
@@ -62,13 +63,19 @@ const call = (name: string, args: object = {}): ScriptedTurn => ({
   calls: [{ name, args }],
 });
 
-function goBackAndReplace(passes: boolean, finishes: number) {
+/** Goes back before step 2 and takes step 3 out; `answer` is the person's to the question about taking it out */
+function goBackAndReplace(
+  passes: boolean,
+  finishes: number,
+  answer = "remove",
+) {
   const p = project();
+  const asked: AgentEvent[] = [];
   const { session, model } = fx.start(
     [
       call("goBack", { step: 2 }),
       call("navigate", { url: "/?new=1" }),
-      call("removeStep", { step: 3 }),
+      call("removeStep", { step: 3, why: "The new step opens the shop." }),
       ...Array.from({ length: finishes }, () =>
         call("finish", { summary: "done" }),
       ),
@@ -81,11 +88,15 @@ function goBackAndReplace(passes: boolean, finishes: number) {
       verify: true,
       earlierSteps: true,
     },
-    undefined,
+    (event, get) => {
+      if (event.type !== "question" || !event.remove) return;
+      asked.push(event);
+      queueMicrotask(() => get().answer(event.id, answer));
+    },
     undefined,
     runs(passes),
   );
-  return { ...p, model, result: session.result };
+  return { ...p, model, asked, result: session.result };
 }
 
 const order = (source: string) =>
@@ -101,6 +112,31 @@ test(
     assert.equal(result.verdict?.status, "passed");
     assert.deepEqual(order(f.now()), ["new", "three"]);
     assert.match(promptsText(f.model), /goBack/);
+    assert.deepEqual(
+      f.asked.map((e) => e.type === "question" && e.remove),
+      [
+        {
+          step: 3,
+          before: `await page.goto("${fx.appOrigin()}/?old=1");`,
+          why: "The new step opens the shop.",
+        },
+      ],
+    );
+  },
+);
+
+test(
+  "a step of the person's stays when they answer anything but remove",
+  OPTIONS,
+  async () => {
+    for (const answer of ["keep", "yes", ""]) {
+      const f = goBackAndReplace(true, 1, answer);
+      const result = await f.result;
+      ended(result, "finished");
+      assert.equal(f.asked.length, 1);
+      assert.deepEqual(order(f.now()), ["new", "old", "three"]);
+      assert.match(promptsText(f.model), /the person kept step 3/);
+    }
   },
 );
 

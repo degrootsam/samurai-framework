@@ -3,6 +3,7 @@ import { stepToSource } from "../../steps/emit.js";
 import type { Step } from "../../steps/model.js";
 import { PAGE_NOW } from "../prune-history.js";
 import type { StepRecorder } from "../recording.js";
+import type { StepRemoval } from "../types.js";
 import {
   defineTool,
   shortMessage,
@@ -12,12 +13,20 @@ import {
 
 /**
  * Continue mode: the tools that reach the person's steps. `goBack` lets the agent write before an earlier step of
- * theirs, `removeStep` takes one of theirs out. A check, an output, a screenshot or code of theirs is never taken out.
+ * theirs, `removeStep` takes one of theirs out, and only after the person said yes to it, every time. A check, an output,
+ * a screenshot or code of theirs is never taken out.
  */
 export function earlierStepTools(
   context: ToolContext,
   steps: StepRecorder,
-  replay: (steps: readonly Step[]) => Promise<void>,
+  {
+    replay,
+    approveRemoval,
+  }: {
+    replay: (steps: readonly Step[]) => Promise<void>;
+    /** Shows the person the step and asks whether it may go */
+    approveRemoval: (removal: StepRemoval) => Promise<boolean>;
+  },
 ): AgentTool[] {
   const goBack = defineTool({
     name: "goBack",
@@ -54,12 +63,28 @@ export function earlierStepTools(
     name: "removeStep",
     description:
       "Take one of the test's steps after yours out of it, when it is wrong or in the way: write the step it should " +
-      "be in its place first. A check, an output, a screenshot or code is never taken out. The person sees every step " +
-      "you took out, and gets them back when the test does not pass at the end.",
+      "be in its place first. A check, an output, a screenshot or code is never taken out. The person is asked first, " +
+      "every time, and gets the steps you took out back when the test does not pass at the end.",
     inputSchema: z.object({
       step: z.number().int().min(1).describe("The number of the step"),
+      why: z
+        .string()
+        .min(1)
+        .max(200)
+        .describe(
+          "One sentence for the person: why the step is wrong or in the way",
+        ),
     }),
-    execute: async ({ step }) => {
+    execute: async ({ step, why }) => {
+      const found = steps.removable(step);
+      if ("problem" in found)
+        return { ok: false, error: `removeStep(): ${found.problem}` };
+      const before = stepToSource(found.step);
+      if (!(await approveRemoval({ step, before, why })))
+        return {
+          ok: false,
+          error: `removeStep(): the person kept step ${step} (${before}); leave it in the test`,
+        };
       const problem = steps.removeLater(step);
       return problem
         ? { ok: false, error: `removeStep(): ${problem}` }

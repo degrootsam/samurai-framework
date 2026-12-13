@@ -5,6 +5,7 @@ import type {
   AgentResult,
   LiveFrameEvent,
   CodeSuggestion,
+  StepRemoval,
 } from "./types.js";
 
 type Mode = "running" | "paused" | "taken-over";
@@ -207,6 +208,7 @@ export class AgentController {
     send?: PlanSendQuestion,
     verify?: true,
     code?: CodeSuggestion,
+    remove?: StepRemoval,
   ): Promise<string> {
     const id = `q${++this.asked}`;
     return new Promise<string>((resolve, reject) => {
@@ -223,6 +225,7 @@ export class AgentController {
         ...(send && { send }),
         ...(verify && { verify }),
         ...(code && { code }),
+        ...(remove && { remove }),
       });
     }).finally(() => {
       this.questions.delete(id);

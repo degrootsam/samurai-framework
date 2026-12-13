@@ -172,14 +172,26 @@ export class StepRecorder {
     return undefined;
   }
 
+  /** The person's step `n` (1-based), one after the agent's, when the agent may take it out; else why not */
+  public removable(n: number): { step: Step } | { problem: string } {
+    const step = this.later[n - 1 - this.steps];
+    if (!this.continuing || this.fixing || !step)
+      return {
+        problem: `step ${n} is not one of yours after the agent's; those are ${this.steps + 1} to ${this.steps + this.later.length}`,
+      };
+    if (NOT_FIXABLE.includes(step.kind) || step.kind === "custom")
+      return {
+        problem: `step ${n} (${stepToSource(step)}) is not one the agent may take out: checks, outputs, screenshots and code stay`,
+      };
+    return { step };
+  }
+
   /** Takes the person's step `n` (1-based), one after the agent's, out of the test; returns why not, or undefined */
   public removeLater(n: number): string | undefined {
+    const found = this.removable(n);
+    if ("problem" in found) return found.problem;
+    const { step } = found;
     const at = n - 1 - this.steps;
-    const step = this.later[at];
-    if (!this.continuing || this.fixing || !step)
-      return `step ${n} is not one of yours after the agent's; those are ${this.steps + 1} to ${this.steps + this.later.length}`;
-    if (NOT_FIXABLE.includes(step.kind) || step.kind === "custom")
-      return `step ${n} (${stepToSource(step)}) is not one the agent may take out: checks, outputs, screenshots and code stay`;
     const source = this.writer.write({ op: "remove", index: n - 1 });
     this.later.splice(at, 1);
     this.removed.push({ step, at });

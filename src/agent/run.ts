@@ -278,6 +278,15 @@ export function startAgent<
               undefined,
               suggestion,
             )) === "run",
+          approveRemoval: async (removal) =>
+            (await controller.ask(
+              `Take step ${removal.step} out of the test?`,
+              ["remove", "keep"],
+              undefined,
+              undefined,
+              undefined,
+              removal,
+            )) === "remove",
           browserName: prepared,
           environment: options.environment,
           signal: controller.signal,

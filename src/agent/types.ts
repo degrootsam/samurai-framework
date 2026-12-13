@@ -31,6 +31,11 @@ export type AgentEvent =
        * to. It can do whatever a program on this computer can
        */
       code?: CodeSuggestion;
+      /**
+       * The agent wants to take a step of the person's out of the test (`earlierSteps`): show it, and answer `remove` to
+       * let it, anything else to keep the step
+       */
+      remove?: StepRemoval;
     }
   /** Tokens used by one model call */
   | {
@@ -143,6 +148,16 @@ export interface CodeSuggestion {
   why: string;
   /** Why the suggestion before this one failed */
   error?: string;
+}
+
+/** A step of the person's the agent asks to take out of the test (`earlierSteps`) */
+export interface StepRemoval {
+  /** The 1-based number of the step */
+  step: number;
+  /** The step as it is in the test */
+  before: string;
+  /** The agent's sentence about why it goes */
+  why: string;
 }
 
 /** What running the written test showed */

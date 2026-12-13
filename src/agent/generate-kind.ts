@@ -167,7 +167,9 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       return new CodeFixer({ ...shared, approve: input.approve });
     return new Verifier({
       ...shared,
-      ...(options.earlierSteps && { earlierSteps: true }),
+      ...(options.earlierSteps && {
+        earlierSteps: { approveRemoval: input.approveRemoval },
+      }),
       repairs:
         (typeof options.verify === "object"
           ? options.verify.repairs

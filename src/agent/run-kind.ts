@@ -13,6 +13,7 @@ import type {
   AgentVerdict,
   BaseAgentOptions,
   CodeSuggestion,
+  StepRemoval,
 } from "./types.js";
 
 /** What a run keeps of its work: the spec's steps, or the plan's. `AgentResult` is made from it */
@@ -62,6 +63,8 @@ interface VerifyInput extends Omit<ReplayInput, "emit"> {
   mayRun(question: string): Promise<boolean>;
   /** Shows the person code the agent suggests and asks whether it may run */
   approve(suggestion: CodeSuggestion): Promise<boolean>;
+  /** Shows the person a step of theirs the agent wants to take out and asks whether it may */
+  approveRemoval(removal: StepRemoval): Promise<boolean>;
   browserName: SupportedBrowser;
   environment: string | undefined;
   signal: AbortSignal;

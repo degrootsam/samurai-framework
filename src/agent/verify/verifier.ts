@@ -11,7 +11,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from "../tools/context.js";
-import type { AgentVerdict } from "../types.js";
+import type { AgentVerdict, StepRemoval } from "../types.js";
 import { missingChecks } from "./checks.js";
 import { earlierStepTools } from "./earlier-steps.js";
 import type { WrittenRun } from "./run-written.js";
@@ -22,8 +22,11 @@ export const DEFAULT_REPAIRS = 2;
 export interface VerifierInput {
   context: ToolContext;
   steps: StepRecorder;
-  /** Continuing a test: the agent may reach the person's steps too (`AgentOptions.earlierSteps`) */
-  earlierSteps?: boolean;
+  /**
+   * Continuing a test: the agent may reach the person's steps too (`AgentOptions.earlierSteps`), and asks the person
+   * before it takes one out
+   */
+  earlierSteps?: { approveRemoval(removal: StepRemoval): Promise<boolean> };
   /** How often the agent may repair the test */
   repairs: number;
   /** Runs the test as it is in the spec now */
@@ -57,7 +60,10 @@ export class Verifier {
     const { context, steps } = this.input;
     const earlier =
       this.input.earlierSteps && steps.continuing && !steps.fixing
-        ? earlierStepTools(context, steps, this.input.replay)
+        ? earlierStepTools(context, steps, {
+            replay: this.input.replay,
+            approveRemoval: this.input.earlierSteps.approveRemoval,
+          })
         : [];
     return tools.flatMap((tool) =>
       tool.name === "finish"
