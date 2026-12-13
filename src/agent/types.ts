@@ -1,5 +1,6 @@
 import type { RecorderEvent } from "../recorder/normalise.js";
-import type { Step } from "../steps/model.js";
+import type { Step, TestLocation, TestUse } from "../steps/model.js";
+import type { BrowserPermission } from "../flows/core/permissions.js";
 import type { ProjectOptions } from "../runner/project.js";
 import type { SupportedBrowser } from "../types/browser.js";
 import type { AgentLimits } from "./limits.js";
@@ -42,6 +43,11 @@ export type AgentEvent =
        * to let it, anything else to keep the step
        */
       change?: StepEditQuestion;
+      /**
+       * The agent wants to give the test browser permissions and a location (`setPermissions`): show them, and answer
+       * `allow` to let it, anything else not to
+       */
+      permissions?: PermissionsQuestion;
     }
   /** Tokens used by one model call */
   | {
@@ -56,6 +62,11 @@ export type AgentEvent =
   | { type: "continue-at"; at: number }
   /** Continue mode: the person said yes, and the agent changed or took out one of their steps (`earlierSteps`) */
   | { type: "step-edit"; edit: StepEdit }
+  /**
+   * The person said yes, and the agent changed the test's own permissions and location (`setPermissions`): `source` is
+   * the spec now
+   */
+  | { type: "permissions"; change: PermissionsChange; source: string }
   /** Continue mode: step `n` of `total` (1-based) is being replayed on the page; it is not written again */
   | { type: "replay"; n: number; total: number; text: string }
   /** A planning run recorded step `n` of the plan file */
@@ -183,6 +194,29 @@ export interface StepEditQuestion {
   why: string;
 }
 
+/** What the agent asks before it gives the test browser permissions and a location */
+export interface PermissionsQuestion {
+  /** The permissions the agent asks for */
+  permissions: BrowserPermission[];
+  /** The fixed place it asks for, when it asks for one */
+  location?: TestLocation;
+  /** The agent's sentence about it */
+  reason: string;
+}
+
+/**
+ * The agent changed the test's own `use.permissions` and `use.geolocation`. To undo it, write `before` back with the
+ * step codec: `applyEdit(source, { op: "use", test, permissions: before.permissions ?? [], geolocation: before.geolocation ?? null })`
+ */
+export interface PermissionsChange {
+  /** The test's own permissions and location before the agent's first change in the run (`{}`: it had none) */
+  before: TestUse;
+  /** And now */
+  after: TestUse;
+  /** The agent's sentence about the last change */
+  reason: string;
+}
+
 /** What running the written test showed */
 export interface AgentVerdict {
   /**
@@ -235,6 +269,8 @@ export interface AgentResult {
   verdict?: AgentVerdict;
   /** The person's steps the agent changed or took out, which stay so (`earlierSteps`): absent when there are none */
   edits?: StepEdit[];
+  /** The test's own permissions and location the agent changed (`setPermissions`); absent when it changed none */
+  permissions?: PermissionsChange;
   /** Names the written steps read with `secrets.<NAME>` */
   secrets: string[];
   tokens: number;

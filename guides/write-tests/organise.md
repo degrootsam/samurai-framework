@@ -162,6 +162,8 @@ A test that attached files has `attachments: [{ name, contentType, path }]` in i
 
 A test can also declare annotations up front, in its options: `test("pays", { annotations: [{ type: "plan", description: "plans/pay.plan.md" }] }, async ({ page }) => { ... })`. Each entry is `{ type, description? }` (`type` is a non-empty string; anything else is a `test(): ...` error). Every run of the test starts with them, so the report lists them first, before notes the test pushes itself or `test.fail()` / `test.slow()` add. The recorder and the agent read, keep and write this option (a spec edited by them keeps it as written); `generate --plan` uses it to record which plan made a test.
 
+A test's options can also hold `use`: [use options](/framework/write-tests/fixtures/#a-tests-own-use-options) for that test only, such as `test("finds a shop", { use: { permissions: ["geolocation"], geolocation: { latitude: 52.37, longitude: 4.9 } } }, async ({ page }) => { ... })`. They win over the `test.use()` calls around the test and are checked the same way. The editor and the agent read and write its `permissions` and `geolocation`; its other options stay as written.
+
 ## Inputs and outputs
 
 A test can declare named text **inputs**, each with a default, and **outputs**, text it reads from the page. In a [flow](/framework/run-tests/flows/#inputs-and-outputs) a later test's input gets the output of the same name that an earlier test saved: an order number made by one test is searched for by the next.

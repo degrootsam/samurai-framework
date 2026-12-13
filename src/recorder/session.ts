@@ -140,6 +140,7 @@ export async function recordSpec(
       ...options,
       headless: options.headless ?? false,
       use,
+      baseURL: settings.baseURL,
     });
     const loaded = await loadRawConfig();
     const folder = filesFolder(projectDir(), loaded.filesDir);

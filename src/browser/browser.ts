@@ -11,6 +11,9 @@ import type { UserPromptHandler } from "../types/bidi-modules/session.js";
 import { validateRuntimeUse } from "./use-commands.js";
 import type { RuntimeUseOptions } from "../types/use.js";
 import { UseApplier } from "./use-applier.js";
+import { PermissionGrants } from "./permission-grants.js";
+import type { BrowserPermission } from "../flows/core/permissions.js";
+import { warnOnce } from "../logger/warn-once.js";
 import type { GroupUse } from "../types/config.js";
 import { prepareDownloadsDir, removeIfEmpty } from "./downloads-dir.js";
 import { ChromeDownloadFolders } from "./download-folders.js";
@@ -55,6 +58,8 @@ export class Browser {
   private downloadFolders: ChromeDownloadFolders | undefined;
   /** The `use` options of the run, once `setUse` has been called: what every context and page gets */
   private use: UseApplier | undefined;
+  /** What `use.permissions` grants, once anything asked for a permission */
+  private permissions: PermissionGrants | undefined;
 
   constructor({
     browserProc,
@@ -215,6 +220,8 @@ export class Browser {
   public async setUse(
     options: GroupUse,
     projectDir: string,
+    /** The run's base URL: its origin is granted `use.permissions` at once */
+    baseURL?: string,
   ): Promise<UseApplier> {
     const name = this.biDiConnector.browserName ?? "firefox";
     const applier = new UseApplier(
@@ -224,9 +231,41 @@ export class Browser {
       projectDir,
     );
     this.use = applier;
+    if (options.permissions?.length)
+      await this.grantPermissions(options.permissions, baseURL);
     await applier.context(this.defaultContext);
     for (const page of this.defaultContext.pages()) await applier.page(page);
     return applier;
+  }
+
+  /**
+   * @internal Grants `names` from now on, in every context: to the origin of `baseURL`, to the origins the pages are
+   * on, and to each origin a page navigates to, before its document runs (what `use.permissions` does)
+   */
+  public async grantPermissions(
+    names: readonly BrowserPermission[],
+    baseURL?: string,
+  ): Promise<void> {
+    this.permissions ??= new PermissionGrants(this.biDiConnector, (name) =>
+      warnOnce(
+        `use.permissions.${name}`,
+        `use.permissions "${name}" is not supported by this browser: it is ignored`,
+      ),
+    );
+    const contexts = this.contexts();
+    const places = await Promise.all(
+      contexts.flatMap((context) =>
+        context.pages().map(async (page) => ({
+          userContext: context.id,
+          url: await page.url(),
+        })),
+      ),
+    );
+    await this.permissions.add(names, {
+      base: baseURL,
+      userContexts: contexts.map(({ id }) => id),
+      places,
+    });
   }
 
   /** Closes the browser via BiDi browser.close, then makes sure the process has exited */
@@ -318,8 +357,9 @@ export class Browser {
     );
     const context = new BrowserContext(this.host, userContext, false);
     this.userContexts.set(userContext, context);
-    if (this.use || Object.keys(settings).length > 0) {
+    if (this.use || this.permissions || Object.keys(settings).length > 0) {
       try {
+        await this.permissions?.userContext(context.id);
         await this.use?.context(context);
         if (Object.keys(settings).length > 0) await context.use(settings);
       } catch (err) {

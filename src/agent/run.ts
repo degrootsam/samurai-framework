@@ -15,6 +15,7 @@ import { resolveLimits } from "./limits.js";
 import { runLoop, type RunTally } from "./loop.js";
 import { assertModelObject } from "./model.js";
 import { generateKind } from "./generate-kind.js";
+import { personAsks } from "./person-asks.js";
 import { ReplayError } from "./replay.js";
 import { modelRefusal, type ModelRefusal } from "./refusal.js";
 import type { PageSetup, RunKind, RunSink, RunVerifier } from "./run-kind.js";
@@ -158,6 +159,7 @@ export function startAgent<
         signal: controller.signal,
         headless: options.headless ?? false,
         use,
+        baseURL: settings.baseURL,
       });
       let live: LiveView | undefined;
       let fixtures: PageSetup | undefined;
@@ -250,6 +252,7 @@ export function startAgent<
           ...(live && { live }),
           secretOnScreen: false,
         };
+        const asks = personAsks(controller);
         await kind.guard?.(page, steps, {
           options,
           ask: (question, choices, send) =>
@@ -262,32 +265,7 @@ export function startAgent<
           secret: (name) => run.secrets.get(name),
           run: deps.runSamurai ?? runSamurai,
           again: fixtures?.again,
-          mayRun: async (question) =>
-            (
-              await controller.ask(question, ["run", "not now"], {
-                verify: true,
-              })
-            )
-              .trim()
-              .toLowerCase() === "run",
-          approve: async (code) =>
-            (await controller.ask(
-              `Run the agent's code for step ${code.step}?`,
-              ["run", "don't run"],
-              { code },
-            )) === "run",
-          approveEdit: async (edit) =>
-            edit.after === undefined
-              ? (await controller.ask(
-                  `Remove step ${edit.step}?`,
-                  ["remove", "keep"],
-                  { remove: edit },
-                )) === "remove"
-              : (await controller.ask(
-                  `Change step ${edit.step}?`,
-                  ["change", "keep"],
-                  { change: edit },
-                )) === "change",
+          ...asks,
           browserName: prepared,
           environment: options.environment,
           signal: controller.signal,
@@ -310,7 +288,11 @@ export function startAgent<
           ? `The browser is open on ${current}. This is the page now:\n\n${maskText((await snapshots.take()).text)}`
           : undefined;
         const first = openingPage === undefined ? NO_PAGE_OPENING : "";
-        const own = kind.tools(context, steps, options);
+        const own = kind.tools(context, steps, options, {
+          browser,
+          use,
+          approve: asks.approvePermissions,
+        });
         const tools = toSdkTools(
           ai,
           withNotes(
@@ -382,6 +364,7 @@ export function startAgent<
         steps: steps?.total ?? steps?.count ?? 0,
         ...(verdict && { verdict }),
         ...(steps?.changes?.length && { edits: [...steps.changes] }),
+        ...(steps?.permissions && { permissions: steps.permissions }),
         secrets: steps ? kind.secrets(steps) : [],
         tokens: tally.tokens,
       });

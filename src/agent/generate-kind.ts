@@ -14,6 +14,7 @@ import { DEFAULT_REPAIRS, Verifier } from "./verify/verifier.js";
 import { stepToSource } from "../steps/emit.js";
 import { personRecording } from "./take-over.js";
 import { createTools } from "./tools/index.js";
+import { setPermissions } from "./tools/set-permissions.js";
 import { planStepCount } from "./plan/step-count.js";
 import type { Step } from "../steps/model.js";
 import type { AgentOptions } from "./types.js";
@@ -139,11 +140,13 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
   opened: (steps, url) => {
     if (steps.count === 0) steps.observe({ type: "goto", url });
   },
-  tools: (context, _steps, options) =>
-    createTools(
+  tools: (context, steps, options, run) => [
+    ...createTools(
       Object.assign(context, { showPage: true }),
       planStepCount(options.plan),
     ),
+    setPermissions(steps, run)(context),
+  ],
   verifier: (context, steps, options, input) => {
     if (!options.verify && !options.fix) return undefined;
     const { page } = input;
@@ -205,6 +208,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       ...(options.plan !== undefined && { hasPlan: true }),
       planSteps: planStepCount(options.plan),
       ...(!fixesCode(steps) && {
+        permissions: true,
         ...(options.continueAt !== undefined && { hasContinue: true }),
         ...((options.verify || options.fix) && { verifies: true }),
       }),

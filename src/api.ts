@@ -48,6 +48,10 @@ export type {
   FixtureUse,
 } from "./types/use.js";
 export {
+  BROWSER_PERMISSIONS,
+  type BrowserPermission,
+} from "./flows/core/permissions.js";
+export {
   generatedFile,
   type GeneratedFile,
   type FileInput,

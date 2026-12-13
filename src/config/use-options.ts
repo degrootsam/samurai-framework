@@ -1,5 +1,9 @@
 import type { SamuraiTestConfig } from "../types/config.js";
 import type { UseOptions } from "../types/use.js";
+import {
+  BROWSER_PERMISSIONS,
+  isBrowserPermission,
+} from "../flows/core/permissions.js";
 import { checkFixtureUse, isFixtureUseKey } from "./fixture-use.js";
 
 /** The options of `use`: config, group, `test.use()` and (those that can change at run time) `page.use()` */
@@ -18,6 +22,7 @@ export const USE_OPTION_NAMES: readonly string[] = [
   "storageState",
   "extraHTTPHeaders",
   "colorScheme",
+  "permissions",
 ];
 
 /** A name that was in use once, and the one that replaced it: refused with a message that says which */
@@ -91,6 +96,7 @@ export function validateUseOptions(
     );
   checkHeaders(use.extraHTTPHeaders);
   checkStorageState(use.storageState);
+  checkPermissions(use.permissions);
   return use;
 }
 
@@ -163,6 +169,23 @@ function checkHeaders(headers: unknown): void {
       fail(`extraHTTPHeaders has an invalid header name "${name}"`);
     else if (typeof value !== "string")
       fail(`extraHTTPHeaders "${name}" must be a string`);
+}
+
+function checkPermissions(permissions: unknown): void {
+  if (permissions === undefined) return;
+  if (!Array.isArray(permissions))
+    fail(
+      'permissions must be a list of permission names, such as ["geolocation"]',
+    );
+  const seen = new Set<unknown>();
+  for (const name of permissions as unknown[]) {
+    if (!isBrowserPermission(name))
+      fail(
+        `unknown permission ${typeof name === "string" ? JSON.stringify(name) : String(name)}; use ${BROWSER_PERMISSIONS.slice(0, -1).join(", ")} or ${BROWSER_PERMISSIONS[BROWSER_PERMISSIONS.length - 1]}`,
+      );
+    if (seen.has(name)) fail(`permission "${name}" is listed twice`);
+    seen.add(name);
+  }
 }
 
 function checkStorageState(state: unknown): void {

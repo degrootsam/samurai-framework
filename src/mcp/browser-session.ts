@@ -107,6 +107,7 @@ export class BrowserSession {
         headless: this.options.headless ?? false,
         // As a new test of the project would run: the config's and the environment's `use`
         use: await recordingUse(),
+        baseURL,
       });
       try {
         const context: ToolContext = {

@@ -58,6 +58,8 @@ export type {
   LiveViewOptions,
   NarrationEvent,
   PlanStepEvent,
+  PermissionsChange,
+  PermissionsQuestion,
   PlanOptions,
   PlanResult,
   PlanSession,

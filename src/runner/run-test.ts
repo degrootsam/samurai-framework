@@ -226,7 +226,7 @@ export async function runOneTest(
       // An empty `use` leaves the browser exactly as it was: no applier, nothing sent
       const applied =
         Object.keys(use).length > 0
-          ? await launched.browser.setUse(use, projectDir())
+          ? await launched.browser.setUse(use, projectDir(), settings.baseURL)
           : undefined;
       testFolder = `${browserName}${test.group === undefined ? "" : `/${cleanName(test.group)}`}/${testDirOf(test, srcDir)}${resources.attempt ? `/retry-${resources.attempt}` : ""}`;
       outcome.evidence = new Evidence(resultDir, testFolder);

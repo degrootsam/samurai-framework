@@ -2,9 +2,10 @@ import ts from "typescript";
 import { isIoName } from "../flows/core/steps.js";
 import type { Modifier, TestAnnotation } from "../types/test.js";
 import { IDENTIFIER } from "./emit.js";
-import type { ParsedTest, TestInput } from "./model.js";
+import type { ParsedTest, TestInput, TestUse } from "./model.js";
+import { readUse } from "./test-use.js";
 import { stringOf } from "./parse/literals.js";
-import { indentOf, splice } from "./text.js";
+import { keyOf, setOption } from "./options-object.js";
 
 /** What a `test()` or `describe()` options object says, as far as the codec reads it */
 export interface TestOptionsRead {
@@ -12,16 +13,11 @@ export interface TestOptionsRead {
   inputs?: TestInput[];
   outputs?: string[];
   annotations?: TestAnnotation[];
+  use?: TestUse;
 }
 
 type ListKey = "inputs" | "outputs" | "annotations";
 type ListValue = TestInput[] | string[] | TestAnnotation[];
-
-function keyOf(name: ts.PropertyName): string | undefined {
-  return ts.isIdentifier(name) || ts.isStringLiteral(name)
-    ? name.text
-    : undefined;
-}
 
 /** `{ name: "default", … }`; undefined for anything but string literals under plain keys */
 function readInputs(node: ts.Expression): TestInput[] | undefined {
@@ -69,8 +65,8 @@ function readAnnotations(node: ts.Expression): TestAnnotation[] | undefined {
 }
 
 /**
- * The options object of a test or describe call: a describe takes only `reason`, a test also `inputs` and
- * `outputs`. Undefined when the object isn't a literal the codec can read, so the call is left unparsed. An
+ * The options object of a test or describe call: a describe takes only `reason`, a test also `inputs`, `outputs`,
+ * `annotations` and `use` (see `readUse`). Undefined when the object isn't a literal the codec can read, so the call is left unparsed. An
  * empty list is left out, as the runtime leaves it out. A `reason` counts only for skip and fixme, and one that
  * isn't a string literal is passed over, as before
  */
@@ -101,6 +97,10 @@ export function readTestOptions(
       const annotations = readAnnotations(value);
       if (!annotations) return undefined;
       if (annotations.length > 0) read.annotations = annotations;
+    } else if (kind === "test" && key === "use") {
+      const use = readUse(value);
+      if (!use) return undefined;
+      if (use.permissions || use.geolocation) read.use = use;
     } else return undefined;
   }
   return read;
@@ -152,35 +152,6 @@ function checkList(key: ListKey, list: ListValue): void {
   }
 }
 
-/** The options object at `range`, parsed on its own, with offsets mapped back into the source */
-function optionsObject(source: string, range: { start: number; end: number }) {
-  const file = ts.createSourceFile(
-    "options.ts",
-    `(${source.slice(range.start, range.end)})`,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const statement = file.statements[0] as ts.ExpressionStatement;
-  const object = (statement.expression as ts.ParenthesizedExpression)
-    .expression as ts.ObjectLiteralExpression;
-  const at = (offset: number) => offset - 1 + range.start;
-  return object.properties.map((property) => {
-    const assignment = property as ts.PropertyAssignment;
-    return {
-      key: keyOf(assignment.name),
-      start: at(assignment.getStart(file)),
-      end: at(assignment.end),
-      valueStart: at(assignment.initializer.getStart(file)),
-      emptyList:
-        (ts.isObjectLiteralExpression(assignment.initializer) &&
-          assignment.initializer.properties.length === 0) ||
-        (ts.isArrayLiteralExpression(assignment.initializer) &&
-          assignment.initializer.elements.length === 0),
-    };
-  });
-}
-
 /**
  * Sets one list of the test's options object: replaces it, adds it (making the object when there is none) or,
  * for an empty list, removes it, and the whole object when nothing but empty lists would be left. The rest of
@@ -195,42 +166,10 @@ export function declareList(
 ): string {
   checkList(key, list);
   if (list.length > 0 && sameList(parsed[key], list)) return source;
-  const text = `${key}: ${listToSource(key, list)}`;
-  if (!parsed.options)
-    return list.length === 0
-      ? source
-      : splice(source, parsed.titleEnd, parsed.titleEnd, `, { ${text} }`);
-  const properties = optionsObject(source, parsed.options);
-  const index = properties.findIndex((property) => property.key === key);
-  const property = properties[index];
-  if (list.length === 0) {
-    // An empty list that is there still goes (the parse leaves it out), so an object of only empty lists is removed
-    if (!property) return source;
-    const others = properties.filter((_, i) => i !== index);
-    if (others.every((other) => other.emptyList))
-      return splice(source, parsed.titleEnd, parsed.options.end, "");
-    return index > 0
-      ? splice(source, properties[index - 1]!.end, property!.end, "")
-      : splice(source, property!.start, properties[1]!.start, "");
-  }
-  if (property)
-    return splice(
-      source,
-      property.valueStart,
-      property.end,
-      listToSource(key, list),
-    );
-  const last = properties[properties.length - 1];
-  if (!last)
-    return splice(
-      source,
-      parsed.options.start,
-      parsed.options.end,
-      `{ ${text} }`,
-    );
-  const multiline = source
-    .slice(parsed.options.start, properties[0]!.start)
-    .includes("\n");
-  const separator = multiline ? `\n${indentOf(source, last.start)}` : " ";
-  return splice(source, last.end, last.end, `,${separator}${text}`);
+  return setOption(
+    source,
+    parsed,
+    key,
+    list.length > 0 ? listToSource(key, list) : undefined,
+  );
 }

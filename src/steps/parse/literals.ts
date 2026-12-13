@@ -14,6 +14,19 @@ export function booleanOf(node: ts.Node | undefined): boolean | undefined {
   return undefined;
 }
 
+/** A number literal, with a `-` in front when negative */
+export function numberOf(node: ts.Node | undefined): number | undefined {
+  if (node && ts.isNumericLiteral(node)) return Number(node.text);
+  if (
+    node &&
+    ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(node.operand)
+  )
+    return -Number(node.operand.text);
+  return undefined;
+}
+
 /** An integer literal, with a `-` in front when negative */
 export function integerOf(node: ts.Node | undefined): number | undefined {
   if (!node) return undefined;

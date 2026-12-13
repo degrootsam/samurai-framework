@@ -1,3 +1,5 @@
+import type { BrowserPermission } from "../flows/core/permissions.js";
+
 /**
  * How the page looks to the site, and what the browser starts with. One vocabulary for every level: config `use`,
  * a group's `use`, `test.use()` (fixed before the test starts) and `page.use()` / `context.use()` (applied now).
@@ -10,7 +12,13 @@ export interface UseOptions {
   timezone?: string | null;
   /** The `User-Agent` header and `navigator.userAgent` */
   userAgent?: string | null;
-  /** Needs the geolocation permission: see `page.grantPermission("geolocation")` */
+  /**
+   * Browser permissions granted to every site the test's pages open, before the page's own script runs. A permission
+   * not listed is left to the browser. A later layer's list replaces an earlier one. Not every browser has every
+   * permission: one it does not have is skipped with a warning.
+   */
+  permissions?: BrowserPermission[];
+  /** Needs the geolocation permission: `permissions: ["geolocation"]`, or `page.grantPermission("geolocation")` */
   geolocation?: {
     latitude: number;
     longitude: number;

@@ -1,7 +1,9 @@
 import ts from "typescript";
 import { stepToSource } from "./emit.js";
 import type { TestAnnotation } from "../types/test.js";
-import type { ParsedTest, Step, TestInput } from "./model.js";
+import type { ParsedTest, Step, TestInput, TestLocation } from "./model.js";
+import type { BrowserPermission } from "../flows/core/permissions.js";
+import { setTestUse } from "./test-use.js";
 import { parseSpec } from "./parse.js";
 import { OUTPUT_MATCHERS } from "./parse/expectation.js";
 import { declareList } from "./test-options.js";
@@ -34,6 +36,16 @@ export type StepEdit =
       inputs?: TestInput[];
       outputs?: string[];
       annotations?: TestAnnotation[];
+    }
+  /**
+   * Sets the test's own `use.permissions` and `use.geolocation` (`ParsedTest.use`): a given one replaces that one, one
+   * left out stays. `permissions: []` and `geolocation: null` take them out, so the project's options apply again
+   */
+  | {
+      op: "use";
+      test: number;
+      permissions?: BrowserPermission[];
+      geolocation?: TestLocation | null;
     };
 
 function pickTest(source: string, test: number): ParsedTest {
@@ -243,6 +255,8 @@ export function applyEdit(source: string, edit: StepEdit): string {
       }
       return next;
     }
+    case "use":
+      return setTestUse(source, edit.test, edit, pickTest);
     case "remove":
       return removeStep(source, parsed, edit.index);
     case "remove-test":

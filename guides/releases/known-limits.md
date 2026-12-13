@@ -20,6 +20,7 @@ What the framework does not do yet. The recorder has [limits of its own](/framew
 - **Assertions.** No screenshot comparison (`toHaveScreenshot`).
 - **Windows and tabs.** No `popup` event or API for tabs and windows the page opens itself; open extra pages with `context.newPage()`.
 - **HTTP authentication.** Basic-auth challenges cannot be answered.
+- **Permissions.** Firefox has no `clipboard-read` and `clipboard-write` permissions: `use.permissions` skips them with a warning.
 - **Not planned.** `webExtension.*` commands and `session.end` as public API, and WebKit (Safari has no WebDriver BiDi).
 
 ## Next to Playwright

@@ -197,6 +197,13 @@ export interface TestOptions extends TestDetails {
   outputs?: string[];
   /** Notes on the test, such as `{ type: "plan", description: "plans/pay.plan.md" }`; the report lists them first */
   annotations?: TestAnnotation[];
+  /**
+   * `use` options of this test only, applied after the `test.use()` calls around it, so they win; the other tests of
+   * the file keep theirs. Checked like `test.use()`
+   * @example
+   *  test("shows the nearest shop", { use: { permissions: ["geolocation"], geolocation: { latitude: 52.37, longitude: 4.9 } } }, async ({ page }) => {});
+   */
+  use?: UseOptions;
 }
 
 /** Runs before or after each test of a suite, in the test's browser, with the test's fixtures */
@@ -254,6 +261,8 @@ export interface RegisteredTestCase extends TestCaseBase {
   outputs?: string[];
   /** The annotations the test declared; every run of the test starts with them */
   annotations?: TestAnnotation[];
+  /** The test's own `use` options (`test(title, { use }, fn)`), applied after its `test.use()` layers */
+  use?: UseOptions;
   /** Registered with `test.fail("title", fn)`: expected to fail; `description` is the `{ reason }` given */
   expectedFail?: { description?: string };
   /** The custom fixtures of the `test` it was written with (`test.extend()`); absent for the plain `test` */
