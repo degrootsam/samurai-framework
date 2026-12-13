@@ -64,7 +64,7 @@ export async function recordingFixtures(input: {
  * Plays the test's steps before `at` on the page, so the recording continues from the state they lead to (see
  * `replaySteps`: checks and evidence are skipped, custom code stops it). Throws a `ReplayError` naming the step.
  */
-export async function replayBefore(input: {
+async function replayBefore(input: {
   test: ParsedTest;
   at: number;
   page: Page;
