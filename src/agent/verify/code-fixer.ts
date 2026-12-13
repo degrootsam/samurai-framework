@@ -108,7 +108,7 @@ export class CodeFixer {
       name: "finish",
       description:
         "End the run without a suggestion, when other code would not help: the application does the wrong thing, or a check " +
-        "in the code expects the wrong thing. Say in the summary what you looked for and what the page has instead.",
+        "in the code expects the wrong thing. Say in the summary what you looked for and what the page has instead. Markdown: **bold** for what the person must do, `code` for names and values.",
       inputSchema: z.object({
         summary: z.string().min(1),
         wrong: z.enum(["app", "check"]).optional(),
