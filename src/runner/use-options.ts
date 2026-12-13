@@ -20,8 +20,11 @@ export interface UseLayers {
   tests: object[];
 }
 
-/** The `use` layers of a test: config, then the run's environment, then the group it runs for, then `test.use()` */
-export async function useLayers(test: RegisteredTestCase): Promise<UseLayers> {
+/**
+ * The `use` layers of a test: config, then the run's environment, then the group it runs for, then `test.use()`.
+ * Without a test, only config and environment (a recording of a test the file does not have yet)
+ */
+export async function useLayers(test?: RegisteredTestCase): Promise<UseLayers> {
   let config: object | undefined;
   let groups: SamuraiGroup[] | undefined;
   let environments: Record<string, { use?: object }> | undefined;
@@ -40,8 +43,8 @@ export async function useLayers(test: RegisteredTestCase): Promise<UseLayers> {
         Object.prototype.hasOwnProperty.call(environments ?? {}, environment) &&
         environments?.[environment]?.use) ||
       {},
-    group: test.group === undefined ? {} : groupUseOf(groups, test.group),
-    tests: useOf(test.suite),
+    group: test?.group === undefined ? {} : groupUseOf(groups, test.group),
+    tests: test ? useOf(test.suite) : [],
   };
 }
 
@@ -49,9 +52,10 @@ export async function useLayers(test: RegisteredTestCase): Promise<UseLayers> {
  * The `use` options one test runs with: config `use`, then the `use` of the run's environment, then the `use` of
  * the group the test runs for (if any), then the `test.use()` calls around the test, outermost first, a later one
  * winning key by key. The fixture keys (`fixtures`, `orderOptions`) are for the fixtures: see `effectiveFixtureUse`.
+ * Without a test, the config's and the environment's.
  */
 export async function effectiveUse(
-  test: RegisteredTestCase,
+  test?: RegisteredTestCase,
 ): Promise<GroupUse> {
   const layers = await useLayers(test);
   return mergeUse<GroupUse>([

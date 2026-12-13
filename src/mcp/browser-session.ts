@@ -5,6 +5,7 @@ import { Snapshotter } from "../agent/snapshot.js";
 import { maskText } from "../config/mask.js";
 import {
   launchRecordingBrowser,
+  recordingUse,
   prepareRecordingBrowser,
 } from "../recorder/session-browser.js";
 import { withProject } from "../runner/project.js";
@@ -104,6 +105,8 @@ export class BrowserSession {
       const { browser, page } = await launchRecordingBrowser(name, {
         port: this.options.port,
         headless: this.options.headless ?? false,
+        // As a new test of the project would run: the config's and the environment's `use`
+        use: await recordingUse(),
       });
       try {
         const context: ToolContext = {

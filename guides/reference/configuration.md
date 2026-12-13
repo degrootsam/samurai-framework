@@ -122,6 +122,8 @@ export default defineConfig({
 
 The options, what they do and what each browser supports are on [Fixtures and hooks](/framework/write-tests/fixtures/#use-options). A wrong value stops the run with `use(): what is wrong`. A group can add its own on top: [Group use](#group-use).
 
+The recorder, the [AI agent](/framework/use-with-ai/agent/) and the [MCP server](/framework/use-with-ai/mcp-server/)'s browser get them too: the config's and the environment's, and, when they write into a test the file already has, its `test.use()`. A group's `use` is not applied there, because none of them runs for a group.
+
 ## Fixtures
 
 `fixtures` lists the extended tests of the project:

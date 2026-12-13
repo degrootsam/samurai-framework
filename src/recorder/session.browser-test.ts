@@ -219,3 +219,40 @@ test(
     assert.match(await recordedIn({ browser: "firefox" }), /Firefox/);
   },
 );
+
+test(
+  "recordSpec opens the browser with the use options a run of the test gets",
+  OPTIONS,
+  async () => {
+    const { dir, config } = project({
+      use: { timezone: "Asia/Tokyo", locale: "nl-NL" },
+    });
+    writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
+    const file = path.join(dir, "tests/a.spec.ts");
+    mkdirSync(path.dirname(file), { recursive: true });
+    const api = JSON.stringify(path.resolve("src/api.ts"));
+    writeFileSync(
+      file,
+      `import { test } from ${api};\n\ntest.use({ locale: "de-DE" });\n\ntest("t", async ({ page }) => {\n});\n`,
+    );
+    const controller = new AbortController();
+    let seen: unknown;
+    await recordSpec({
+      projectDir: dir,
+      config,
+      dataDir: path.join(dir, "data"),
+      file: "tests/a.spec.ts",
+      url: PAGE,
+      headless: true,
+      port: 9276,
+      signal: controller.signal,
+      onStarted: async ({ page }) => {
+        seen = await page.evaluate(
+          "[Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language]",
+        );
+        controller.abort();
+      },
+    });
+    assert.deepEqual(seen, ["Asia/Tokyo", "de-DE"]);
+  },
+);

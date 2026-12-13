@@ -97,6 +97,10 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         }),
     });
   },
+  test: (steps, options) =>
+    options.create === undefined
+      ? { file: steps.file, name: steps.testName }
+      : undefined,
   placesPage: (steps) => hasCode(steps),
   fixtures: async (steps, { signal, emit, ...input }) => {
     if (!steps.continuing) return undefined;

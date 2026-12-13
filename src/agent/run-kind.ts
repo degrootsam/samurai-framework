@@ -1,5 +1,6 @@
 import type { Browser } from "../browser/browser.js";
 import type Page from "../browser/page.js";
+import type { ExistingTest } from "../recorder/session-browser.js";
 import type { PreparedRun } from "../runner/prepare-run.js";
 import type { SupportedBrowser } from "../types/browser.js";
 import type { RunSamurai } from "../runner/samurai-process.js";
@@ -104,6 +105,8 @@ export interface RunKind<
   file(options: O): string;
   /** Makes the sink; throws a sentence when the file cannot be used. Runs before the browser opens */
   sink(options: O, input: SinkInput): S;
+  /** The test the file already has that the run writes into: its `test.use()` options apply to the browser */
+  test?(sink: S, options: O): ExistingTest | undefined;
   /**
    * Runs once the browser is open, before the page goes to its start and before `replay`: sets up the fixtures the
    * run's test relies on. Throws when one cannot be set up. `teardown` runs when the run ends and returns the first

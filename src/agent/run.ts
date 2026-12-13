@@ -4,6 +4,7 @@ import { maskDeep, maskText } from "../config/mask.js";
 import {
   launchRecordingBrowser,
   prepareRecordingBrowser,
+  recordingUse,
 } from "../recorder/session-browser.js";
 import { fixtureCatalog } from "../runner/fixture-registry.js";
 import { withProject } from "../runner/project.js";
@@ -151,10 +152,12 @@ export function startAgent<
         emit: (event) => controller.emit(event),
       });
       done.steps = steps;
+      const use = await recordingUse(kind.test?.(steps, options));
       const { browser, page } = await launchRecordingBrowser(prepared, {
         ...(options.port !== undefined && { port: options.port }),
         signal: controller.signal,
         headless: options.headless ?? false,
+        use,
       });
       let live: LiveView | undefined;
       let fixtures: PageSetup | undefined;

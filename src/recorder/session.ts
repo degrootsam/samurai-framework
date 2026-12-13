@@ -16,6 +16,7 @@ import {
 import {
   launchRecordingBrowser,
   prepareRecordingBrowser,
+  recordingUse,
 } from "./session-browser.js";
 import { resultSecrets, toolbarOptions } from "./session-secrets.js";
 import { prepareSpec, readSpec, SpecWriter } from "./spec-source.js";
@@ -109,9 +110,13 @@ export async function recordSpec(
     const { testIndex, at } = spec;
     const writer = new SpecWriter(spec.source, file, testIndex);
 
+    const use = await recordingUse(
+      options.create !== undefined ? undefined : { file, name: spec.testName },
+    );
     const { browser, page } = await launchRecordingBrowser(browserName, {
       ...options,
       headless: options.headless ?? false,
+      use,
     });
     const loaded = await loadRawConfig();
     const folder = filesFolder(projectDir(), loaded.filesDir);
