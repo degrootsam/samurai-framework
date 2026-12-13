@@ -231,8 +231,24 @@ function choiceToSource(option: SelectChoice): string {
   return `{ ${key}: ${typeof value === "string" ? str(value) : value} }`;
 }
 
-/** The statement for a step, on one line */
+/** The condition of the `if` a step limited to `browsers` is written in */
+const browserCondition = (browsers: readonly string[]) =>
+  browsers.length === 1
+    ? `browserName === ${str(browsers[0]!)}`
+    : `[${browsers.map(str).join(", ")}].includes(browserName)`;
+
+/**
+ * The statement for a step, on one line; a step limited to some browsers is that line in an `if` on `browserName`,
+ * on three lines, the statement indented by two spaces
+ */
 export function stepToSource(step: Step): string {
+  const line = statementOf(step);
+  return step.kind !== "custom" && step.browsers?.length
+    ? `if (${browserCondition(step.browsers)}) {\n  ${line}\n}`
+    : line;
+}
+
+function statementOf(step: Step): string {
   switch (step.kind) {
     case "goto":
       return `await page.goto(${urlToSource(step.url)});`;

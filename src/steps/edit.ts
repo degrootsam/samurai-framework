@@ -8,7 +8,8 @@ import { setTestUse } from "./test-use.js";
 import { parseSpec } from "./parse.js";
 import { OUTPUT_MATCHERS } from "./parse/expectation.js";
 import { declareList } from "./test-options.js";
-import { indentOf, lineEnd, lineStart, splice } from "./text.js";
+import { indentLines, indentOf, lineEnd, lineStart, splice } from "./text.js";
+import { BROWSER_NAMES } from "../flows/core/browsers.js";
 import { OLD_PACKAGE_NAME, PACKAGE_NAME } from "../package-name.js";
 
 const FRAMEWORK_NAMES = [PACKAGE_NAME, OLD_PACKAGE_NAME];
@@ -61,13 +62,18 @@ function pickStep(parsed: ParsedTest, index: number) {
   return step;
 }
 
-/** Inserts statement text so it becomes step `index`, copying the indentation of the steps around it */
+/**
+ * Inserts statement text so it becomes step `index`, copying the indentation of the steps around it. `reindent`
+ * indents the code's later lines too: code the codec wrote, not text copied from the file, which keeps its own
+ */
 function insertCode(
   source: string,
   parsed: ParsedTest,
   index: number,
-  code: string,
+  text: string,
+  reindent = false,
 ): string {
+  const at = (indent: string) => (reindent ? indentLines(text, indent) : text);
   if (index < 0 || index > parsed.steps.length) {
     throw new RangeError(
       `Cannot insert at step ${index}: test "${parsed.name}" has ${parsed.steps.length}`,
@@ -76,8 +82,9 @@ function insertCode(
   const before = parsed.steps[index];
   if (before) {
     // Goes above the step's own comments, which belong to it
-    const at = lineStart(source, before.anchor);
-    return splice(source, at, at, `${indentOf(source, before.start)}${code}\n`);
+    const from = lineStart(source, before.anchor);
+    const indent = indentOf(source, before.start);
+    return splice(source, from, from, `${indent}${at(indent)}\n`);
   }
   const last = parsed.steps[parsed.steps.length - 1];
   if (last) {
@@ -85,8 +92,8 @@ function insertCode(
     const next = lineEnd(source, last.end);
     // After the last statement's line, so a trailing comment stays with it
     if (next <= parsed.bodyEnd && source[next - 1] === "\n")
-      return splice(source, next, next, `${indent}${code}\n`);
-    return splice(source, last.end, last.end, `\n${indent}${code}`);
+      return splice(source, next, next, `${indent}${at(indent)}\n`);
+    return splice(source, last.end, last.end, `\n${indent}${at(indent)}`);
   }
 
   // Empty body: indent one level deeper than the line that closes it
@@ -97,7 +104,7 @@ function insertCode(
     source,
     parsed.bodyStart,
     parsed.bodyStart,
-    `\n${closing}  ${code}${tail}`,
+    `\n${closing}  ${at(`${closing}  `)}${tail}`,
   );
 }
 
@@ -110,19 +117,40 @@ const VALUE_FIXTURES = { env: "env", secret: "secrets", input: "inputs" };
 
 /** The fixtures a step's statement reads */
 function fixturesOf(step: Step): string[] {
-  if (step.kind === "saveOutput") return ["outputs"];
+  if (step.kind === "custom") return [];
+  const names = step.browsers?.length ? ["browserName"] : [];
+  if (step.kind === "saveOutput") return [...names, "outputs"];
   if (step.kind === "goto")
     return typeof step.url !== "string" &&
       step.url.parts.some((part) => typeof part !== "string" && "env" in part)
-      ? ["env"]
-      : [];
+      ? [...names, "env"]
+      : names;
   if (
     step.kind !== "fill" ||
     step.value.kind === "literal" ||
     step.value.kind === "variable"
   )
-    return [];
-  return [VALUE_FIXTURES[step.value.kind]];
+    return names;
+  return [...names, VALUE_FIXTURES[step.value.kind]];
+}
+
+/** Refuses a browser the framework does not support, or one listed twice */
+function checkBrowsers(step: Step) {
+  if (step.kind === "custom") return;
+  if (step.kind === "store" && step.browsers?.length)
+    throw new Error(
+      "applyEdit(): a store step runs in every browser: the steps after it read its value",
+    );
+  const seen = new Set<string>();
+  for (const name of step.browsers ?? []) {
+    if (!(BROWSER_NAMES as readonly string[]).includes(name))
+      throw new Error(
+        `applyEdit(): unknown browser ${JSON.stringify(name)}; use ${BROWSER_NAMES.join(", ")}`,
+      );
+    if (seen.has(name))
+      throw new Error(`applyEdit(): browser "${name}" is listed twice`);
+    seen.add(name);
+  }
 }
 
 /** The output a step saves, if any */
@@ -194,6 +222,7 @@ function withStep(
   checkInputs(parsed, step);
   checkOutput(step);
   checkVariables(parsed, step);
+  checkBrowsers(step);
   const next = withOutput(
     withFixtures(place(source, stepToSource(step)), parsed, step),
     parsed,
@@ -268,16 +297,23 @@ function withGeneratedFileImport(source: string): string {
  */
 export function applyEdit(source: string, edit: StepEdit): string {
   const parsed = pickTest(source, edit.test);
+  // A step the codec writes, not custom code kept as the person wrote it
+  const wrote = "step" in edit && edit.step.kind !== "custom";
   switch (edit.op) {
     case "replace": {
       const { start, end } = pickStep(parsed, edit.index);
       return withStep(source, parsed, edit.step, (text, code) =>
-        splice(text, start, end, code),
+        splice(
+          text,
+          start,
+          end,
+          wrote ? indentLines(code, indentOf(text, start)) : code,
+        ),
       );
     }
     case "insert":
       return withStep(source, parsed, edit.step, (text, code) =>
-        insertCode(text, parsed, edit.index, code),
+        insertCode(text, parsed, edit.index, code, wrote),
       );
     case "declare": {
       let next = source;

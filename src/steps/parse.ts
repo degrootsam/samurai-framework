@@ -2,6 +2,7 @@ import ts from "typescript";
 import type { Modifier } from "../types/test.js";
 import type { ParsedStep, ParsedTest, UnparsedTest } from "./model.js";
 import { stringOf } from "./parse/literals.js";
+import { readBrowserStep } from "./parse/browsers.js";
 import { readStep } from "./parse/step.js";
 import { storedNames } from "./parse/store.js";
 import { readTestOptions, type TestOptionsRead } from "./test-options.js";
@@ -16,10 +17,11 @@ function parseStatement(
   const end = statement.end;
   const comments = ts.getLeadingCommentRanges(source, statement.getFullStart());
   return {
-    step: readStep(statement, variables) ?? {
-      kind: "custom",
-      code: source.slice(start, end),
-    },
+    step: readStep(statement, variables) ??
+      readBrowserStep(statement, source, variables) ?? {
+        kind: "custom",
+        code: source.slice(start, end),
+      },
     start,
     end,
     anchor: comments?.[0]?.pos ?? start,

@@ -151,6 +151,6 @@ test(
     await press("store-save");
     await waitFor(() => steps().length === 1, "the store step");
     const [step] = steps();
-    assert.equal(step!.kind === "store" && step.source.from, "attribute");
+    assert.equal(step?.kind === "store" && step.source.from, "attribute");
   },
 );

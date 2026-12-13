@@ -144,7 +144,8 @@ export async function listFixtures(
 }
 
 export type { FixtureCatalogEntry } from "./fixture-registry.js";
-export { BROWSER_NAMES, checkBrowserList } from "../config/browsers.js";
+export { BROWSER_NAMES } from "../flows/core/browsers.js";
+export { checkBrowserList } from "../config/browsers.js";
 export { parseWorkers } from "../config/workers.js";
 export { parseRetries } from "../config/retries.js";
 export { parseShard, type Shard } from "./shard.js";

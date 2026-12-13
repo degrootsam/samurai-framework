@@ -1,4 +1,5 @@
 import type { BrowserPermission } from "../flows/core/permissions.js";
+import type { SupportedBrowser } from "../types/browser.js";
 import type { Modifier, TestAnnotation } from "../types/test.js";
 
 /**
@@ -145,8 +146,8 @@ export type StoreSource =
   | { from: "attribute"; locator: LocatorSpec; attribute: string }
   | { from: "url" | "title" };
 
-/** The restricted set of statements the recorder writes. Anything else in a test is a `custom` step */
-export type Step =
+/** The statements the codec reads and writes, each of which may be limited to some browsers */
+type KnownStep =
   /** `url` is a template when it holds stored values */
   | { kind: "goto"; url: string | UrlTemplate }
   | { kind: "click"; locator: LocatorSpec }
@@ -200,7 +201,18 @@ export type Step =
       source: StoreSource;
       /** Keeps part of what is read: the first group, else the whole match, else "" (`?.match(/…/)?.[1] ?? ""`) */
       pattern?: Pattern;
-    }
+    };
+
+/** The restricted set of statements the recorder writes. Anything else in a test is a `custom` step */
+export type Step =
+  | (KnownStep & {
+      /**
+       * The browsers the step runs in, written as `if (browserName === "chrome") { … }` around its statement
+       * (several: `if (["chrome", "firefox"].includes(browserName)) { … }`). Absent or empty: every browser, the
+       * plain statement
+       */
+      browsers?: SupportedBrowser[];
+    })
   /** A statement the codec does not understand, kept verbatim */
   | { kind: "custom"; code: string };
 

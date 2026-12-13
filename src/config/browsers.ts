@@ -1,8 +1,6 @@
 import type { SupportedBrowser } from "../types/browser.js";
 import type { SamuraiTestConfig } from "../types/config.js";
-
-/** Every browser a config may name, in the order the messages list them */
-export const BROWSER_NAMES: readonly SupportedBrowser[] = ["firefox", "chrome"];
+import { BROWSER_NAMES } from "../flows/core/browsers.js";
 
 const isBrowser = (value: unknown): value is SupportedBrowser =>
   typeof value === "string" &&

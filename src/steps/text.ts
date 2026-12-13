@@ -12,6 +12,10 @@ export function lineEnd(source: string, offset: number): number {
 export const indentOf = (source: string, offset: number) =>
   /^[ \t]*/.exec(source.slice(lineStart(source, offset)))![0];
 
+/** Code the codec wrote, its later lines indented by `indent` so they line up with its first */
+export const indentLines = (code: string, indent: string) =>
+  code.replaceAll("\n", `\n${indent}`);
+
 export function splice(
   source: string,
   from: number,
