@@ -18,6 +18,11 @@ import {
   prepareRecordingBrowser,
   recordingUse,
 } from "./session-browser.js";
+import {
+  recordingFixtures,
+  replayBefore,
+  type ReplayProgress,
+} from "./session-replay.js";
 import { resultSecrets, toolbarOptions } from "./session-secrets.js";
 import { prepareSpec, readSpec, SpecWriter } from "./spec-source.js";
 
@@ -33,9 +38,17 @@ export interface RecordSpecOptions extends ProjectOptions {
   create?: string;
   /**
    * Index the first recorded step gets. @default after the last step of the test.
-   * The browser starts on `url` (or the base URL), not where steps `0…at-1` would leave it
+   * The browser starts on `url` (or the base URL), not where steps `0…at-1` would leave it, unless `replay` is set
    */
   at?: number;
+  /**
+   * Continue an existing test: set up its fixtures, as a run would, then replay steps `0…at-1` (checks and evidence
+   * skipped) before recording, so the page is where they leave it. A step that fails, or custom code, stops the
+   * recording before anything is written: the error is a `ReplayError` that names the step. @default false
+   */
+  replay?: boolean;
+  /** Called before each step that `replay` plays, with its 1-based number, the total and its statement (secrets masked) */
+  onReplay?: ReplayProgress;
   /** The page to start on. @default the environment's base URL; without one the browser starts blank */
   url?: string;
   /** The browser to record in. @default the first of the config's `browsers`, else Firefox */
@@ -108,6 +121,7 @@ export async function recordSpec(
     const browserName = await prepareRecordingBrowser(options);
     const spec = prepareSpec(file, existing, options);
     const { testIndex, at } = spec;
+    const continuing = options.replay === true && options.create === undefined;
     const writer = new SpecWriter(spec.source, file, testIndex);
 
     const use = await recordingUse(
@@ -122,6 +136,7 @@ export async function recordSpec(
     const folder = filesFolder(projectDir(), loaded.filesDir);
     const hadFolder = existsSync(folder.absolute);
     let recorder: Recorder | undefined;
+    let fixtures: Awaited<ReturnType<typeof recordingFixtures>> = undefined;
     const addedSecrets = new Set<string>();
     // Statuses that come while `onStarted` runs wait behind the first one, which is always the first
     let waiting: Status[] | undefined = [];
@@ -135,9 +150,27 @@ export async function recordSpec(
     const stopped = new Promise<void>((resolve) => (stopRequested = resolve));
     try {
       const start = options.url ?? settings.baseURL;
+      // The test's fixtures first, as in a run: before the page goes anywhere
+      if (continuing)
+        fixtures = await recordingFixtures({
+          file,
+          test: spec.test,
+          page,
+          browser,
+          browserName,
+          run,
+        });
       if (options.url !== undefined) await page.goto(options.url);
       else if (settings.baseURL !== undefined)
         await page.navigateTo(settings.baseURL);
+      if (continuing)
+        await replayBefore({
+          test: spec.test,
+          at,
+          page,
+          run,
+          onStep: options.onReplay,
+        });
       recorder = await page.record({
         at,
         initialGoto: at === 0 && start !== undefined,
@@ -188,6 +221,7 @@ export async function recordSpec(
       // With the window gone there is nothing to ask: what was reported before is in the file
       if (!windowClosed) await recorder.stop().catch(() => undefined);
     } finally {
+      await fixtures?.teardown().catch(() => undefined);
       await browser.close().catch(() => undefined);
     }
 

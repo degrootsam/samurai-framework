@@ -6,6 +6,7 @@ import { MANAGED_BROWSERS } from "../browsers/pins.js";
 import { statusOf } from "../browsers/store.js";
 import { parseSpec } from "../steps/parse.js";
 import { OPTIONS, PAGE, pause, project } from "../testing/session-setup.js";
+import { ReplayError } from "../agent/replay.js";
 import { recordSpec } from "./session.js";
 
 test(
@@ -87,6 +88,83 @@ test(
     };
     assert.deepEqual(await run(), ["goto", "waitForNetworkIdle", "click"]);
     assert.deepEqual(await run(1), ["goto", "click", "waitForNetworkIdle"]);
+  },
+);
+
+test(
+  "recordSpec with replay plays the test's steps first and records after them",
+  OPTIONS,
+  async () => {
+    const { dir, config } = project();
+    const file = path.join(dir, "tests/c.spec.ts");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `import { expect, test } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n  await page.goto(${JSON.stringify(PAGE)});\n  await page.getByLabel("Name").fill("Sam");\n  await expect(page.getByLabel("Name")).toHaveValue("Sam");\n});\n`,
+    );
+    const controller = new AbortController();
+    const replayed: [number, number][] = [];
+    let value: unknown;
+    await recordSpec({
+      projectDir: dir,
+      config,
+      dataDir: path.join(dir, "data"),
+      file: "tests/c.spec.ts",
+      replay: true,
+      onReplay: (n, total) => replayed.push([n, total]),
+      url: PAGE,
+      headless: true,
+      port: 9282,
+      signal: controller.signal,
+      onStarted: async ({ page }) => {
+        value = await page.getByLabel("Name").inputValue();
+        await page.getByText("Save").click();
+        await pause(500);
+        controller.abort();
+      },
+    });
+    assert.equal(value, "Sam", "the page is where the replayed steps left it");
+    assert.deepEqual(replayed, [
+      [1, 3],
+      [2, 3],
+    ]);
+    assert.deepEqual(
+      parseSpec(readFileSync(file, "utf8"))[0]!.steps.map(
+        ({ step }) => step.kind,
+      ),
+      ["goto", "fill", "expect", "click"],
+    );
+  },
+);
+
+test(
+  "recordSpec with replay stops before recording when a step cannot be replayed",
+  OPTIONS,
+  async () => {
+    const { dir, config } = project();
+    const file = path.join(dir, "tests/d.spec.ts");
+    mkdirSync(path.dirname(file), { recursive: true });
+    const start = `import { test } from "@revektory/samurai-framework";\n\ntest("t", async ({ page }) => {\n  await page.goto(${JSON.stringify(PAGE)});\n  await page.evaluate(() => localStorage.clear());\n});\n`;
+    writeFileSync(file, start);
+    let started = false;
+    await assert.rejects(
+      recordSpec({
+        projectDir: dir,
+        config,
+        dataDir: path.join(dir, "data"),
+        file: "tests/d.spec.ts",
+        replay: true,
+        url: PAGE,
+        headless: true,
+        port: 9284,
+        onStarted: () => {
+          started = true;
+        },
+      }),
+      (error: ReplayError) => error instanceof ReplayError && error.step === 2,
+    );
+    assert.equal(started, false);
+    assert.equal(readFileSync(file, "utf8"), start, "nothing was written");
   },
 );
 

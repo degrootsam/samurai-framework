@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { ParsedTest } from "../steps/model.js";
 import { parseSpec } from "../steps/parse.js";
 import { applyRecorderEvent } from "./apply.js";
 import type { RecorderEvent } from "./normalise.js";
@@ -62,6 +63,8 @@ export interface RecordingSpec {
   testIndex: number;
   /** Full name of the test the steps go into */
   testName: string;
+  /** The test as the file has it before recording: its steps, fixtures and inputs */
+  test: ParsedTest;
   at: number;
 }
 
@@ -112,7 +115,7 @@ export function prepareSpec(
       `${options.atName ?? "--at"} must be between 0 and ${test.steps.length} (the test has ${test.steps.length} steps)`,
     );
   }
-  return { source, testIndex, testName: test.name, at };
+  return { source, testIndex, testName: test.name, test, at };
 }
 
 /** Writes each recorded step into the spec file as a minimal edit and keeps the events */
