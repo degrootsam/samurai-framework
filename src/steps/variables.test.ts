@@ -289,10 +289,29 @@ describe("patterns and URLs", () => {
     );
   });
 
-  it("keeps a URL with anything but stored values in it as custom code", () => {
-    assert.equal(
-      stepsOf(spec("await page.goto(`/orders/${env.BASE}`);"))[0]!.kind,
-      "custom",
-    );
+  it("reads an environment variable in a URL, and adds env to the test's fixtures", () => {
+    const line = "await page.goto(`/orders/${id}?as=${env.customerEmail}`);";
+    const steps = stepsOf(spec("const id = await page.url();", line));
+    assert.deepEqual(steps[1], {
+      kind: "goto",
+      url: { parts: ["/orders/", { variable: "id" }, "?as=", { env: "customerEmail" }] },
+    });
+    assert.equal(stepToSource(steps[1]!), line);
+    const next = applyEdit(spec("const id = await page.url();"), {
+      op: "insert",
+      test: 0,
+      index: 1,
+      step: steps[1]!,
+    });
+    assert.ok(next.includes("async ({ page, env }) =>"), next);
+  });
+
+  it("keeps a URL with anything else in it as custom code", () => {
+    for (const line of [
+      "await page.goto(`/orders/${secrets.X}`);",
+      "await page.goto(`/orders/${BASE}`);",
+      "await page.goto(`/orders/${env[\"A\"]}`);",
+    ])
+      assert.equal(stepsOf(spec(line))[0]!.kind, "custom", line);
   });
 });

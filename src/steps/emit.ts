@@ -161,7 +161,9 @@ function urlToSource(url: string | UrlTemplate): string {
     .map((part) =>
       typeof part === "string"
         ? part.replace(/[\\`]|\$\{/g, (m) => `\\${m}`)
-        : `\${${part.variable}}`,
+        : "variable" in part
+          ? `\${${part.variable}}`
+          : `\${env.${part.env}}`,
     )
     .join("");
   return `\`${text}\``;

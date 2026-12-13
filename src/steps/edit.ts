@@ -111,6 +111,11 @@ const VALUE_FIXTURES = { env: "env", secret: "secrets", input: "inputs" };
 /** The fixtures a step's statement reads */
 function fixturesOf(step: Step): string[] {
   if (step.kind === "saveOutput") return ["outputs"];
+  if (step.kind === "goto")
+    return typeof step.url !== "string" &&
+      step.url.parts.some((part) => typeof part !== "string" && "env" in part)
+      ? ["env"]
+      : [];
   if (
     step.kind !== "fill" ||
     step.value.kind === "literal" ||

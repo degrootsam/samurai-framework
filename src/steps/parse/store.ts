@@ -116,7 +116,10 @@ export function storedNames(statements: readonly ts.Statement[]): Set<string> {
   return names;
 }
 
-/** `` `text ${name} text` `` with only stored values in it; a template literal without any is a plain string */
+/**
+ * `` `text ${name} text` `` with only stored values and `env.NAME` in it, and at least one stored value or variable;
+ * a template literal without any is a plain string
+ */
 export function readUrlTemplate(
   node: ts.Expression | undefined,
   variables: ReadonlySet<string>,
@@ -125,9 +128,17 @@ export function readUrlTemplate(
   const parts: UrlTemplate["parts"] = [];
   if (node.head.text) parts.push(node.head.text);
   for (const span of node.templateSpans) {
-    if (!ts.isIdentifier(span.expression) || !variables.has(span.expression.text))
-      return undefined;
-    parts.push({ variable: span.expression.text });
+    const { expression } = span;
+    if (ts.isIdentifier(expression) && variables.has(expression.text))
+      parts.push({ variable: expression.text });
+    else if (
+      ts.isPropertyAccessExpression(expression) &&
+      ts.isIdentifier(expression.expression) &&
+      expression.expression.text === "env" &&
+      ts.isIdentifier(expression.name)
+    )
+      parts.push({ env: expression.name.text });
+    else return undefined;
     if (span.literal.text) parts.push(span.literal.text);
   }
   return { parts };

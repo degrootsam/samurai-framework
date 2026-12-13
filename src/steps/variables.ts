@@ -33,7 +33,7 @@ export function variablesUsed(step: Step): string[] {
     return typeof step.url === "string"
       ? []
       : step.url.parts.flatMap((part) =>
-          typeof part === "string" ? [] : [part.variable],
+          typeof part !== "string" && "variable" in part ? [part.variable] : [],
         );
   if (step.kind === "fill" && step.value.kind === "variable")
     return [step.value.name];
@@ -76,7 +76,7 @@ export function renameVariable(step: Step, from: string, to: string): Step {
       ...step,
       url: {
         parts: step.url.parts.map((part) =>
-          typeof part !== "string" && part.variable === from
+          typeof part !== "string" && "variable" in part && part.variable === from
             ? { variable: to }
             : part,
         ),

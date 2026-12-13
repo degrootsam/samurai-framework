@@ -128,7 +128,9 @@ async function perform(
               .map((part) =>
                 typeof part === "string"
                   ? part
-                  : textOf({ kind: "variable", name: part.variable }, ctx, stored),
+                  : "variable" in part
+                    ? textOf({ kind: "variable", name: part.variable }, ctx, stored)
+                    : textOf({ kind: "env", name: part.env }, ctx, stored),
               )
               .join(""),
       );

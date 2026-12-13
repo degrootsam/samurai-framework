@@ -132,9 +132,12 @@ export interface Pattern {
   flags: string;
 }
 
-/** A URL with stored values in it, `` `/orders/${orderId}` ``: its text and the values' names, in order */
+/**
+ * A URL with stored values or environment variables in it, `` `/orders/${orderId}?as=${env.customerEmail}` ``: its
+ * text and the values, in order
+ */
 export interface UrlTemplate {
-  parts: (string | { variable: string })[];
+  parts: (string | { variable: string } | { env: string })[];
 }
 
 export type StoreSource =
