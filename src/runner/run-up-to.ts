@@ -162,7 +162,7 @@ export async function runUpTo(input: RunUpToInput): Promise<HeldTest> {
     await hooks.ensure(test, browserName);
     const applied =
       Object.keys(use).length > 0
-        ? await browser.setUse(use, projectDir())
+        ? await browser.setUse(use, projectDir(), settings.baseURL)
         : undefined;
     page.setEvidence(new Evidence(resultDir, "replay"));
     const info = new TestInfoImpl({

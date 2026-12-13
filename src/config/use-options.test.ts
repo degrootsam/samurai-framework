@@ -173,3 +173,36 @@ test("geolocation, orientation and screen are checked", () => {
   );
   refuses({ screen: { width: 800.5, height: 600 } }, /screen width and height/);
 });
+
+test("permissions is a list of the browser permissions SAMURAI knows", () => {
+  const all = [
+    "geolocation",
+    "notifications",
+    "camera",
+    "microphone",
+    "clipboard-read",
+    "clipboard-write",
+  ];
+  assert.deepEqual(validateUseOptions({ permissions: all }), {
+    permissions: all,
+  });
+  assert.deepEqual(validateUseOptions({ permissions: [] }), {
+    permissions: [],
+  });
+  refuses(
+    { permissions: "geolocation" },
+    /^TypeError: use\(\): permissions must be a list of permission names, such as \["geolocation"\]$/,
+  );
+  refuses(
+    { permissions: ["geolocation", "push"] },
+    /^TypeError: use\(\): unknown permission "push"; use geolocation, notifications, camera, microphone, clipboard-read or clipboard-write$/,
+  );
+  refuses(
+    { permissions: ["camera", "camera"] },
+    /^TypeError: use\(\): permission "camera" is listed twice$/,
+  );
+  assert.throws(
+    () => validateUseConfig({ use: { permissions: [1] } } as never),
+    /use\(\): unknown permission 1/,
+  );
+});

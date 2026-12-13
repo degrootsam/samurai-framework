@@ -10,6 +10,7 @@ export * from "./nodes/index.js";
 export * from "./check.js";
 export * from "./wiring.js";
 export * from "./steps.js";
+export * from "./permissions.js";
 
 /**
  * Version of the contract between the SAMURAI app and this framework.

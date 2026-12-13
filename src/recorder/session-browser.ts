@@ -72,7 +72,12 @@ export async function recordingUse(test?: ExistingTest): Promise<GroupUse> {
  */
 export async function launchRecordingBrowser(
   name: SupportedBrowser,
-  options: BrowserChoice & { headless: boolean; use: GroupUse },
+  options: BrowserChoice & {
+    headless: boolean;
+    use: GroupUse;
+    /** Its origin gets `use.permissions` at once */
+    baseURL?: string | undefined;
+  },
 ): Promise<{ browser: Browser; page: Page }> {
   const launched = await Browser.launch(
     name,
@@ -86,7 +91,7 @@ export async function launchRecordingBrowser(
   // An empty `use` leaves the browser exactly as it was, as in a run
   if (Object.keys(options.use).length > 0) {
     try {
-      await launched.browser.setUse(options.use, projectDir());
+      await launched.browser.setUse(options.use, projectDir(), options.baseURL);
     } catch (err) {
       await launched.browser.close().catch(() => undefined);
       throw err;

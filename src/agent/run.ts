@@ -158,6 +158,7 @@ export function startAgent<
         signal: controller.signal,
         headless: options.headless ?? false,
         use,
+        baseURL: settings.baseURL,
       });
       let live: LiveView | undefined;
       let fixtures: PageSetup | undefined;
