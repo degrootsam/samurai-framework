@@ -1,3 +1,5 @@
+import { withCallSite } from "./call-site.js";
+
 /**
  * Locator assertions nobody has awaited yet that are still running or have failed,
  * mapped to their label (the call as a message names it, e.g. `expect(locator).toBeVisible()`)
@@ -35,10 +37,14 @@ class TrackedAssertion extends Promise<void> {
   }
 }
 
-/** Tracks `assertion` until someone awaits it; `label` names the call when it never is */
+/**
+ * Tracks `assertion` until someone awaits it; `label` names the call when it never is. Call it synchronously from
+ * the matcher: the call site is taken here, and a failure's stack gets the caller's frames (the test's line).
+ */
 export function track(label: string, assertion: Promise<void>): Promise<void> {
+  const site = new Error();
   const tracked = new TrackedAssertion((resolve, reject) => {
-    assertion.then(resolve, reject);
+    assertion.then(resolve, (err) => reject(withCallSite(err, site)));
   });
   pendingAssertions.set(tracked, label);
   // The native then does not count as awaiting: a pass stops tracking, a failure stays
