@@ -49,6 +49,11 @@ export type LocatorCall =
 export interface LocatorSpec {
   chain: LocatorCall[];
   fallbacks: LocatorCall[][];
+  /**
+   * The iframes the element is in, outermost first, as `page.frameLocator(…)` takes them: every chain (the fallbacks
+   * too) searches inside the last one. Absent for an element of the page itself
+   */
+  frames?: string[];
 }
 
 /** A text to type or compare with */

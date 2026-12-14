@@ -230,3 +230,51 @@ describe("locator forms in the codec", () => {
     ]);
   });
 });
+
+describe("a locator inside iframes", () => {
+  const inFrames = (frames: string[], ...chain: LocatorCall[]): Step => ({
+    kind: "click",
+    locator: { chain, fallbacks: [], frames },
+  });
+
+  it("reads and writes page.frameLocator before the calls, nested frames in order", () => {
+    for (const [step, code] of [
+      [
+        inFrames(["#pay"], { method: "getByLabel", text: "Card number" }),
+        `await page.frameLocator("#pay").getByLabel("Card number").click();`,
+      ],
+      [
+        inFrames(["#outer", "iframe"], {
+          method: "getByRole",
+          role: "button",
+          name: "Pay",
+        }),
+        `await page.frameLocator("#outer").frameLocator("iframe").getByRole("button", { name: "Pay" }).click();`,
+      ],
+    ] as const) {
+      assert.equal(stepToSource(step), code);
+      assert.deepEqual(stepsOf(wrap(code)), [step]);
+    }
+  });
+
+  it("writes the frames on every fallback, and reads only fallbacks in the same frames", () => {
+    const step: Step = {
+      kind: "click",
+      locator: {
+        chain: [{ method: "getByTestId", testId: "pay" }],
+        fallbacks: [[{ method: "getByText", text: "Pay" }]],
+        frames: ["#pay"],
+      },
+    };
+    const code = `await page.frameLocator("#pay").getByTestId("pay").withFallbacks(page.frameLocator("#pay").getByText("Pay")).click();`;
+    assert.equal(stepToSource(step), code);
+    assert.deepEqual(stepsOf(wrap(code)), [step]);
+    for (const custom of [
+      `await page.frameLocator("#pay").getByTestId("pay").withFallbacks(page.getByText("Pay")).click();`,
+      `await page.getByCss("div").frameLocator("#pay").getByText("a").click();`,
+      `await page.frameLocator(selector).getByText("a").click();`,
+      `await page.frameLocator("#pay").click();`,
+    ])
+      assert.equal(stepsOf(wrap(custom))[0]!.kind, "custom", custom);
+  });
+});

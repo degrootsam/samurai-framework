@@ -14,6 +14,29 @@ const DEEP_JS = String.raw`
     while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
     return el;
   };
+  const isFrame = (el) => el.localName === "iframe" || el.localName === "frame";
+  // The selector page.frameLocator takes for a frame: its id, name or title when only it has one, else an xpath
+  const frameSelectorOf = (el) => {
+    const css = (value) => '"' + value.replace(/["\\]/g, "\\$&") + '"';
+    const tries = [];
+    if (el.id && /^[A-Za-z][\w-]*$/.test(el.id)) tries.push("#" + el.id);
+    for (const attribute of ["name", "title"]) {
+      const value = el.getAttribute(attribute);
+      if (value) tries.push(el.localName + "[" + attribute + "=" + css(value) + "]");
+    }
+    for (const selector of tries) {
+      try { if (document.querySelectorAll(selector).length === 1) return selector; } catch (error) { /* next */ }
+    }
+    const parts = [];
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+      let index = 1;
+      for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+        if (sibling.tagName === node.tagName) index++;
+      }
+      parts.unshift(node.localName + "[" + index + "]");
+    }
+    return "xpath=/" + parts.join("/");
+  };
   // What is drawn inside an element: a web component's open shadow root instead of its own children, and what a slot shows
   const childrenOf = (el) => {
     if (el.shadowRoot) return Array.from(el.shadowRoot.children);
@@ -35,9 +58,10 @@ const SECRET_JS = String.raw`
   };`;
 
 /**
- * Function declaration, called as `(options)` with `{ maxChars, secretFields }`. Writes the page as text (see
+ * Function declaration, called as `(options)` with `{ maxChars, secretFields, prefix }`. Writes the page as text (see
  * `Snapshotter.take`) and remembers the elements it numbered, so `RESOLVE_SCRIPT` can find them again. Secret
- * values are replaced here, in the page: they never reach the framework.
+ * values are replaced here, in the page: they never reach the framework. `prefix` goes before every reference
+ * (`f1e3` in the first frame); an iframe is a `frame` line, and `frames` lists them with the selector that reaches them.
  */
 export const SNAPSHOT_SCRIPT = String.raw`(options) => {
   ${ACCESSIBLE_NAME_JS}
@@ -108,6 +132,16 @@ export const SNAPSHOT_SCRIPT = String.raw`(options) => {
     const role = roleOf(el);
     const clickable = el.hasAttribute("onclick") || (el.hasAttribute("tabindex") && Number(el.getAttribute("tabindex")) >= 0);
     let indent = depth;
+    if (visible && isFrame(el)) {
+      // Its content is another document: the framework snapshots it and puts it under this line
+      const id = refOf(el);
+      const name = el.getAttribute("title") || el.getAttribute("name") || el.getAttribute("aria-label") || "";
+      if (add("  ".repeat(depth) + "[" + options.prefix + "e" + id + "] frame" + (name ? " " + quote(cut(name, 100)) : ""))) {
+        store.map.set(id, el);
+        frames.push({ ref: options.prefix + "e" + id, selector: frameSelectorOf(el) });
+      }
+      return;
+    }
     if (visible) {
       let line = "";
       if (SHOWN.has(role)) {
@@ -121,7 +155,7 @@ export const SNAPSHOT_SCRIPT = String.raw`(options) => {
       }
       if (line) {
         const id = refOf(el);
-        if (add("  ".repeat(depth) + "[e" + id + "] " + line)) store.map.set(id, el);
+        if (add("  ".repeat(depth) + "[" + options.prefix + "e" + id + "] " + line)) store.map.set(id, el);
         indent = depth + 1;
       }
     }
@@ -129,14 +163,16 @@ export const SNAPSHOT_SCRIPT = String.raw`(options) => {
     for (const child of childrenOf(el)) visit(child, indent);
   };
   const active = activeOf();
+  const frames = [];
   if (document.body) visit(document.body, 0);
   const text = lines.join("\n");
-  return { text, omitted, count: store.map.size, url: location.href, title: document.title };
+  return { text, omitted, count: store.map.size, url: location.href, title: document.title, frames };
 }`;
 
 /**
  * Function declaration, called as `({ ref, focused, secretFields })` with the number of a reference, or `focused`
- * for the element that has focus. Answers `{ status: "ok", target, candidates, secret, dotted, role, name }`, or a status
+ * for the element that has focus. Answers `{ status: "ok", target, candidates, secret, dotted, role, name }`, `{ status:
+ * "frame", selector }` when the focus is inside an iframe, or a status
  * that says why the reference does not resolve: `none` (no snapshot in this document), `unknown`, `older` (it was
  * in an earlier snapshot), `gone` (removed since), `nofocus`.
  */
@@ -151,6 +187,8 @@ export const RESOLVE_SCRIPT = String.raw`(options) => {
   if (options.focused) {
     el = activeOf();
     if (!el || el === document.body || el === document.documentElement) return { status: "nofocus" };
+    // The focus is in a frame: the framework asks that frame next
+    if (isFrame(el)) return { status: "frame", selector: frameSelectorOf(el) };
   } else {
     if (!store) return { status: "none" };
     el = store.map.get(options.ref);

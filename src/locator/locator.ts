@@ -42,12 +42,22 @@ import {
 import { filterSelector, type FilterOptions } from "./filter-step.js";
 import { selectorFromString } from "./selector-string.js";
 import { LocatorElementMethods } from "./locator-element-methods.js";
+import { FrameLocator } from "./frame-locator.js";
+
+/** Where a locator inside an iframe searches: the frame's browsing context as it is now, undefined while there is none */
+export interface FrameContext {
+  current(): Promise<BrowsingContext | undefined>;
+  /** The iframe's locator, for messages: `iframe#pay >> ` */
+  readonly selector: string;
+}
 
 export type { ActionOptions } from "./actionability.js";
 
 export default class Locator extends LocatorElementMethods {
   private biDiConnector: BiDiConnector;
   private contextId: BrowsingContext;
+  /** Set for a locator inside an iframe (`frameLocator`): its context is found again on every search */
+  private frame: FrameContext | undefined;
   private chain: readonly Selector[];
   private helpers: HelperInstaller | undefined;
   private alternatives: readonly Locator[];
@@ -71,7 +81,7 @@ export default class Locator extends LocatorElementMethods {
   constructor(
     selector: string | readonly Selector[],
     biDiConnector: BiDiConnector,
-    contextId: BrowsingContext,
+    contextId: BrowsingContext | FrameContext,
     helpers?: HelperInstaller,
     alternatives: readonly Locator[] = [],
     strictness: StrictSource = NOT_STRICT,
@@ -80,7 +90,8 @@ export default class Locator extends LocatorElementMethods {
     this.chain =
       typeof selector === "string" ? [selectorFromString(selector)] : selector;
     this.biDiConnector = biDiConnector;
-    this.contextId = contextId;
+    this.frame = typeof contextId === "string" ? undefined : contextId;
+    this.contextId = typeof contextId === "string" ? contextId : "";
     this.helpers = helpers;
     this.alternatives = alternatives;
     this.strictness = strictness;
@@ -95,7 +106,9 @@ export default class Locator extends LocatorElementMethods {
     };
     this.access = {
       connector: biDiConnector,
-      contextId,
+      get contextId() {
+        return locator.contextId;
+      },
       get selector() {
         return locator.selector;
       },
@@ -109,8 +122,9 @@ export default class Locator extends LocatorElementMethods {
     };
     this.resolver = new ChainResolver(
       biDiConnector,
-      contextId,
+      () => this.contextId,
       (fn, args, sandbox) => this.access.call(fn, args, sandbox),
+      this.frame !== undefined,
     );
   }
 
@@ -120,7 +134,8 @@ export default class Locator extends LocatorElementMethods {
    */
   public get selector(): string {
     return [
-      describeChain(this.chain),
+      (this.frame ? `${this.frame.selector} >> ` : "") +
+        describeChain(this.chain),
       ...this.alternatives.map((alt) => alt.selector),
     ].join(" or ");
   }
@@ -144,7 +159,7 @@ export default class Locator extends LocatorElementMethods {
     return new Locator(
       parts.chain ?? this.chain,
       this.biDiConnector,
-      this.contextId,
+      this.frame ?? this.contextId,
       this.helpers,
       parts.alternatives ?? this.alternatives,
       parts.strictness ?? this.strictness,
@@ -301,7 +316,7 @@ export default class Locator extends LocatorElementMethods {
   }
 
   private combined(kind: "and" | "or", other: Locator): Locator {
-    if (other.contextId !== this.contextId) {
+    if (other.contextId !== this.contextId || other.frame !== this.frame) {
       throw new TypeError(`${kind}(): the locators belong to different pages`);
     }
     return this.copy({
@@ -363,6 +378,7 @@ export default class Locator extends LocatorElementMethods {
    */
   private async resolve(max?: number): Promise<ElementHandle[]> {
     this.matched = undefined;
+    if (!(await this.inFrame())) return [];
     const own = await this.resolver.resolveChain(this.chain, max);
     if (own.length > 0) {
       this.matched = { index: 0, selector: describeChain(this.chain) };
@@ -385,8 +401,21 @@ export default class Locator extends LocatorElementMethods {
     return [];
   }
 
+  /**
+   * A locator inside an iframe finds the frame's context again: false while there is no frame, so nothing matches and
+   * the waits that poll try again
+   */
+  private async inFrame(): Promise<boolean> {
+    if (!this.frame) return true;
+    const context = await this.frame.current();
+    if (context === undefined) return false;
+    this.contextId = context;
+    return true;
+  }
+
   /** The primary or the first fallback that currently matches, without its own fallbacks */
   private async firstMatching(): Promise<Locator | undefined> {
+    if (!(await this.inFrame())) return undefined;
     if ((await this.resolver.resolveChain(this.chain, 1)).length > 0)
       return this.withoutFallbacks();
     for (const alternative of this.alternatives) {
@@ -444,6 +473,41 @@ export default class Locator extends LocatorElementMethods {
   /** References to the elements currently matching, in document order. Internal: for tooling that identifies elements */
   public async elements(): Promise<ElementHandle[]> {
     return this.resolve();
+  }
+
+  /**
+   * The document inside the iframe this locator matches, to search in it as `page.frameLocator` does
+   * @example
+   *  await page.getByTitle("Payment").contentFrame().getByLabel("Card number").fill("4242");
+   */
+  public contentFrame(): FrameLocator {
+    return new FrameLocator(
+      this,
+      (selector, frame) =>
+        new Locator(
+          selector,
+          this.biDiConnector,
+          frame,
+          undefined,
+          [],
+          this.strictness,
+        ),
+    );
+  }
+
+  /** The browsing context of the iframe this locator matches first, undefined when it matches none. Internal: for `frameLocator` */
+  public async frameContext(): Promise<BrowsingContext | undefined> {
+    const el = await this.resolveOne();
+    if (!el) return undefined;
+    const answer = await this.biDiConnector.send("script.callFunction", {
+      functionDeclaration: "(el) => el.contentWindow",
+      arguments: [{ sharedId: el.sharedId }],
+      awaitPromise: false,
+      target: { context: this.contextId },
+    });
+    if (answer.type !== "success" || answer.result.type !== "window")
+      return undefined;
+    return (answer.result.value as { context: BrowsingContext }).context;
   }
 
   /** Number of elements currently matching */

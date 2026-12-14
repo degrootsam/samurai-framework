@@ -155,24 +155,43 @@ function readCall(
   }
 }
 
-/** `page.a(…).b(…)` as calls in order; undefined when it is anything else */
-function readChain(node: ts.Expression): LocatorCall[] | undefined {
+/**
+ * `page.a(…).b(…)` as calls in order, and the iframes before them (`page.frameLocator("#pay").a(…)`); undefined
+ * when it is anything else
+ */
+function readChain(
+  node: ts.Expression,
+): { calls: LocatorCall[]; frames: string[] } | undefined {
   const calls: LocatorCall[] = [];
+  const frames: string[] = [];
   let current = node;
   while (ts.isCallExpression(current)) {
     if (!ts.isPropertyAccessExpression(current.expression)) return undefined;
-    const call = readCall(current.expression.name.text, current.arguments);
-    if (!call) return undefined;
-    calls.unshift(call);
+    const method = current.expression.name.text;
+    if (method === "frameLocator") {
+      const selector = stringOf(current.arguments[0]);
+      if (selector === undefined || current.arguments.length !== 1)
+        return undefined;
+      frames.unshift(selector);
+    } else {
+      // A frame comes before the calls that search in it
+      if (frames.length > 0) return undefined;
+      const call = readCall(method, current.arguments);
+      if (!call) return undefined;
+      calls.unshift(call);
+    }
     current = current.expression.expression;
   }
   return ts.isIdentifier(current) &&
     current.text === "page" &&
     calls.length > 0 &&
     !NARROWING.includes(calls[0]!.method)
-    ? calls
+    ? { calls, frames }
     : undefined;
 }
+
+const sameFrames = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((frame, i) => frame === b[i]);
 
 export function readLocator(node: ts.Expression): LocatorSpec | undefined {
   if (
@@ -185,11 +204,23 @@ export function readLocator(node: ts.Expression): LocatorSpec | undefined {
     if (
       !chain ||
       node.arguments.length === 0 ||
-      fallbacks.some((fallback) => !fallback)
+      fallbacks.some(
+        (fallback) => !fallback || !sameFrames(fallback.frames, chain.frames),
+      )
     )
       return undefined;
-    return { chain, fallbacks: fallbacks as LocatorCall[][] };
+    return {
+      chain: chain.calls,
+      fallbacks: fallbacks.map((fallback) => fallback!.calls),
+      ...(chain.frames.length > 0 && { frames: chain.frames }),
+    };
   }
   const chain = readChain(node);
-  return chain && { chain, fallbacks: [] };
+  return (
+    chain && {
+      chain: chain.calls,
+      fallbacks: [],
+      ...(chain.frames.length > 0 && { frames: chain.frames }),
+    }
+  );
 }

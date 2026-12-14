@@ -81,7 +81,35 @@ type Resolved =
       role: string;
       name: string;
     }
+  | { status: "frame"; selector: string }
   | { status: "none" | "unknown" | "older" | "gone" | "nofocus" };
+
+/** What the snapshot script answers */
+interface Found {
+  text: string;
+  omitted: number;
+  count: number;
+  url: string;
+  title: string;
+  frames: FoundFrame[];
+}
+
+/** An iframe the snapshot script listed: its reference and the selector `frameLocator` reaches it with */
+interface FoundFrame {
+  ref: string;
+  selector: string;
+}
+
+interface ScriptOptions {
+  maxChars: number;
+  secretFields: readonly string[];
+  prefix: string;
+}
+
+/** Frames in frames are read this deep */
+const MAX_FRAME_DEPTH = 3;
+/** How long a frame's document is waited for */
+const FRAME_TIMEOUT = 2000;
 
 /**
  * Takes snapshots of a page and resolves their references. A reference (`e12`) stays the same for an element
@@ -92,6 +120,8 @@ export class Snapshotter {
   private readonly secretFields: readonly string[];
   private readonly maxChars: number;
   private last: { url: string; text: string } | undefined;
+  /** The frames of the latest snapshot (`f1`), each as the selectors that reach it, outermost first */
+  private frames = new Map<string, readonly string[]>();
 
   constructor(
     private readonly page: Page,
@@ -102,31 +132,88 @@ export class Snapshotter {
   }
 
   public async take(): Promise<Snapshot> {
-    const found = await this.page.evaluate<
-      {
-        text: string;
-        omitted: number;
-        count: number;
-        url: string;
-        title: string;
-      },
-      { maxChars: number; secretFields: readonly string[] }
-    >(SNAPSHOT_SCRIPT, {
-      maxChars: this.maxChars,
-      secretFields: this.secretFields,
-    });
+    const found = await this.page.evaluate<Found, ScriptOptions>(
+      SNAPSHOT_SCRIPT,
+      this.options("", this.maxChars),
+    );
+    this.frames = new Map();
+    const lines = found.text === "" ? [] : found.text.split("\n");
+    const tally = { count: found.count, omitted: found.omitted };
+    await this.addFrames(lines, found.frames, [], tally);
     const header = `url: ${found.url}\ntitle: ${found.title}\n`;
     const marker =
-      found.omitted > 0
-        ? `\n… [snapshot truncated: ${found.omitted} more elements not shown]`
+      tally.omitted > 0
+        ? `\n… [snapshot truncated: ${tally.omitted} more elements not shown]`
         : "";
-    const text = header + found.text + marker;
+    const text = header + lines.join("\n") + marker;
     this.last = { url: found.url, text };
     return {
       text,
-      elements: found.count,
-      omitted: found.omitted,
+      elements: tally.count,
+      omitted: tally.omitted,
     };
+  }
+
+  private options(prefix: string, maxChars: number): ScriptOptions {
+    return { maxChars, secretFields: this.secretFields, prefix };
+  }
+
+  /**
+   * Puts each frame's own snapshot under its `frame` line, indented, and the frames in it under theirs, up to
+   * `MAX_FRAME_DEPTH` deep. A frame that cannot be read now (it is still loading) shows nothing
+   */
+  private async addFrames(
+    lines: string[],
+    frames: readonly FoundFrame[],
+    path: readonly string[],
+    tally: { count: number; omitted: number },
+  ): Promise<void> {
+    if (path.length >= MAX_FRAME_DEPTH) return;
+    for (const frame of frames) {
+      const at = lines.findIndex((line) =>
+        line.trimStart().startsWith(`[${frame.ref}] `),
+      );
+      if (at < 0) continue;
+      const id = `f${this.frames.size + 1}`;
+      const inside = [...path, frame.selector];
+      this.frames.set(id, inside);
+      const left = this.maxChars - lines.join("\n").length;
+      if (left <= 0) continue;
+      let child: Found;
+      try {
+        child = await this.evaluateIn<Found, ScriptOptions>(
+          inside,
+          SNAPSHOT_SCRIPT,
+          this.options(id, left),
+        );
+      } catch {
+        continue;
+      }
+      const indent = `${/^ */.exec(lines[at]!)![0]}  `;
+      const own = child.text === "" ? [] : child.text.split("\n");
+      await this.addFrames(own, child.frames, inside, tally);
+      lines.splice(at + 1, 0, ...own.map((line) => indent + line));
+      tally.count += child.count;
+      tally.omitted += child.omitted;
+    }
+  }
+
+  /** Runs a script of this file in the document of a frame */
+  private evaluateIn<R, A>(
+    frames: readonly string[],
+    script: string,
+    arg: A,
+  ): Promise<R> {
+    const [outer, ...rest] = frames;
+    const frame = rest.reduce(
+      (found, selector) => found.frameLocator(selector),
+      this.page.frameLocator(outer!),
+    );
+    return frame
+      .locator("xpath=/html")
+      .evaluate<R, A>(`(html, arg) => (${script})(arg)`, arg, {
+        timeout: FRAME_TIMEOUT,
+      });
   }
 
   /** Takes a snapshot and tells it apart from the one before. The references are those of the new one */
@@ -154,31 +241,52 @@ export class Snapshotter {
 
   /** The element behind `ref`, with the best locator that matches only it. Throws `SnapshotRefError` */
   public async locate(ref: string): Promise<Located> {
-    const match = /^e(\d+)$/.exec(ref.trim());
+    const match = /^(f\d+)?e(\d+)$/.exec(ref.trim());
     if (!match)
       throw new SnapshotRefError(
-        `"${ref}" is not a snapshot reference; references look like e12 and come from a snapshot`,
+        `"${ref}" is not a snapshot reference; references look like e12 (or f1e3 in a frame) and come from a snapshot`,
       );
-    const label = `e${Number(match[1])}`;
-    return this.locateWith(label, { ref: Number(match[1]) });
+    const label = `${match[1] ?? ""}e${Number(match[2])}`;
+    const frames = match[1] === undefined ? [] : this.frames.get(match[1]);
+    if (!frames)
+      throw new SnapshotRefError(
+        `${label} is in a frame the latest snapshot does not have; take a new snapshot`,
+      );
+    return this.locateWith(label, { ref: Number(match[2]) }, frames);
   }
 
-  /** The element that has focus now (what `useSecret` fills). Throws `SnapshotRefError` when nothing is focused */
+  /** The element that has focus now (what `useSecret` fills), also inside a frame. Throws `SnapshotRefError` when nothing is focused */
   public async locateFocused(): Promise<Located> {
-    return this.locateWith("the focused field", { focused: true });
+    return this.locateWith("the focused field", { focused: true }, []);
   }
 
   private async locateWith(
     label: string,
     which: { ref: number } | { focused: true },
+    frames: readonly string[],
   ): Promise<Located> {
-    const found = await this.page.evaluate<Resolved, object>(RESOLVE_SCRIPT, {
-      ...which,
-      secretFields: this.secretFields,
-    });
+    const arg = { ...which, secretFields: this.secretFields };
+    const found =
+      frames.length === 0
+        ? await this.page.evaluate<Resolved, object>(RESOLVE_SCRIPT, arg)
+        : await this.evaluateIn<Resolved, object>(
+            frames,
+            RESOLVE_SCRIPT,
+            arg,
+          ).catch((): Resolved => ({ status: "gone" }));
+    if (found.status === "frame" && frames.length < MAX_FRAME_DEPTH)
+      return this.locateWith(label, which, [...frames, found.selector]);
     if (found.status !== "ok")
-      throw new SnapshotRefError(refProblem(label, found.status));
-    const spec = await rankLocator(this.page, found.target, found.candidates);
+      throw new SnapshotRefError(
+        refProblem(label, found.status === "frame" ? "nofocus" : found.status),
+      );
+    const spec = await rankLocator(
+      this.page,
+      found.target,
+      found.candidates,
+      2,
+      frames,
+    );
     if (!spec)
       throw new SnapshotRefError(
         `${label} has no locator that matches only that element; take a new snapshot`,
@@ -201,7 +309,7 @@ function describe(role: string, name: string): string {
 
 function refProblem(
   label: string,
-  status: Exclude<Resolved["status"], "ok">,
+  status: Exclude<Resolved["status"], "ok" | "frame">,
 ): string {
   switch (status) {
     case "none":

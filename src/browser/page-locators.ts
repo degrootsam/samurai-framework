@@ -1,4 +1,5 @@
-import Locator from "../locator/locator.js";
+import { FrameLocator } from "../locator/frame-locator.js";
+import Locator, { type FrameContext } from "../locator/locator.js";
 import type { HelperRealm } from "../locator/helper-realm.js";
 import type { BiDiConnector } from "../transport/bidi-connection.js";
 import type { BrowsingContext } from "../types/bidi-modules/browsing-context.js";
@@ -25,6 +26,24 @@ export class PageLocators {
       this.helperRealm,
       [],
       () => this.pageConfig.strictSelectors(this.strictOverride),
+    );
+  }
+
+  /** A locator inside a frame: no helper realm there, so the actionability probe is sent with each poll */
+  public locateIn(
+    selector: ConstructorParameters<typeof Locator>[0],
+    frame: FrameContext,
+  ): Locator {
+    this.assertOpen();
+    return new Locator(selector, this.biDiConnector, frame, undefined, [], () =>
+      this.pageConfig.strictSelectors(this.strictOverride),
+    );
+  }
+
+  /** The document inside the iframe `iframe` matches */
+  public frame(iframe: Locator): FrameLocator {
+    return new FrameLocator(iframe, (selector, frame) =>
+      this.locateIn(selector, frame),
     );
   }
 

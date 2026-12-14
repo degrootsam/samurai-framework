@@ -13,6 +13,8 @@ export async function rankLocator(
   target: ElementHandle,
   candidates: readonly LocatorCall[],
   maxFallbacks = 2,
+  /** The iframes the target is in, outermost first */
+  frames: readonly string[] = [],
 ): Promise<LocatorSpec | undefined> {
   const verified: LocatorCall[] = [];
   for (const candidate of candidates) {
@@ -21,11 +23,13 @@ export async function rankLocator(
     const found = await locatorFromSpec(page, {
       chain: [candidate],
       fallbacks: [],
+      ...(frames.length > 0 && { frames: [...frames] }),
     }).elements();
     if (found.length === 1 && found[0]!.sharedId === target.sharedId)
       verified.push(candidate);
   }
-  return specOf(verified, maxFallbacks);
+  const spec = specOf(verified, maxFallbacks);
+  return spec && frames.length > 0 ? { ...spec, frames: [...frames] } : spec;
 }
 
 /** The first of `verified` as the primary, up to `maxFallbacks` more as its fallbacks; undefined when empty */

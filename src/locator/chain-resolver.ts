@@ -51,8 +51,11 @@ function stepLimit(
 export class ChainResolver {
   constructor(
     private readonly connector: BiDiConnector,
-    private readonly contextId: BrowsingContext,
+    /** The browsing context searched: read on every search, since a frame's can change */
+    private readonly context: () => BrowsingContext,
     private readonly call: CallInPage,
+    /** Chrome's own role locator finds nothing in some frames: a locator inside one searches roles in the page */
+    private readonly inFrame = false,
   ) {}
 
   /**
@@ -159,7 +162,10 @@ export class ChainResolver {
     max: number | undefined,
   ): Promise<ElementHandle[]> {
     const found = await this.locateOutside(selector, scoped, startNodes, max);
-    const inShadow = pageSearch(selector) ? undefined : shadowSearch(selector);
+    const inShadow =
+      pageSearch(selector) || (this.inFrame && selector.kind === "role")
+        ? undefined
+        : shadowSearch(selector);
     if (!inShadow) return found;
     const deeper = await this.locateInPage(inShadow, startNodes, undefined);
     if (deeper.length === 0) return found;
@@ -173,7 +179,11 @@ export class ChainResolver {
     startNodes: readonly ElementHandle[] | undefined,
     max: number | undefined,
   ): Promise<ElementHandle[]> {
-    const inPage = pageSearch(selector);
+    const inPage =
+      pageSearch(selector) ??
+      (this.inFrame && selector.kind === "role"
+        ? pageSearch(selector, true)
+        : undefined);
     if (inPage) return this.locateInPage(inPage, startNodes, max);
     if (
       selector.kind === "text" &&
@@ -211,7 +221,7 @@ export class ChainResolver {
     max: number | undefined,
   ): Promise<ElementHandle[]> {
     const { nodes } = await this.connector.send("browsingContext.locateNodes", {
-      context: this.contextId,
+      context: this.context(),
       locator: toBiDiLocator(selector, scoped),
       ...(max !== undefined && { maxNodeCount: max }),
       // Only the references are needed; skip serializing the matched subtrees

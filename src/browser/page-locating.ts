@@ -1,3 +1,4 @@
+import type { FrameLocator } from "../locator/frame-locator.js";
 import Locator from "../locator/locator.js";
 import type { FilterOptions } from "../locator/filter-step.js";
 import type { RoleOptions } from "../locator/role-locator.js";
@@ -23,6 +24,17 @@ export abstract class PageLocating extends PageActions {
   public locator(selector: string, options?: FilterOptions<Locator>) {
     const found = this.locators.locate(selector);
     return options === undefined ? found : found.filter(options);
+  }
+
+  /**
+   * The document inside an iframe, also one that shows another site (an embedded payment form): its `getBy*` and
+   * `locator` search there. The iframe is found again on every search, so one that loads late is waited for
+   * @param selector A CSS selector or an XPath of the iframe element
+   * @example
+   *  await page.frameLocator("#payment").getByLabel("Card number").fill("4242 4242 4242 4242");
+   */
+  public frameLocator(selector: string): FrameLocator {
+    return this.locators.frame(this.locators.locate(selector));
   }
 
   /**

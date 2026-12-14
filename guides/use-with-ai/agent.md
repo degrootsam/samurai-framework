@@ -126,6 +126,10 @@ A page that asks for a browser permission (a store finder that wants the locatio
 
 Every tool checks its arguments and answers with one sentence the model can act on (`act(): fill needs a value: the text to type`); the model never sees a validation library's dump. A failing action is an answer, not a crash.
 
+### Web components and iframes
+
+The snapshot lists what is inside open shadow roots as part of the page. The content of an iframe, also one from another site such as an embedded payment form, is listed under its `frame` line, with references such as `f1e3` (frames in frames up to three deep). An action on such a reference writes a step that names the frame: `page.frameLocator("#pay").getByLabel("Card number").fill(...)`.
+
 ### What the agent sees after an action
 
 `act` (except `fill` and `clear`) and `navigate` answer with what the action did to the page: the lines that changed, or the whole page after a move to another one. The agent reads the page with `snapshot` only when it needs more. Pages the conversation has moved on from are left in it until they take up about 8,000 tokens and are then removed together, because each removal costs the model its earlier thinking and the provider's prompt cache.
@@ -420,5 +424,5 @@ The package ships `AGENT-GUIDE.md`, a short guide for an AI coding agent that wr
 
 ## Not built yet
 
-- API-test generation, multi-tab and iframe flows, and file upload or download steps.
+- API-test generation, multi-tab flows, and file upload or download steps.
 - Organisation-wide provider policy.

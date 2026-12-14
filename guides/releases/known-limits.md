@@ -15,7 +15,7 @@ What the framework does not do yet. The recorder has [limits of its own](/framew
 ## Pages, elements and browsers
 
 - **Browsers.** Firefox and Chrome launch. Safari and Edge do not.
-- **Locators.** The test-id attribute is fixed to `data-testid`. No iframe or shadow-DOM piercing beyond the browser's own support; the page-side role search and accessible names do not pierce shadow DOM either.
+- **Locators.** The test-id attribute is fixed to `data-testid`. Open shadow roots are searched and iframes are reached with `frameLocator`; an XPath does not cross a shadow root, a closed shadow root cannot be reached, and accessible names do not follow `slot` content. The recorder does not record inside iframes yet.
 - **Actions.** No scrolling helpers (`scrollIntoViewIfNeeded`) and no multi-touch gestures. `fill` replaces the whole value; to append, use `pressSequentially`. Firefox drops HTML5 drags with synthetic events (see [Drag and drop](/framework/write-tests/act/#drag-and-drop)).
 - **Assertions.** No screenshot comparison (`toHaveScreenshot`).
 - **Windows and tabs.** No `popup` event or API for tabs and windows the page opens itself; open extra pages with `context.newPage()`.

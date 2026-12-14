@@ -197,6 +197,32 @@ Strict mode leaves `count()`, `all()` and `elements()` alone, since they are mea
 - **`InvalidSelectorError`**: the browser rejected the CSS or XPath. Thrown at once, not retried.
 - **`UnsupportedOperationError`**: the browser doesn't implement that kind of locator (for example `getByRole` on a browser without the accessibility locator).
 
+## Web components and iframes
+
+Every locator also searches inside open shadow roots, so the parts of web components are found like any other element: `page.getByRole("button", { name: "Pay now" })` finds the button inside a `<pay-button>` component. Matches stay in document order. An XPath does not cross into a shadow root, and a closed shadow root cannot be reached.
+
+An iframe holds another document, so its elements are found through `frameLocator`, also when the frame shows another site (an embedded payment form):
+
+```ts
+const card = page.frameLocator("#payment");
+await card.getByLabel("Card number").fill("4242 4242 4242 4242");
+await card.getByRole("button", { name: "Pay" }).click();
+
+// The same frame, found by a locator; and a frame inside a frame
+await page
+  .getByTitle("Payment")
+  .contentFrame()
+  .getByLabel("Card number")
+  .fill("4242");
+await page
+  .frameLocator("#outer")
+  .frameLocator("iframe")
+  .getByText("Done")
+  .waitFor();
+```
+
+`frameLocator(selector)` takes a CSS selector or an XPath of the iframe element and has the same `getBy*` methods and `locator()` as the page. The iframe is found again on every search, so a frame that loads late or reloads is waited for like any element. The step codec, the editor and the AI agent read and write `page.frameLocator(...)` steps.
+
 ## Scope and limits
 
-Locators search the top-level document. They don't pierce iframes, and shadow DOM only as far as the browser's own `locateNodes` does.
+Locators search the top-level document, its open shadow roots and, through `frameLocator`, iframes. The recorder does not record inside iframes yet.

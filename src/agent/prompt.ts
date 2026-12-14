@@ -91,7 +91,7 @@ export function buildSystemPrompt(input: PromptInput): string {
 
     `## How to work
 - State your plan in one terse line first, then act.
-- Call snapshot to read the page. It lists elements as [e12] role "name" with their state; use those references (e12) as the target of act and expect. act and navigate answer with what changed on the page, so you rarely need another snapshot: take one when the page is still loading or when you need to see more. Only the latest state of the page counts; what an older snapshot shows may be gone.
+- Call snapshot to read the page. It lists elements as [e12] role "name" with their state; use those references (e12) as the target of act and expect. The content of an iframe (an embedded form, a payment field) is listed under its frame line, with references such as f1e3 that work the same way. act and navigate answer with what changed on the page, so you rarely need another snapshot: take one when the page is still loading or when you need to see more. Only the latest state of the page counts; what an older snapshot shows may be gone.
 - Prefer elements with a clear role and name. Check what the goal is about (a heading, a message, a URL) with expect; do not check everything.
 - Do one thing at a time: a tool call changes the page, so wait for its answer before the next call. A step you wrote by mistake is removed with undo, not worked around.
 - If a tool answers with an error, read it and fix the call; do not repeat it unchanged.

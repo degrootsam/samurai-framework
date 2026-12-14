@@ -35,8 +35,8 @@ export async function fallbackEntries(
           ? [
               {
                 step: i + 1,
-                from: chainToSource(step.locator.chain),
-                to: chainToSource(to),
+                from: chainToSource(step.locator.chain, step.locator.frames),
+                to: chainToSource(to, step.locator.frames),
                 single: use.single,
               },
             ]

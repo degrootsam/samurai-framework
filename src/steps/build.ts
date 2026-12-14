@@ -1,4 +1,5 @@
 import type Locator from "../locator/locator.js";
+import type { FrameLocator } from "../locator/frame-locator.js";
 import type Page from "../browser/page.js";
 import type { LocatorCall, LocatorSpec, TextMatcher } from "./model.js";
 
@@ -15,7 +16,10 @@ function defined<T extends object>(options: T): T | undefined {
   return entries.length === 0 ? undefined : (Object.fromEntries(entries) as T);
 }
 
-function apply(target: Page | Locator, call: LocatorCall): Locator {
+function apply(
+  target: Page | FrameLocator | Locator,
+  call: LocatorCall,
+): Locator {
   switch (call.method) {
     case "locator":
       return target.locator(call.xpath);
@@ -63,21 +67,33 @@ function apply(target: Page | Locator, call: LocatorCall): Locator {
   }
 }
 
-function fromCalls(page: Page, calls: readonly LocatorCall[]): Locator {
+function fromCalls(
+  page: Page,
+  calls: readonly LocatorCall[],
+  frames: readonly string[] = [],
+): Locator {
   const [first, ...rest] = calls;
   if (!first) throw new Error("A locator needs at least one call");
+  const [outer, ...inner] = frames;
+  const start =
+    outer === undefined
+      ? page
+      : inner.reduce(
+          (frame, selector) => frame.frameLocator(selector),
+          page.frameLocator(outer),
+        );
   return rest.reduce<Locator>(
     (locator, call) => apply(locator, call),
-    apply(page, first),
+    apply(start, first),
   );
 }
 
 /** The locator a step's `LocatorSpec` stands for, with its fallbacks */
 export function locatorFromSpec(page: Page, spec: LocatorSpec): Locator {
-  const primary = fromCalls(page, spec.chain);
+  const primary = fromCalls(page, spec.chain, spec.frames);
   return spec.fallbacks.length === 0
     ? primary
     : primary.withFallbacks(
-        ...spec.fallbacks.map((chain) => fromCalls(page, chain)),
+        ...spec.fallbacks.map((chain) => fromCalls(page, chain, spec.frames)),
       );
 }

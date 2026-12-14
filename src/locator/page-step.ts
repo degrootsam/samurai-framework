@@ -30,7 +30,11 @@ export function textSearch(
  * The page-side search for a step the browser cannot locate by itself: labels, attributes, RegExp texts and roles with a RegExp name or options.
  * `undefined` when the browser's locator does the job
  */
-export function pageSearch(selector: Selector): PageSearch | undefined {
+export function pageSearch(
+  selector: Selector,
+  /** Search a role in the page even when the browser could */
+  always = false,
+): PageSearch | undefined {
   switch (selector.kind) {
     case "label":
       return { fn: LABEL_LOCATE, args: textArgs(selector) };
@@ -41,7 +45,7 @@ export function pageSearch(selector: Selector): PageSearch | undefined {
         ? undefined
         : textSearch(selector);
     case "role":
-      return isNativeRole(selector)
+      return isNativeRole(selector) && !always
         ? undefined
         : { fn: ROLE_LOCATE, args: [...roleSearchArgs(selector)] };
     default:

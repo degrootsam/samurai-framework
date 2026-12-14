@@ -102,15 +102,26 @@ export function callToSource(call: LocatorCall): string {
   }
 }
 
-/** A chain as the code it stands for, from `page` on */
-export const chainToSource = (chain: readonly LocatorCall[]) =>
-  ["page", ...chain.map(callToSource)].join(".");
+/** A chain as the code it stands for, from `page` on, through the iframes it searches in */
+export const chainToSource = (
+  chain: readonly LocatorCall[],
+  frames: readonly string[] = [],
+) =>
+  [
+    "page",
+    ...frames.map((frame) => `frameLocator(${str(frame)})`),
+    ...chain.map(callToSource),
+  ].join(".");
 
-export function locatorToSource({ chain, fallbacks }: LocatorSpec): string {
-  const primary = chainToSource(chain);
+export function locatorToSource({
+  chain,
+  fallbacks,
+  frames,
+}: LocatorSpec): string {
+  const primary = chainToSource(chain, frames);
   return fallbacks.length === 0
     ? primary
-    : `${primary}.withFallbacks(${fallbacks.map(chainToSource).join(", ")})`;
+    : `${primary}.withFallbacks(${fallbacks.map((fallback) => chainToSource(fallback, frames)).join(", ")})`;
 }
 
 export function valueToSource(value: TextValue): string {
