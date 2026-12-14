@@ -264,7 +264,7 @@ export default defineConfig({
 });
 ```
 
-`domSnapshot: "off"` (or `SAMURAI_DOM_SNAPSHOT=off` for one run) keeps none. A page larger than 5 MB is not kept: its entry has `"tooLarge": true` and no `path`. Taking the snapshot takes at most 3 seconds and never changes the test's result. The entry of a test that failed at a step has that step's number in `step` (see [Steps of a test](#steps-of-a-test)).
+The default keeps the page only as the test failed: the page as the failing step found it (`"when": "before"`) needs a snapshot of every step, so only `retain-on-failure` and `each-step` have it (see [A snapshot after every step](#a-snapshot-after-every-step)). `domSnapshot: "off"` (or `SAMURAI_DOM_SNAPSHOT=off` for one run) keeps none. A page larger than 5 MB is not kept: its entry has `"tooLarge": true` and no `path`. Taking the snapshot takes at most 3 seconds and never changes the test's result. The entry of a test that failed at a step has that step's number in `step` (see [Steps of a test](#steps-of-a-test)).
 
 ### A snapshot after every step
 
