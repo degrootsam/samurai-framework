@@ -102,7 +102,17 @@ export type AgentEvent =
    */
   | PlanStepEvent
   /** Only with `liveView`: the agent's own one-line commentary, from the `note` it gave to a tool call */
-  | NarrationEvent;
+  | NarrationEvent
+  /**
+   * Only while the person drives (`takeOver()`): the page opened a file chooser. Answer with `chooseFiles`; an empty
+   * list leaves the page's field as it was
+   */
+  | { type: "file-chooser"; multiple: boolean; at: number }
+  /**
+   * Only while the person drives: the browser asks for something a streamed page cannot show, such as the sign-in
+   * prompt of an HTTP server (`sign-in`)
+   */
+  | { type: "outside"; kind: "sign-in"; at: number };
 
 /** The agent is on this step of the plan it follows */
 export interface PlanStepEvent {
@@ -301,7 +311,8 @@ export interface BaseAgentOptions extends ProjectOptions {
   /**
    * Stream what the agent's page looks like: `frame`, `url` and `acted` events. Frames come only while the page
    * changes, an action runs or the person drives, and a slow consumer misses frames instead of slowing the
-   * agent. `true` takes the defaults. It also turns on `narration` events: the tools then take an optional `note`.
+   * agent; while the person drives, the page is looked at up to 10 times a second. `true` takes the defaults. It also
+   * turns on `narration` events: the tools then take an optional `note`.
    * @default false
    */
   liveView?: boolean | LiveViewOptions;
@@ -393,6 +404,28 @@ export type PlanSession = Omit<AgentSession, "result"> & {
   readonly result: Promise<PlanResult>;
 };
 
+/** A mouse button of `PersonInput` */
+export type PersonButton = "left" | "middle" | "right";
+
+/**
+ * Input from the person while they drive (after `takeOver()`), at CSS pixels of the streamed frames (the viewport's
+ * top left is 0, 0). A modifier held for a click is a `key` down before it and up after it, as a keyboard sends them
+ */
+export type PersonInput =
+  | {
+      type: "pointer";
+      action: "move" | "down" | "up";
+      x: number;
+      y: number;
+      /** For `down` and `up`. @default "left" */
+      button?: PersonButton;
+    }
+  | { type: "wheel"; x: number; y: number; deltaX: number; deltaY: number }
+  /** A key as `KeyboardEvent.key` names it (`a`, `A`, `Enter`, `Shift`, `ArrowDown`); keys it does not know are ignored */
+  | { type: "key"; action: "down" | "up"; key: string }
+  /** Text put in at the caret in one go: a paste, or what an input method composed */
+  | { type: "text"; text: string };
+
 /** A run in progress */
 export interface AgentSession {
   readonly events: AsyncIterable<AgentEvent>;
@@ -407,5 +440,12 @@ export interface AgentSession {
   takeOver(): void;
   /** The agent carries on from the page as the person left it */
   handBack(): void;
+  /**
+   * Performs the person's input on the page they see: only while they drive, ignored otherwise. Inputs run one
+   * after the other in the order they were given; the promise settles when this one ran (it never rejects)
+   */
+  input(input: PersonInput): Promise<void>;
+  /** Answers the open `file-chooser` with these files (absolute paths); an empty list leaves the field as it was */
+  chooseFiles(files: string[]): Promise<void>;
   stop(): void;
 }

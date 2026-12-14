@@ -18,6 +18,7 @@ import type { GroupUse } from "../types/config.js";
 import { prepareDownloadsDir, removeIfEmpty } from "./downloads-dir.js";
 import { ChromeDownloadFolders } from "./download-folders.js";
 import { launchFirefox } from "./launch-firefox.js";
+import { watchTabs, type TabWatchHandlers } from "./tab-watch.js";
 import {
   defaultLaunchOptions,
   ensureBrowserProfile,
@@ -334,6 +335,24 @@ export class Browser {
     await page.startTracking();
     await this.use?.page(page);
     return page;
+  }
+
+  /**
+   * @internal Follows the tabs and windows the pages open and close, and the HTTP sign-in prompts, for a person who
+   * drives a streamed page (`watchTabs`). Resolves with the function that stops watching
+   */
+  public watchTabs(handlers: TabWatchHandlers): Promise<() => Promise<void>> {
+    return watchTabs(
+      this.biDiConnector,
+      async (context, userContext) => {
+        const page = new Page(this.biDiConnector, context);
+        this.contextFor(userContext).register(page);
+        await page.startTracking();
+        await this.use?.page(page);
+        return page;
+      },
+      handlers,
+    );
   }
 
   /**

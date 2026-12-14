@@ -7,6 +7,7 @@ What each release added. A release that changes something you have to act on is 
 
 ## 0.24
 
+- **AI agent:** a person can drive the agent's headless browser through the streamed page: `session.input()` sends their clicks, keys and pasted text, tabs the page opens follow, and a file chooser is told as an event. See [Driving the streamed page](/framework/use-with-ai/agent/#driving-the-streamed-page).
 - **DOM snapshots:** a failed test keeps its page as one static HTML file, with secrets masked, so you can see what the page looked like without a browser. On by default; `domSnapshot: "off"` turns it off, and `"retain-on-failure"` or `"each-step"` also keep one after every step. See [DOM snapshots](/framework/run-tests/reports/#dom-snapshots).
 - **Every step in the result:** a test's result lists each step of its spec with its status and time (`stepResults`), and a run reports each step a test gets to (`test-step`). See [Steps of a test](/framework/run-tests/reports/#steps-of-a-test).
 - **Quarantine:** list a test that fails now and then in `samurai.quarantine.json`; it still runs, and its failure does not fail the run. See [Quarantine](/framework/run-tests/parallel/#quarantine).

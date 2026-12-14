@@ -64,6 +64,14 @@ export function agentRunFixture(port: number) {
         return void res.end();
       }
       res.setHeader("content-type", "text/html");
+      // For the person who drives the streamed page: a field, a file chooser and a link that opens a tab
+      if (req.url === "/drive")
+        return void res.end(
+          `<!doctype html><title>Drive</title>
+          <label for="email">Email</label><input id="email">
+          <label for="file">File</label><input id="file" type="file">
+          <a id="tab" href="/next" target="_blank">New tab</a>`,
+        );
       res.end(
         req.url === "/next"
           ? "<h1>Next</h1>"

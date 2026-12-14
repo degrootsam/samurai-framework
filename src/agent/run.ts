@@ -16,6 +16,7 @@ import { runLoop, type RunTally } from "./loop.js";
 import { assertModelObject } from "./model.js";
 import { generateKind } from "./generate-kind.js";
 import { personAsks } from "./person-asks.js";
+import { PersonDriving } from "./person-driving.js";
 import { ReplayError } from "./replay.js";
 import { modelRefusal, type ModelRefusal } from "./refusal.js";
 import type { PageSetup, RunKind, RunSink, RunVerifier } from "./run-kind.js";
@@ -107,11 +108,17 @@ export function startAgent<
 ): AgentSession {
   assertModelObject(options.model);
   const limits = resolveLimits(options.limits);
-  const person: { hooks?: PersonRecording } = {};
+  const person: { hooks?: PersonRecording; driving?: PersonDriving } = {};
   const controller = new AgentController(
     {
-      begin: () => person.hooks?.begin() ?? Promise.resolve(),
-      end: () => person.hooks?.end() ?? Promise.resolve(""),
+      begin: async () => {
+        await person.driving?.begin();
+        await person.hooks?.begin();
+      },
+      end: async () => {
+        await person.driving?.end();
+        return (await person.hooks?.end()) ?? "";
+      },
     },
     options.onEvent,
   );
@@ -163,6 +170,10 @@ export function startAgent<
       });
       let live: LiveView | undefined;
       let fixtures: PageSetup | undefined;
+      person.driving = new PersonDriving(page, browser, {
+        emit: (event) => controller.emit(event),
+        follow: (shown) => live?.follow(shown),
+      });
       try {
         deps.onPage?.(page);
         const catalog = await fixturesOf(options);
@@ -322,6 +333,7 @@ export function startAgent<
         done.text = outcome.text;
         if (outcome.limit) done.limit = outcome.limit;
       } finally {
+        await person.driving?.end().catch(() => undefined);
         await live?.stop().catch(() => undefined);
         await person.hooks?.dispose().catch(() => undefined);
         await fixtures?.teardown().catch(() => undefined);
@@ -383,6 +395,12 @@ export function startAgent<
     resume: () => controller.resume(),
     takeOver: () => controller.takeOver(),
     handBack: () => controller.handBack(),
+    input: (input) =>
+      controller.takenOver
+        ? (person.driving?.input(input) ?? Promise.resolve())
+        : Promise.resolve(),
+    chooseFiles: (files) =>
+      person.driving?.chooseFiles(files) ?? Promise.resolve(),
     stop: () => controller.stop(),
   };
 }

@@ -317,6 +317,8 @@ A running session (`runAgent` returns it at once) can be controlled:
 | `usage`                 | Tokens of one model call: `inputTokens`, `outputTokens`, `totalTokens`, and `cachedInputTokens` when the provider reports input read from its cache                                        |
 | `frame`, `url`, `acted` | Only with `liveView`: see [Watching the agent](#watching-the-agent-the-live-view)                                                                                                          |
 | `narration`             | Only with `liveView`: `text`, `at`: the agent's own one-line comment, see [Narration](#narration)                                                                                          |
+| `file-chooser`          | Only while the person drives: `multiple`, `at`: the page opened a file chooser, see [Driving the streamed page](#driving-the-streamed-page)                                                |
+| `outside`               | Only while the person drives: `kind` (`sign-in`), `at`: the browser asks for something a streamed page cannot show                                                                         |
 | `planStep`              | Only when `plan` is given: `index` (0-based), `total`, `at`: the plan step the agent is on, see [Following the plan's steps](#following-the-plans-steps)                                   |
 | `ended`                 | The result: `reason`, `summary`, `file`, `test`, `steps` (in the test now), `secrets` (names the steps read), `tokens`                                                                     |
 
@@ -350,6 +352,36 @@ const session = runAgent({
 - **Same for every run.** It works with `runAgent`, with continue mode (`continueAt`; the replayed steps are streamed too) and with `runPlan`. While the person has taken over, the page is streamed as often as allowed, so they see their own work.
 - **Secrets.** A frame is a picture of the page as a window would show it, for the person watching, and goes only to your `onEvent`. It is never given to the model, and the screenshot rules below do not apply to it: a secret typed into a field the page shows in plain text is visible in the frame, as it would be on screen.
 - **Both browsers.** Firefox and Chrome both capture over WebDriver BiDi (`browsingContext.captureScreenshot`); there is no screencast, so the view is a stream of pictures, not video.
+
+### Driving the streamed page
+
+With `liveView` and a headless browser (`headless: true`), the person can drive the agent's browser through the picture: after `takeOver()`, send their input with `session.input()`, at CSS pixels of the frames (the viewport's top left is 0, 0). It is performed on the page over WebDriver BiDi (`input.performActions`), so the page gets real, trusted events and the recorder writes what they do into the spec as it does in a window.
+
+```ts
+session.takeOver();
+await session.input({ type: "pointer", action: "down", x: 120, y: 80 });
+await session.input({ type: "pointer", action: "up", x: 120, y: 80 });
+await session.input({ type: "key", action: "down", key: "a" }); // KeyboardEvent.key
+await session.input({ type: "key", action: "up", key: "a" });
+await session.input({ type: "text", text: "pasted text" }); // a paste, or what an input method composed
+await session.input({ type: "wheel", x: 120, y: 80, deltaX: 0, deltaY: 300 });
+session.handBack();
+```
+
+| Input     | Holds                                                                                                                                                                |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pointer` | `action` (`move`, `down`, `up`), `x`, `y`, and `button` (`left`, `middle`, `right`; default `left`) for `down` and `up`. A click is a `down` and an `up`.            |
+| `wheel`   | `x`, `y`, `deltaX`, `deltaY` (pixels, positive is right and down).                                                                                                   |
+| `key`     | `action` (`down`, `up`) and `key` as `KeyboardEvent.key` names it. A modifier is a key too: `Shift` down, the click, `Shift` up. A key it does not know is left out. |
+| `text`    | Text put in at the caret in one go (`input` fires, no key events), as a paste does.                                                                                  |
+
+- **Telling it is there.** The `agent` entry exports `PERSON_INPUT` (`true`): an app that loads a project's own copy of the framework can check it before it starts a headless run, and keep a visible window for an older framework.
+- **Only while the person drives.** Input before `takeOver()`, after `handBack()` or while paused is ignored. Inputs run one after the other in the order they were given; the promise settles when one ran and never rejects.
+- **Rate.** While the person drives, the page is looked at up to 10 times a second, whatever `maxFps` says.
+- **Tabs and pop-ups.** A tab or window the page opens while the person drives takes the stream (a `url` event says where it is) and their input. When it closes, the one before comes back. On `handBack()` the agent goes on in its own page; the tabs stay open. What the person does in another tab is not written into the test.
+- **A file chooser** is told as `{ type: "file-chooser", multiple, at }`. Answer it with `session.chooseFiles(paths)` (absolute paths); an empty list leaves the field as it was.
+- **An HTTP sign-in prompt** of the server is told as `{ type: "outside", kind: "sign-in", at }`: a streamed page cannot show the browser's own prompt.
+- **Not shown in the picture:** a `select` element's open list (choose with the arrow keys and Enter once it has focus). A headless browser opens no print or save dialog.
 
 ### Following the plan's steps
 
