@@ -152,6 +152,11 @@ export const FLAGS = {
     kind: "list",
     help: "a field whose value is never shown to the model; repeatable",
   },
+  pictures: {
+    usage: "--pictures",
+    kind: "switch",
+    help: "let the agent look at pictures of the page (the model must take images; a picture can show what text masking hides)",
+  },
   all: { usage: "--all", kind: "switch", help: "run every flow in ./flows" },
   "allow-unsupported": {
     usage: "--allow-unsupported",

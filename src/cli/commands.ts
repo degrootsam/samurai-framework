@@ -41,6 +41,7 @@ const AGENT = [
   "headless",
   "secret",
   "secret-field",
+  "pictures",
   "yes-origin",
   "max-steps",
   "port",

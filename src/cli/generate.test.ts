@@ -184,6 +184,7 @@ test("the options reach the run, and a finished run exits 0 with a summary", asy
       "PASSWORD",
       "--secret-field",
       "#key",
+      "--pictures",
       "--test",
       "2",
     ],
@@ -201,6 +202,7 @@ test("the options reach the run, and a finished run exits 0 with a summary", asy
       steps: agent.seen.options?.limits,
       secrets: agent.seen.options?.secrets,
       fields: agent.seen.options?.secretFields,
+      vision: agent.seen.options?.vision,
     },
     {
       goal: "sign in",
@@ -212,6 +214,7 @@ test("the options reach the run, and a finished run exits 0 with a summary", asy
       steps: { maxSteps: 7 },
       secrets: ["PASSWORD"],
       fields: ["#key"],
+      vision: true,
     },
   );
   assert.match(

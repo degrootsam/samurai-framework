@@ -110,6 +110,7 @@ export async function prepareAgentRun(
       ...(allowedOrigins.length > 0 && { allowedOrigins }),
       ...(secrets.length > 0 && { secrets }),
       ...(values["secret-field"] && { secretFields: values["secret-field"] }),
+      ...(values.pictures === true && { vision: true }),
       ...(maxSteps !== undefined && { limits: { maxSteps } }),
       ...(io.signal && { signal: io.signal }),
     },
