@@ -146,10 +146,14 @@ export async function runPooled(
 
   const results = await pool.run(items, {
     ...(signal && { signal }),
-    onEvent: (event) =>
-      event.type === "test-start"
-        ? begin(event.item.index, event.retry)
-        : end(event.item.index, event.result),
+    onEvent: (event) => {
+      if (event.type === "test-start") begin(event.item.index, event.retry);
+      else if (event.type === "test-end") end(event.item.index, event.result);
+      else {
+        const { test, browser } = planned[event.item.index]!;
+        reporter.onTestStep(test, browser, event.step, event.total);
+      }
+    },
   });
   results.forEach((result, position) => {
     const index = items[position]!.index;

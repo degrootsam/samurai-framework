@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   domSnapshotSettings,
+  snapshotsSteps,
   validateDomSnapshotConfig,
 } from "./dom-snapshot.js";
 
@@ -36,7 +37,7 @@ test("SAMURAI_DOM_SNAPSHOT wins over the config's mode and keeps its mask", () =
   );
   assert.throws(
     () => domSnapshotSettings(undefined, { SAMURAI_DOM_SNAPSHOT: "always" }),
-    /SAMURAI_DOM_SNAPSHOT must be "off" or "on-failure", got "always"/,
+    /SAMURAI_DOM_SNAPSHOT must be one of "off", "on-failure", "retain-on-failure", "each-step", got "always"/,
   );
 });
 
@@ -46,15 +47,30 @@ test("domSnapshot must be a mode or an object with a mode and a mask", () => {
   validateDomSnapshotConfig({ domSnapshot: { mask: [".iban"] } });
   assert.throws(
     () => validateDomSnapshotConfig({ domSnapshot: "always" } as never),
-    /domSnapshot must be "off" or "on-failure", got "always"/,
+    /domSnapshot must be one of "off", "on-failure", "retain-on-failure", "each-step", got "always"/,
   );
   assert.throws(
     () => validateDomSnapshotConfig({ domSnapshot: { mode: 1 } } as never),
-    /domSnapshot\.mode must be "off" or "on-failure", got "1"/,
+    /domSnapshot\.mode must be one of "off", "on-failure", "retain-on-failure", "each-step", got "1"/,
   );
   assert.throws(
     () =>
       validateDomSnapshotConfig({ domSnapshot: { mask: ".iban" } } as never),
     /domSnapshot\.mask must be a list of CSS selectors/,
   );
+});
+
+test("the step modes take a snapshot after every step", () => {
+  assert.equal(domSnapshotSettings("each-step", {}).mode, "each-step");
+  assert.equal(
+    domSnapshotSettings(undefined, {
+      SAMURAI_DOM_SNAPSHOT: "retain-on-failure",
+    }).mode,
+    "retain-on-failure",
+  );
+  validateDomSnapshotConfig({ domSnapshot: { mode: "each-step" } });
+  assert.equal(snapshotsSteps("each-step"), true);
+  assert.equal(snapshotsSteps("retain-on-failure"), true);
+  assert.equal(snapshotsSteps("on-failure"), false);
+  assert.equal(snapshotsSteps("off"), false);
 });

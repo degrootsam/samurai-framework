@@ -9,7 +9,7 @@ What the framework does not do yet. The recorder has [limits of its own](/framew
 
 - **Report formats.** Only `result/report.json` and the console output; no HTML or JUnit report.
 - **Tags.** Tests can be selected by file and by name, but not by tag.
-- **Failure artefacts.** A failed test keeps a [DOM snapshot](/framework/run-tests/reports/#dom-snapshots) of its page; no automatic screenshot, video or trace. The snapshot is of the moment the test failed, not of each step, and leaves out iframes, closed shadow roots, images from other origins and fonts.
+- **Failure artefacts.** A failed test keeps a [DOM snapshot](/framework/run-tests/reports/#dom-snapshots) of its page; no automatic screenshot, video or trace. The snapshot is of the moment the test failed (and, with `retain-on-failure` or `each-step`, after each step), and leaves out iframes, closed shadow roots, images from other origins and fonts. A step that never uses the page has no time and no snapshot of its own in the result.
 - **Config loading.** `samurai.config.ts` is read from the working directory only; no `--config` flag.
 
 ## Pages, elements and browsers

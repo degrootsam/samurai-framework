@@ -67,6 +67,7 @@ export async function serialBlockRun(run: SerialBlockRun): Promise<void> {
           if (live) sink.onTestEnd(t, b, error, extras);
         },
         onTestSkipped: (t, b, why) => sink.onTestSkipped(t, b, why),
+        onTestStep: (t, b, step, total) => sink.onTestStep?.(t, b, step, total),
       };
       await run.runTest(test, attemptSink, attempt);
       if (ended[at]?.error) {

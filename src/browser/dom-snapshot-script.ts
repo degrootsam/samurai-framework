@@ -7,6 +7,8 @@ export interface PageDom {
   tooLarge?: true;
   /** Stylesheets the page could not read (another origin): `<!--samurai-sheet:N-->` in `html` marks where N goes */
   sheets: { href: string; media: string }[];
+  /** With `externalStyles`: the larger styles, which `<!--samurai-style:N-->` in `html` stands for */
+  styles: { css: string; media: string }[];
   viewport: { width: number; height: number };
   scroll: { x: number; y: number };
 }
@@ -20,7 +22,9 @@ export const SNAPSHOT_BASE_CSS =
   '%3C/svg%3E") center/16px no-repeat}';
 
 /**
- * Function declaration, called as `(options)` with `{ maxChars, mask, imageChars, imageMs, missingCss }`. Writes the document
+ * Function declaration, called as `(options)` with `{ maxChars, mask, imageChars, imageMs, missingCss, externalStyles }`.
+ * With `externalStyles`, a style of that many characters or more is answered apart, for the caller to store once.
+ * Writes the document
  * as static HTML that needs no script and no network to look like the page: scripts, event handlers and script
  * URLs are left out, readable stylesheets are written out as `<style>`, form fields carry their current state,
  * open shadow roots become declarative ones, and small images and canvases are kept as data URLs (within
@@ -44,6 +48,7 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
   const TOO_LARGE = {};
   const out = [];
   const sheets = [];
+  const styles = [];
   let size = 0;
   let imageChars = options.imageChars;
   const started = performance.now();
@@ -85,6 +90,13 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
     return css;
   };
   const style = (css, media) => {
+    if (options.externalStyles && css.length >= options.externalStyles) {
+      size += css.length;
+      if (size > options.maxChars) throw TOO_LARGE;
+      put("<!--samurai-style:" + styles.length + "-->");
+      styles.push({ css, media: media || "" });
+      return;
+    }
     put("<style");
     if (media && media !== "all") attribute("media", media);
     // A style element ends at the first "</style": CSS may hold one in a string
@@ -236,6 +248,7 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
 
   const answer = {
     sheets,
+    styles,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     scroll: { x: Math.round(window.scrollX), y: Math.round(window.scrollY) },
   };

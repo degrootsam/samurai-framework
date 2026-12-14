@@ -265,3 +265,29 @@ test("a test run again starts again: the retry's start is sent with its number, 
     ],
   );
 });
+
+test("a step the test gets to is sent on with the run's id", async () => {
+  const session: WorkerSession = {
+    tests: [testCase("first")],
+    async runTest(t, browser, _signal, onEvent: (event: RunEvent) => void) {
+      const start = { name: t.name, file: t.file, browser };
+      onEvent({ type: "test-start", ...start });
+      onEvent({ type: "test-step", ...start, step: 2, total: 5 });
+      onEvent({
+        type: "test-end",
+        ...start,
+        result: resultOf(t.name, browser),
+      });
+    },
+    async close() {},
+  };
+  const worker = setup(undefined, async () => session);
+  await worker.send({ type: "init", init: INIT });
+  await worker.send({ type: "run", id: 4, item: item("first") });
+  assert.deepEqual(worker.sent[2], {
+    type: "test-step",
+    id: 4,
+    step: 2,
+    total: 5,
+  });
+});

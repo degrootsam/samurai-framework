@@ -31,10 +31,10 @@ import { skippedSteps } from "./skipped-steps.js";
 import {
   captureFailure,
   captureFailureDom,
-  keepsEvidence,
   readDomSnapshotSettings,
 } from "./failure-evidence.js";
 import { runOutput } from "./output.js";
+import { reportSteps, TestSteps } from "./test-steps.js";
 import { reportsLines, watchLines } from "./step-lines.js";
 import { testDirOf } from "./test-dir.js";
 import { toTestError } from "./test-error.js";
@@ -80,6 +80,12 @@ class TestOutcome {
   public info: TestInfoImpl | undefined;
   /** The fixtures the test set up, as they stand when it ends */
   public fixtures: () => TestFixtureEntry[] = () => [];
+  /** The steps of the test, when the step codec reads it */
+  public steps: TestSteps | undefined;
+  /** The body failed or ran out of time, at the step it was at; the stack of what failed it */
+  public bodyFailed = false;
+  public bodyStack: string | undefined;
+  public page: () => Page | undefined = () => undefined;
 
   constructor(
     private readonly reporter: TestSink,
@@ -102,21 +108,30 @@ class TestOutcome {
   }
 
   /** The test body ended by itself: a test expected to fail is passed by a failure and failed by a pass */
-  public conclude(error?: TestError, logs?: Logs): void {
-    this.finish(judgeExpectation(this.info, error), logs);
+  public async conclude(error?: TestError, logs?: Logs): Promise<void> {
+    const judged = judgeExpectation(this.info, error);
+    await this.steps?.settle(judged !== undefined, this.page());
+    this.finish(judged, logs);
   }
 
   public finish(error?: TestError, logs?: Logs): void {
     if (this.ended) return;
     this.ended = true;
+    const extras = this.info?.reportExtras();
     this.reporter.onTestEnd(this.test, this.browser, error, {
       ...logs,
       screenshots: this.evidence?.screenshots,
       evidence: this.failure,
-      ...(this.dom && { domSnapshots: [this.dom] }),
+      ...reportSteps(this.steps, this.dom, {
+        bodyFailed: this.bodyFailed,
+        stack: this.bodyStack,
+        skippedSteps: this.skippedSteps,
+        fallbacks: this.fallbacks,
+        groups: extras?.steps,
+      }),
       ...(this.fallbacks && { fallbacks: this.fallbacks }),
       ...(this.skippedSteps && { skippedSteps: this.skippedSteps }),
-      ...this.info?.reportExtras(),
+      ...extras,
       ...this.io(),
       fixtures: this.fixtures(),
     });
@@ -159,6 +174,7 @@ export async function runOneTest(
   reporter.onTestStart(test, browserName);
   const outcome = new TestOutcome(reporter, test, browserName);
   outcome.skippedSteps = await skippedSteps(test, browserName);
+  const domSettings = await readDomSnapshotSettings();
   const { settings } = run;
   const timeout = settings.timeout;
   const { resultDir } = runOutput(options, projectDir());
@@ -172,7 +188,14 @@ export async function runOneTest(
   let browserGone: () => void = () => {};
   let testFolder = "";
   let unwatch: (() => void) | undefined;
-  const domSettings = await readDomSnapshotSettings();
+  let stopSteps: (() => void) | undefined;
+  outcome.page = () => page;
+  outcome.steps = await TestSteps.open(
+    test,
+    domSettings,
+    (step, total) => reporter.onTestStep?.(test, browserName, step, total),
+    outcome.page,
+  );
   const keepFailure = async () => {
     outcome.failure = await captureFailure(page, resultDir, testFolder);
     outcome.dom = await captureFailureDom(
@@ -196,9 +219,10 @@ export async function runOneTest(
         timeoutController.abort(new Error("Test timed out"));
         resolve();
       };
-      if (keepsEvidence() || domSettings.mode !== "off")
-        void keepFailure().then(end);
-      else end();
+      outcome.bodyFailed = true;
+      void keepFailure()
+        .then(() => outcome.steps?.settle(true, page))
+        .then(end);
     });
     testTimeout.start();
     onRunAborted = () => {
@@ -303,6 +327,7 @@ export async function runOneTest(
       let failed = false;
       try {
         beginFallbackLog();
+        stopSteps = outcome.steps?.watch(resultDir, testFolder);
         if (reportsLines())
           unwatch = watchLines(test.file, (line) =>
             options.onEvent?.({
@@ -329,6 +354,8 @@ export async function runOneTest(
       } catch (err) {
         failure = err;
         failed = true;
+        outcome.bodyFailed = !isSkipSignal(err);
+        outcome.bodyStack = err instanceof Error ? err.stack : undefined;
         if (!isSkipSignal(err) && !timeoutController.signal.aborted)
           await keepFailure();
       }
@@ -340,7 +367,7 @@ export async function runOneTest(
       if (timeoutController.signal.aborted) return;
       const unawaited = takePendingAssertions();
       if (unawaited.length > 0) {
-        outcome.conclude(
+        await outcome.conclude(
           {
             message: unawaited
               .map((label) => `${label} was not awaited`)
@@ -354,11 +381,11 @@ export async function runOneTest(
       // Checked only after a pass: a test that failed first reports its own failure
       const missing = missingOutputs(test.outputs, sink);
       if (missing) {
-        outcome.conclude(missing, await judgeLogs(page, true));
+        await outcome.conclude(missing, await judgeLogs(page, true));
         return;
       }
       const verdict = await judgeLogs(page, false);
-      outcome.conclude(verdict.error, verdict);
+      await outcome.conclude(verdict.error, verdict);
     } catch (err) {
       if (timeoutController.signal.aborted) return;
       if (isSkipSignal(err)) return outcome.skip(err);
@@ -372,7 +399,7 @@ export async function runOneTest(
         : toTestError(err);
       const logs = await judgeLogs(page, true);
       if (closed) outcome.finish(error, logs);
-      else outcome.conclude(error, logs);
+      else await outcome.conclude(error, logs);
     }
   };
 
@@ -384,6 +411,7 @@ export async function runOneTest(
   } finally {
     // A test cut short (timeout, abort) did not get to its own cleanup: its fixtures are torn down before the browser
     unwatch?.();
+    stopSteps?.();
     const late = await customFixtures?.teardown(timeout);
     if (late) logger.debug("A fixture failed after the test ended", { late });
     await requestFixture?.dispose();

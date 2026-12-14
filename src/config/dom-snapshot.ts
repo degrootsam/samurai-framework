@@ -1,6 +1,11 @@
 import type { DomSnapshotMode, SamuraiTestConfig } from "../types/config.js";
 
-const MODES: readonly DomSnapshotMode[] = ["off", "on-failure"];
+const MODES: readonly DomSnapshotMode[] = [
+  "off",
+  "on-failure",
+  "retain-on-failure",
+  "each-step",
+];
 
 /** What a run does about DOM snapshots */
 export interface DomSnapshotSettings {
@@ -12,7 +17,7 @@ export interface DomSnapshotSettings {
 function modeOf(value: unknown, where: string): DomSnapshotMode {
   if (MODES.includes(value as DomSnapshotMode)) return value as DomSnapshotMode;
   throw new Error(
-    `${where} must be "off" or "on-failure", got "${String(value)}"`,
+    `${where} must be one of ${MODES.map((mode) => `"${mode}"`).join(", ")}, got "${String(value)}"`,
   );
 }
 
@@ -34,8 +39,8 @@ export function validateDomSnapshotConfig(config: SamuraiTestConfig): void {
 }
 
 /**
- * Whether a run keeps a DOM snapshot of a failed test, and what it leaves out: `SAMURAI_DOM_SNAPSHOT` (`off` or
- * `on-failure`) wins over the config's `domSnapshot`; not set, a failed test keeps one.
+ * When a run keeps DOM snapshots, and what it leaves out: `SAMURAI_DOM_SNAPSHOT` (one of the modes) wins over the
+ * config's `domSnapshot`; not set, a failed test keeps one.
  */
 export function domSnapshotSettings(
   value: SamuraiTestConfig["domSnapshot"],
@@ -50,3 +55,7 @@ export function domSnapshotSettings(
     mask: typeof value === "object" ? [...(value.mask ?? [])] : [],
   };
 }
+
+/** Whether the run takes a DOM snapshot after every step */
+export const snapshotsSteps = (mode: DomSnapshotMode): boolean =>
+  mode === "retain-on-failure" || mode === "each-step";

@@ -59,6 +59,7 @@ export type ToWorker =
 export type FromWorker =
   | { type: "ready" }
   | { type: "test-start"; id: number; retry?: number }
+  | { type: "test-step"; id: number; step: number; total: number }
   | { type: "test-end"; id: number; result: TestResult }
   | { type: "fatal"; message: string };
 

@@ -5,6 +5,7 @@ import type Locator from "../locator/locator.js";
 import type { APIRequestContext } from "../request/api-request-context.js";
 import type { SupportedBrowser } from "./browser.js";
 import type { UseOptions } from "./use.js";
+import type { Step } from "../steps/model.js";
 
 /** What a test function receives */
 export interface TestFixtures {
@@ -292,6 +293,8 @@ interface TestResultSuccess extends TestResultIdentity, TestRetries {
   fallbacks?: TestFallbackEntry[];
   /** The steps the spec limits to other browsers, so they did not run in this one; absent when there are none */
   skippedSteps?: TestSkippedStepEntry[];
+  /** The DOM snapshots taken after each step; only with `domSnapshot: "each-step"` */
+  domSnapshots?: TestDomSnapshot[];
   logs?: TestLogEntry[];
   /** Entries that fell out of the page's log buffer */
   logsDropped?: number;
@@ -307,6 +310,8 @@ interface TestResultSuccess extends TestResultIdentity, TestRetries {
   annotations?: TestAnnotation[];
   /** The steps the test ran with `test.step`; absent when it ran none */
   steps?: TestStepEntry[];
+  /** Every step of the test, as its spec has them; absent when the step codec could not read the test */
+  stepResults?: TestStepResult[];
   /** The fixtures the test set up and how each went; absent when it used none */
   fixtures?: TestFixtureEntry[];
 }
@@ -339,6 +344,8 @@ interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   annotations?: TestAnnotation[];
   /** The steps the test ran with `test.step`; absent when it ran none */
   steps?: TestStepEntry[];
+  /** Every step of the test, as its spec has them; absent when the step codec could not read the test */
+  stepResults?: TestStepResult[];
   /** The fixtures the test set up and how each went; absent when it used none */
   fixtures?: TestFixtureEntry[];
 }
@@ -373,8 +380,10 @@ export interface TestFailureEvidence {
 
 /** A page of the test as static HTML: no scripts, secrets masked */
 export interface TestDomSnapshot {
-  /** When it was taken: as the test failed */
-  when: "failure";
+  /** When it was taken: as the test failed, or after a step (`domSnapshot: "retain-on-failure"` or `"each-step"`) */
+  when: "failure" | "after";
+  /** The step it shows, numbered as `stepResults` numbers them; absent when the failure is not at a step */
+  step?: number;
   /** The gzipped HTML file, relative to the result folder; absent when the page was too large to keep */
   path?: string;
   /** The page was larger than a snapshot may be (5 MB), so none was kept */
@@ -384,6 +393,41 @@ export interface TestDomSnapshot {
   /** How far the page was scrolled; the HTML holds an element `#samurai-scroll` at that place when it was */
   scroll: { x: number; y: number };
 }
+
+/** A step as the report keeps it: the step codec's reading, without the code of a step it does not read */
+export type TestStepAction =
+  Exclude<Step, { kind: "custom" }> | { kind: "custom" };
+
+/** How one step of a test went */
+export interface TestStepRun {
+  /** Its number, from 1: the statements of the test body, and inside a `test.step` group the group's own, in order */
+  step: number;
+  action: TestStepAction;
+  /**
+   * `"skipped"`: the spec limits it to other browsers. `"healed"`: it passed, its locator found the element with a
+   * fallback. `"not-run"`: the test failed before it
+   */
+  status: "passed" | "failed" | "skipped" | "healed" | "not-run";
+  /** When it started, in milliseconds since 1970 (as a log entry's `timestamp`); absent with `duration` */
+  startedAt?: number;
+  /** Milliseconds; absent when the step never used the page, so its time is not known */
+  duration?: number;
+  /** The browsers a skipped step runs in */
+  browsers?: SupportedBrowser[];
+  /** What a healed step's locator was, and the fallback that found its element, as the spec has them */
+  healed?: { from: string; to: string };
+}
+
+/** A `test.step` group of hand-written code, with the steps in it */
+export interface TestStepGroupRun {
+  group: string;
+  status: "passed" | "failed" | "not-run";
+  /** Milliseconds */
+  duration?: number;
+  steps: TestStepResult[];
+}
+
+export type TestStepResult = TestStepRun | TestStepGroupRun;
 
 /** What a result says about the retries of its test; absent when it passed or failed on the first attempt */
 export interface TestRetries {

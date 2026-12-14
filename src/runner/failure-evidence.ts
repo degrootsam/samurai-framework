@@ -17,7 +17,7 @@ import type { TestDomSnapshot, TestFailureEvidence } from "../types/test.js";
 const LIMIT_MS = 3000;
 
 /** Whether failed tests leave evidence behind: the environment says so, which the run's workers inherit */
-export const keepsEvidence = (): boolean =>
+const keepsEvidence = (): boolean =>
   ["1", "text"].includes(process.env.SAMURAI_FAILURE_EVIDENCE ?? "");
 
 /** Writes a file of a failed test into the result folder and answers its path in there */
@@ -63,7 +63,7 @@ async function capture(
 }
 
 /** What `work` answers, or undefined when it throws or takes longer than the limit */
-async function within<T>(
+export async function within<T>(
   work: Promise<T>,
   what: string,
 ): Promise<T | undefined> {
@@ -76,7 +76,7 @@ async function within<T>(
       }),
     ]);
   } catch (err) {
-    logger.debug(`Could not keep ${what} of the failed test`, { err });
+    logger.debug(`Could not keep ${what}`, { err });
     return undefined;
   } finally {
     clearTimeout(timer);
@@ -93,7 +93,10 @@ export async function captureFailure(
   testFolder: string,
 ): Promise<TestFailureEvidence | undefined> {
   if (!page || !keepsEvidence()) return undefined;
-  return within(capture(page, resultDir, testFolder), "evidence");
+  return within(
+    capture(page, resultDir, testFolder),
+    "the evidence of the failed test",
+  );
 }
 
 /** What the run does about DOM snapshots: its config's `domSnapshot`; a config that cannot be read keeps the default */
@@ -141,6 +144,6 @@ export async function captureFailureDom(
   if (!page || settings.mode === "off") return undefined;
   return within(
     captureDom(page, settings, resultDir, testFolder),
-    "a DOM snapshot",
+    "a DOM snapshot of the failed test",
   );
 }

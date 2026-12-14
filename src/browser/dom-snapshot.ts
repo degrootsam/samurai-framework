@@ -22,7 +22,15 @@ export interface DomSnapshotOptions {
   maxBytes?: number;
   /** Reads a stylesheet the page itself may not read (it is on another origin). @default over the network */
   readSheet?: (href: string, signal: AbortSignal) => Promise<string>;
+  /**
+   * Keeps a stylesheet of the page apart, already masked, and answers the address the snapshot links it with. Without
+   * it every style is written into the snapshot.
+   */
+  storeStyle?: (css: string) => Promise<string>;
 }
+
+/** The size from which a style is stored apart, when the caller stores styles */
+const STORED_STYLE_CHARS = 1024;
 
 /** A page as static HTML */
 export interface DomSnapshot {
@@ -41,19 +49,35 @@ async function fetchSheet(href: string, signal: AbortSignal): Promise<string> {
   return response.text();
 }
 
+const attributeText = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+const mediaAttribute = (media: string) =>
+  media && media !== "all" ? ` media="${attributeText(media)}"` : "";
+
 /** A `<style>` for CSS read outside the page: it must not end the element or start another one */
 function styleTag(css: string, media: string): string {
-  const attribute =
-    media && media !== "all"
-      ? ` media="${media.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`
-      : "";
-  return `<style${attribute}>${css.replace(/<\/(style)/gi, "<\\/$1")}</style>`;
+  return `<style${mediaAttribute(media)}>${css.replace(/<\/(style)/gi, "<\\/$1")}</style>`;
+}
+
+/** Where a style goes: in the snapshot, or stored apart and linked when the caller stores styles */
+async function placeStyle(
+  css: string,
+  media: string,
+  store: DomSnapshotOptions["storeStyle"],
+): Promise<string> {
+  const masked = maskText(css);
+  if (!store || masked.length < STORED_STYLE_CHARS)
+    return styleTag(masked, media);
+  const href = await store(masked);
+  return `<link rel="stylesheet" href="${attributeText(href)}"${mediaAttribute(media)}>`;
 }
 
 /** Puts the stylesheets of other origins in their places; one that cannot be read leaves nothing */
 async function withSheets(
   dom: PageDom & { html: string },
   read: NonNullable<DomSnapshotOptions["readSheet"]>,
+  store: DomSnapshotOptions["storeStyle"],
 ): Promise<string> {
   if (dom.sheets.length === 0) return dom.html;
   const signal = AbortSignal.timeout(SHEETS_MS);
@@ -61,7 +85,9 @@ async function withSheets(
     dom.sheets.map(async ({ href, media }) => {
       try {
         const css = await read(href, signal);
-        return css.length > SHEET_MAX_CHARS ? "" : styleTag(css, media);
+        return css.length > SHEET_MAX_CHARS
+          ? ""
+          : await placeStyle(css, media, store);
       } catch (err) {
         logger.debug("Could not read a stylesheet for the DOM snapshot", {
           href,
@@ -74,6 +100,22 @@ async function withSheets(
   return dom.html.replace(
     /<!--samurai-sheet:(\d+)-->/g,
     (_mark, index: string) => styles[Number(index)] ?? "",
+  );
+}
+
+/** Puts the styles the page answered apart in their places: stored and linked */
+async function withStyles(
+  html: string,
+  styles: PageDom["styles"],
+  store: NonNullable<DomSnapshotOptions["storeStyle"]>,
+): Promise<string> {
+  if (styles.length === 0) return html;
+  const tags = await Promise.all(
+    styles.map(({ css, media }) => placeStyle(css, media, store)),
+  );
+  return html.replace(
+    /<!--samurai-style:(\d+)-->/g,
+    (_mark, index: string) => tags[Number(index)] ?? "",
   );
 }
 
@@ -94,15 +136,19 @@ export async function takeDomSnapshot(
       imageChars: Math.floor(maxBytes / 2),
       imageMs: 800,
       missingCss: SNAPSHOT_BASE_CSS,
+      externalStyles: options.storeStyle ? STORED_STYLE_CHARS : 0,
     },
   );
   const { viewport, scroll } = dom;
   if (dom.html === undefined) return { tooLarge: true, viewport, scroll };
+  const { storeStyle } = options;
+  const sheets = await withSheets(
+    { ...dom, html: dom.html },
+    options.readSheet ?? fetchSheet,
+    storeStyle,
+  );
   const html = maskText(
-    await withSheets(
-      { ...dom, html: dom.html },
-      options.readSheet ?? fetchSheet,
-    ),
+    storeStyle ? await withStyles(sheets, dom.styles, storeStyle) : sheets,
   );
   if (Buffer.byteLength(html) > maxBytes)
     return { tooLarge: true, viewport, scroll };
