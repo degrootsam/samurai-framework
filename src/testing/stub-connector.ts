@@ -2,6 +2,7 @@ import type { BiDiConnector } from "../transport/bidi-connection.js";
 import { BiDiError } from "../transport/bidi-error.js";
 import type { ErrorCode } from "../types/bidi-protocols/error.js";
 import type { RemoteValue } from "../types/bidi-modules/script.js";
+import { SHADOW_LOCATE } from "../locator/shadow-search.js";
 
 /** `{ error }` rejects the command like a BiDi error reply (e.g. "no such node") */
 export type StubResponse =
@@ -57,6 +58,7 @@ interface StubCall {
  * Fake BiDiConnector for unit tests. Every `script.evaluate` and `script.callFunction` answers
  * with the next queued response; the last response repeats. `{ hang: true }` never answers.
  * `input.performActions`, `input.setFiles` and `browsingContext.navigate` resolve empty. Sent commands are recorded.
+ * The shadow-root search after a native locator (`SHADOW_LOCATE`) always answers empty and is not recorded.
  * `browsingContext.locateNodes` answers with as many nodes as the next queued count (see `nodeCounts`;
  * default: always one), capped by `maxNodeCount`, named `stub-node-<n>`.
  * `expressions` holds one entry per script call: the expression, or the function declaration
@@ -80,6 +82,17 @@ export function stubConnector(...responses: StubResponse[]) {
 
   const connector = {
     async send(method: string, params: any) {
+      // The search inside shadow roots that follows a native locator: a stub page has none, so nothing is found,
+      // and it takes no queued response and is not recorded
+      if (
+        method === "script.callFunction" &&
+        params.functionDeclaration === SHADOW_LOCATE
+      )
+        return {
+          type: "success",
+          result: { type: "array", value: [] },
+          realm: "stub",
+        };
       sent.push({ method, params });
       const failure = failures.get(method);
       if (failure) throw failure;

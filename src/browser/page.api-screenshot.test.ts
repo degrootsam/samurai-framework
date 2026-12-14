@@ -199,9 +199,11 @@ describe("Page API", () => {
         "script.callFunction": calls,
       });
       await page.locator("div").screenshot({ timeout: 1000 });
+      // The actionability probe, not the search inside shadow roots that css is followed by
       const probe = ws.sent.find(
         (m) =>
-          m.method === "script.callFunction" && (m.params as any).arguments,
+          m.method === "script.callFunction" &&
+          (m.params as any).arguments?.[1]?.type === "object",
       )!.params as any;
       assert.deepEqual(
         probe.arguments[1].value.find(([k]: [string]) => k === "scroll")[1],

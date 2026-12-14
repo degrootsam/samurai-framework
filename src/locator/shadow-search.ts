@@ -10,7 +10,7 @@ import { TEXT_LOCATE } from "./text-locator.js";
  * so this searches the open shadow roots in the start nodes (the document when there are none) the way the
  * framework's page-side searches do. Empty, and quick, on a page without web components.
  */
-const SHADOW_LOCATE = `(starts, kind, ...args) => {
+export const SHADOW_LOCATE = `(starts, kind, ...args) => {
   ${SHADOW_ROOTS_JS}
   const bases = starts.length > 0 ? starts : [document];
   const roots = [].concat(...bases.map(shadowRootsIn));

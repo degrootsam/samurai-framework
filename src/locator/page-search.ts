@@ -30,6 +30,7 @@ export const SHADOW_ROOTS_JS = `
   const shadowRootsIn = (node) => {
     const found = [];
     const walk = (root) => {
+      if (!root.querySelectorAll) return;
       for (const el of root.querySelectorAll("*")) {
         if (el.shadowRoot) { found.push(el.shadowRoot); walk(el.shadowRoot); }
       }
@@ -53,7 +54,7 @@ export const ROOTS_JS = `${SHADOW_ROOTS_JS}
  */
 export const DOCUMENT_ORDER_JS = `(a, b) => {
   if (a === b) return 0;
-  if (a.getRootNode() === b.getRootNode()) return a.compareDocumentPosition(b) & 4 ? -1 : 1;
+  if (!a.getRootNode || a.getRootNode() === b.getRootNode()) return a.compareDocumentPosition(b) & 4 ? -1 : 1;
   const path = (node) => { const list = []; for (let n = node; n; n = n.parentNode || n.host) list.unshift(n); return list; };
   const left = path(a), right = path(b);
   let i = 0;

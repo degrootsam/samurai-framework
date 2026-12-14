@@ -495,7 +495,10 @@ export default class Locator extends LocatorElementMethods {
     );
   }
 
-  /** The browsing context of the iframe this locator matches first, undefined when it matches none. Internal: for `frameLocator` */
+  /**
+   * The browsing context of the iframe this locator matches first, undefined when it matches none
+   * @internal for `frameLocator`
+   */
   public async frameContext(): Promise<BrowsingContext | undefined> {
     const el = await this.resolveOne();
     if (!el) return undefined;

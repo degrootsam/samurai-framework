@@ -168,7 +168,7 @@ export class ChainResolver {
         : shadowSearch(selector);
     if (!inShadow) return found;
     const deeper = await this.locateInPage(inShadow, startNodes, undefined);
-    if (deeper.length === 0) return found;
+    if (!Array.isArray(deeper) || deeper.length === 0) return found;
     const all = await this.inDocumentOrder(union(found, deeper));
     return max === undefined ? all : all.slice(0, max);
   }
