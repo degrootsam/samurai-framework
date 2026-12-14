@@ -108,6 +108,7 @@ export async function runOneTest(
       domSettings,
       resultDir,
       testFolder,
+      outcome.steps?.target(page, outcome.bodyStack),
     );
   };
 

@@ -140,6 +140,15 @@ export class StepSnapshots {
         });
       }
     }
+    // What the failing step found: the page as the last step before it left it
+    const before = [...this.entries]
+      .reverse()
+      .find(
+        ({ step }) =>
+          failedAt !== undefined && step !== undefined && step < failedAt,
+      );
+    if (before && failedAt !== undefined)
+      this.entries.push({ ...before, when: "before", step: failedAt });
     if (!this.holds) return this.entries;
     if (!failed) return [];
     try {

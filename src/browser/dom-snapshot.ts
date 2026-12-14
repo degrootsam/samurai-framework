@@ -1,8 +1,11 @@
 import { maskMarkup } from "../config/mask.js";
 import logger from "../logger/index.js";
+import type Locator from "../locator/locator.js";
 import {
   DOM_SNAPSHOT_SCRIPT,
   SNAPSHOT_BASE_CSS,
+  TARGET_KEY,
+  type DomTarget,
   type PageDom,
 } from "./dom-snapshot-script.js";
 import type Page from "./page.js";
@@ -27,6 +30,8 @@ export interface DomSnapshotOptions {
    * it every style is written into the snapshot.
    */
   storeStyle?: (css: string) => Promise<string>;
+  /** The element to mark (`data-samurai-target`) and answer the box of: when the locator matches exactly one */
+  target?: Locator;
 }
 
 /** The size from which a style is stored apart, when the caller stores styles */
@@ -41,6 +46,26 @@ export interface DomSnapshot {
   viewport: { width: number; height: number };
   /** How far the page was scrolled */
   scroll: { x: number; y: number };
+  /** The target, when it matched exactly one element */
+  target?: DomTarget;
+}
+
+/** Marks the one element `target` matches for the serializer; nothing when it matches none or several */
+async function markTarget(target: Locator | undefined): Promise<void> {
+  if (!target) return;
+  try {
+    await target.evaluateAll((elements: Element[], key: string) => {
+      const [element] = elements;
+      if (elements.length !== 1 || !element) return;
+      const view = element.ownerDocument.defaultView as unknown as Record<
+        symbol,
+        unknown
+      >;
+      view[Symbol.for(key)] = element;
+    }, TARGET_KEY);
+  } catch (err) {
+    logger.debug("Could not find the target for the DOM snapshot", { err });
+  }
 }
 
 async function fetchSheet(href: string, signal: AbortSignal): Promise<string> {
@@ -128,6 +153,7 @@ export async function takeDomSnapshot(
   options: DomSnapshotOptions = {},
 ): Promise<DomSnapshot> {
   const maxBytes = options.maxBytes ?? DOM_SNAPSHOT_MAX_BYTES;
+  await markTarget(options.target);
   const dom = await page.evaluate<PageDom, Record<string, unknown>>(
     DOM_SNAPSHOT_SCRIPT,
     {
@@ -152,5 +178,17 @@ export async function takeDomSnapshot(
   );
   if (Buffer.byteLength(html) > maxBytes)
     return { tooLarge: true, viewport, scroll };
-  return { html, viewport, scroll };
+  const { target } = dom;
+  const attribute = target?.attribute && {
+    name: target.attribute.name,
+    value: maskMarkup(target.attribute.value),
+  };
+  return {
+    html,
+    viewport,
+    scroll,
+    ...(target && {
+      target: { box: target.box, ...(attribute && { attribute }) },
+    }),
+  };
 }

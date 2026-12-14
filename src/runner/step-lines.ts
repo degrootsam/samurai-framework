@@ -85,6 +85,10 @@ export function watchStacks(
   };
 }
 
+/** Runs `work` as the runner's own use of the page, not the test's: no listener hears of it */
+export const untracked = <T>(work: () => Promise<T>): Promise<T> =>
+  inside.run(true, work);
+
 /** The lines of `file` in a call stack, innermost first */
 export function linesIn(stack: string, file: string): number[] {
   const lines: number[] = [];

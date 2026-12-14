@@ -238,6 +238,15 @@ What is in the file:
 - The styles, written out as `<style>`: the page's stylesheets, rules added by script and adopted stylesheets. A stylesheet on another origin is fetched once by the run; when that fails the page is shown without it.
 - Small images and canvases as data. An image that could not be kept is an empty box of the same size.
 - Where the page was scrolled to: open the file at `#samurai-scroll` to start there.
+- The document of an iframe on the page's own origin, written the same way, in the frame's `srcdoc` (up to three frames deep). A stylesheet of another origin inside a frame is left out.
+- The element the failing step acted on or waited for, when the step codec reads the step (a click, a fill, a check of an element, …) and its locator matches exactly one element: it carries `data-samurai-target`, and the entry has `target`, with the element's `box` in CSS pixels from the top left of the page (frames included) and the `attribute` that names it best (`data-testid`, `id`, `name` or `aria-label`, in that order):
+
+```json
+"target": {
+  "box": { "x": 412, "y": 588, "width": 120, "height": 32 },
+  "attribute": { "name": "data-testid", "value": "pay-now-button" }
+}
+```
 
 What is never in it:
 
@@ -245,7 +254,7 @@ What is never in it:
 - The value of a password field, of a one-time code or card field (`autocomplete`) and of a hidden input.
 - The values of your secrets: they are masked as everywhere in the report.
 - Cookies and storage.
-- The content of iframes: a frame is an empty box.
+- The content of an iframe of another origin, or of one still loading: it is an empty box.
 
 To leave more out, name the elements in the config; their text, values and images are replaced:
 
@@ -272,7 +281,7 @@ Two modes also take a snapshot after each step: when a use of the page (an actio
 ]
 ```
 
-The snapshots are saved as `result/dom/<browser>/<spec file>/<test name>/step-<nnn>.html.gz`, masked like the failure's. A step that never uses the page has none. The step a test failed at has no snapshot of its own: its page is the failure's snapshot. A stylesheet of 1 KB or more is stored once for the run in `result/dom/resources/<sha256>.css` and linked from the snapshot as `samurai-resource:<sha256>.css`, so a step snapshot opened on its own shows the page without those styles; the SAMURAI app puts them back. The failure's snapshot keeps every style in itself.
+The snapshots are saved as `result/dom/<browser>/<spec file>/<test name>/step-<nnn>.html.gz`, masked like the failure's. A step that never uses the page has none. The step a test failed at has no snapshot of its own: its page is the failure's snapshot, and an entry with `"when": "before"` names the page as that step found it (the same file as the last snapshot before it), so the two can be compared. A stylesheet of 1 KB or more is stored once for the run in `result/dom/resources/<sha256>.css` and linked from the snapshot as `samurai-resource:<sha256>.css`, so a step snapshot opened on its own shows the page without those styles; the SAMURAI app puts them back. The failure's snapshot keeps every style in itself.
 
 Each snapshot adds time to its step, more on a large page and in a loop that uses the page many times: measure it on your own application before you turn `each-step` on for a whole suite. The time a snapshot takes is not counted in the step's `duration`.
 

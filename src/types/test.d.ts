@@ -380,8 +380,11 @@ export interface TestFailureEvidence {
 
 /** A page of the test as static HTML: no scripts, secrets masked */
 export interface TestDomSnapshot {
-  /** When it was taken: as the test failed, or after a step (`domSnapshot: "retain-on-failure"` or `"each-step"`) */
-  when: "failure" | "after";
+  /**
+   * When it was taken: as the test failed, or after a step (`domSnapshot: "retain-on-failure"` or `"each-step"`).
+   * `"before"`: the page as the failing step found it, the same file as the last snapshot before that step
+   */
+  when: "failure" | "after" | "before";
   /** The step it shows, numbered as `stepResults` numbers them; absent when the failure is not at a step */
   step?: number;
   /** The gzipped HTML file, relative to the result folder; absent when the page was too large to keep */
@@ -392,6 +395,15 @@ export interface TestDomSnapshot {
   viewport: { width: number; height: number };
   /** How far the page was scrolled; the HTML holds an element `#samurai-scroll` at that place when it was */
   scroll: { x: number; y: number };
+  /**
+   * The element the failing step acted on or waited for, when its locator matched exactly one: marked
+   * `data-samurai-target` in the HTML. `box` is in CSS pixels from the top left of the document (frames included),
+   * `attribute` the one that names it best (`data-testid`, `id`, `name`, `aria-label`, …)
+   */
+  target?: {
+    box: { x: number; y: number; width: number; height: number };
+    attribute?: { name: string; value: string };
+  };
 }
 
 /** A step as the report keeps it: the step codec's reading, without the code of a step it does not read */

@@ -47,7 +47,7 @@ test("nothing that runs or loads is in the snapshot", OPTIONS, async () => {
     `<h1 onclick="steal()">Shop &amp; <b>pay</b></h1>
      <a id="js" href="  JavaScript:steal()">Bad</a> <a id="ok" href="/cart?a=1&b=2">Cart</a>
      <form action="javascript:steal()"><button formaction="/pay">Pay now</button></form>
-     <iframe src="https://example.com/frame" srcdoc="<p>inner</p>" width="200"></iframe>
+     <iframe src="https://example.com/frame" width="200"></iframe>
      <video src="https://example.com/v.mp4" poster="https://example.com/p.png" autoplay></video>
      <img id="set" srcset="https://example.com/a.png 2x" alt="Logo">
      <svg viewBox="0 0 10 10"><script>steal()</script><circle r="4"></circle></svg>
@@ -159,6 +159,86 @@ test(
     assert.match(html, /<input id="field" title="••••" value="••••">/);
     assert.doesNotMatch(html, /w0rd-9/);
     resetSecrets();
+  },
+);
+
+test(
+  "a same-origin frame keeps its document in srcdoc, written the same way; another frame stays a box",
+  OPTIONS,
+  async () => {
+    registerSecret("FRAME_KEY", "frame-s3cret-1");
+    await setContent(
+      page,
+      `<iframe id="same" width="300" height="100"></iframe><iframe id="other" src="https://example.com/x"></iframe>`,
+      `const doc = document.getElementById("same").contentDocument;
+       doc.open();
+       doc.write('<p onclick="steal()">inner &amp; <b>bold</b></p><input type="password" value="hunter2"><span>frame-s3cret-1</span><script>steal()</script>');
+       doc.close();`,
+    );
+    const html = await htmlOf();
+    const srcdoc =
+      /<iframe id="same" width="300" height="100" srcdoc="([^"]*)"><\/iframe>/.exec(
+        html,
+      )?.[1];
+    assert.ok(srcdoc, "the same-origin frame has a srcdoc");
+    const inner = srcdoc
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+    assert.match(inner, /<p>inner &amp; <b>bold<\/b><\/p>/);
+    assert.match(inner, /<input type="password" value="••••">/);
+    assert.match(inner, /<span>••••<\/span>/);
+    assert.doesNotMatch(inner, /steal|<script|onclick|hunter2|frame-s3cret/);
+    assert.match(html, /<iframe id="other"><\/iframe>/);
+    resetSecrets();
+  },
+);
+
+test(
+  "the target is marked, with its box on the page and the attribute that names it; frames included",
+  OPTIONS,
+  async () => {
+    await setContent(
+      page,
+      `<div style="height:120px"></div><button data-testid="pay-now" style="width:80px;height:30px">Pay now</button>
+       <button class="twin">A</button><button class="twin">B</button>
+       <iframe id="f" style="position:absolute;left:50px;top:300px;border:0" width="200" height="100"></iframe>`,
+      `const doc = document.getElementById("f").contentDocument;
+       doc.open(); doc.write('<body style="margin:0"><a id="inside" style="display:block;margin:10px;width:40px;height:20px">In</a></body>'); doc.close();`,
+    );
+    const pay = await takeDomSnapshot(page, {
+      target: page.getByTestId("pay-now"),
+    });
+    assert.match(
+      pay.html!,
+      /<button data-samurai-target="" data-testid="pay-now" style="[^"]*">Pay now<\/button>/,
+    );
+    assert.deepEqual(pay.target?.attribute, {
+      name: "data-testid",
+      value: "pay-now",
+    });
+    assert.equal(pay.target?.box.width, 80);
+    assert.equal(pay.target?.box.height, 30);
+    assert.ok(pay.target!.box.y >= 120);
+    // Several or none: no target
+    for (const target of [page.locator(".twin"), page.getByTestId("gone")]) {
+      const none = await takeDomSnapshot(page, { target });
+      assert.equal(none.target, undefined);
+      assert.doesNotMatch(none.html!, /data-samurai-target/);
+    }
+    const framed = await takeDomSnapshot(page, {
+      target: page.frameLocator("#f").locator("#inside"),
+    });
+    assert.deepEqual(framed.target?.attribute, { name: "id", value: "inside" });
+    assert.equal(Math.round(framed.target!.box.x), 60);
+    assert.equal(Math.round(framed.target!.box.y), 310);
+    assert.match(framed.html!, /data-samurai-target=&quot;&quot;/);
+    // Nothing is left in the page
+    assert.equal(
+      await page.evaluate("() => Object.getOwnPropertySymbols(window).length"),
+      0,
+    );
   },
 );
 

@@ -40,12 +40,20 @@ test("fails", async ({ page }) => {
   await expect(page.getByText("Gone")).toBeVisible({ timeout: 500 });
   await page.getByText("Ready").click();
 });
+test("mismatch", async ({ page }) => {
+  await page.setContent("<h1>Cart</h1><p data-testid='total'>9</p>");
+  await expect(page.getByTestId("total")).toHaveText("10");
+});
 `;
 
 interface Snapshot {
   when: string;
   step?: number;
   path?: string;
+  target?: {
+    box: { width: number; height: number };
+    attribute?: { name: string; value: string };
+  };
 }
 
 interface Entry {
@@ -69,6 +77,7 @@ async function run(mode?: DomSnapshotMode) {
       ...browserConfig(),
       srcDir: "./specs",
       timeout: 30000,
+      expect: { timeout: 500 },
       ...(mode && { domSnapshot: mode }),
     },
     dataDir: path.join(dir, "data"),
@@ -141,6 +150,19 @@ test(
       tests.fails?.domSnapshots?.map(({ when, step }) => ({ when, step })),
       [{ when: "failure", step: 2 }],
     );
+    // The failing step's element, marked: its locator is the step codec's
+    const [failure] = tests.mismatch?.domSnapshots ?? [];
+    assert.deepEqual(failure?.target?.attribute, {
+      name: "data-testid",
+      value: "total",
+    });
+    assert.ok(failure!.target!.box.width > 0);
+    assert.match(
+      html(dir, failure!.path!),
+      /<p data-samurai-target="" data-testid="total">9<\/p>/,
+    );
+    // The step that is code to the codec has no target
+    assert.equal(tests.fails?.domSnapshots?.[0]?.target, undefined);
     assert.equal(existsSync(path.join(dir, "result", "dom")), false);
   },
 );
@@ -179,11 +201,13 @@ test(
       html(dir, snapshots[1]!.path!),
       /<input id="pw" type="password" value="••••">/,
     );
-    // The failed test keeps its steps' snapshots and the failure's own
+    // The failed test keeps its steps' snapshots, the page as the failing step found it, and the failure's own
+    const fails = tests.fails?.domSnapshots ?? [];
     assert.deepEqual(
-      tests.fails?.domSnapshots?.map(({ when, step }) => `${when} ${step}`),
-      ["after 1", "failure 2"],
+      fails.map(({ when, step }) => `${when} ${step}`),
+      ["after 1", "before 2", "failure 2"],
     );
+    assert.equal(fails[1]!.path, fails[0]!.path);
   },
 );
 
@@ -195,7 +219,7 @@ test(
     assert.equal(tests.checkout?.domSnapshots, undefined);
     assert.deepEqual(
       tests.fails?.domSnapshots?.map(({ when, step }) => `${when} ${step}`),
-      ["after 1", "failure 2"],
+      ["after 1", "before 2", "failure 2"],
     );
     const kept = tests.fails!.domSnapshots![0]!.path!;
     assert.ok(existsSync(path.join(dir, "result", kept)));

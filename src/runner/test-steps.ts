@@ -5,7 +5,8 @@ import {
   type DomSnapshotSettings,
 } from "../config/dom-snapshot.js";
 import logger from "../logger/index.js";
-import type { PlannedStep } from "../steps/plan.js";
+import type Locator from "../locator/locator.js";
+import type { PlannedStep, StepPlan } from "../steps/plan.js";
 import type {
   TestDomSnapshot,
   TestFallbackEntry,
@@ -43,6 +44,7 @@ export class TestSteps {
   private settled = false;
 
   private constructor(
+    private readonly plan: StepPlan,
     private readonly tracker: StepTracker,
     private readonly settings: DomSnapshotSettings,
   ) {}
@@ -71,7 +73,7 @@ export class TestSteps {
             steps?.snapshots?.after(page?.(), step.number) ?? Promise.resolve(),
         }),
       });
-      steps = new TestSteps(tracker, settings);
+      steps = new TestSteps(plan, tracker, settings);
       return steps;
     } catch (err) {
       logger.debug("Could not read the steps of the test", { err });
@@ -86,9 +88,20 @@ export class TestSteps {
     return this.tracker.watch();
   }
 
-  /** The step the test is at, which a failure now is at */
-  public get current(): number | undefined {
-    return this.tracker.last?.number;
+  /**
+   * The element the step a failure with this stack is at acted on or waited for, as a locator of the page: when
+   * the step codec reads the step and it has one
+   */
+  public async target(
+    page: Page | undefined,
+    stack: string | undefined,
+  ): Promise<Locator | undefined> {
+    const number = this.failingStep(stack);
+    const planned =
+      number === undefined ? undefined : this.plan.steps[number - 1];
+    if (!page || !planned || !("locator" in planned.step)) return undefined;
+    const { locatorFromSpec } = await import("../steps/build.js");
+    return locatorFromSpec(page, planned.step.locator);
   }
 
   /** The step a failure with this stack is at */
