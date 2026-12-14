@@ -1,3 +1,20 @@
+## 0.24.6 (2026-12-14)
+
+### 🚀 Features
+
+- **framework:** the stepBrowsers capability and its guides
+- **framework:** the agent writes steps for some browsers
+- **framework:** report the steps a test skips in its browser
+- **framework:** steps limited to some browsers in the step codec
+
+### 🩹 Fixes
+
+- **framework:** keep store steps out of steps for some browsers
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.5 (2026-12-14)
 
 ### 🚀 Features
