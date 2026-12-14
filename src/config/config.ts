@@ -6,6 +6,7 @@ import { validateAiConfig } from "./ai-options.js";
 import { validateBrowserConfig } from "./browsers.js";
 import { validateEnvironmentUse, validateGroupUse } from "./group-use.js";
 import { validateUseConfig } from "./use-options.js";
+import { validateDomSnapshotConfig } from "./dom-snapshot.js";
 import { validateForbidOnlyConfig } from "./forbid-only.js";
 import { validateRetriesConfig } from "./retries.js";
 import { validateFullyParallelConfig } from "./fully-parallel.js";
@@ -52,6 +53,7 @@ export function validateConfig(config: SamuraiTestConfig): void {
   validateBrowserConfig(config);
   validateWorkersConfig(config);
   validateForbidOnlyConfig(config);
+  validateDomSnapshotConfig(config);
   validateRetriesConfig(config);
   validateFullyParallelConfig(config);
   validateUseConfig(config);

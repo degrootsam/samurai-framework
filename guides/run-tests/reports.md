@@ -69,6 +69,7 @@ The browser window is visible unless you pass `--headless`, set `use.headless` i
 - A failed test carries the error flat on its entry: `type` (`"error"`, `"assertion"` or `"timeout"`), `message`, `stack`, and for assertions `expected` and `actual`.
 - A failing [hook](/framework/write-tests/fixtures/#hooks) fails the test it belongs to, with `<hook> hook failed: <message>` as the message (`beforeEach hook failed: …`, `afterEach hook failed: …`, `beforeAll hook failed: …`). The `type` is the one of what the hook threw, or `"error"` for a hook that ran out of time.
 - With `SAMURAI_FAILURE_EVIDENCE=1` in the environment (or `=text`, without the pictures), a failed test has `evidence: { "page", "screenshot" }`: files in `result/failures/` with the page as text (secrets masked) and as a picture, from the moment it failed. `samurai mcp` turns it on.
+- A failed test has `domSnapshots: [{ "when": "failure", "path", "viewport", "scroll" }]`: its page as static HTML from the moment it failed, unless `domSnapshot` is `"off"`. See [DOM snapshots](#dom-snapshots).
 - A test with a step whose locator matched nothing, so that one of its fallbacks (`withFallbacks`) found the element, has `fallbacks: [{ "step", "from", "to", "single" }]`: the step's number, the locator that is out of date, the fallback that worked, and whether it matched exactly one element. The test itself passes.
 - A test with steps limited to other browsers (`if (browserName === "chrome") { … }`, written by the [step codec](/framework/reference/embedding/#steps)) has `skippedSteps: [{ "step", "browsers" }]`: each step's number and the browsers it runs in. They did not run in the result's `browser`. A test without such steps has no `skippedSteps` field.
 - A test that called `page.screenshot({ name })` has `screenshots: [{ "name": "after-sign-in", "path": "screenshots/firefox/login/Login-signs-in/after-sign-in.png" }]`. `path` is relative to the `result/` folder and uses `/`. See [Screenshots](#screenshots).
@@ -186,6 +187,48 @@ A run reports what happens as events (`--json` prints them, `onEvent` receives t
 
 The screenshots of a test that is run again: the first attempt's are in the folder above, those of attempt n (`retry: n`) in `.../<test name>/retry-<n>/`, so no attempt overwrites another. The result lists the last attempt's.
 
+## DOM snapshots
+
+When a test fails, the run keeps its page as a DOM snapshot: one HTML file that shows what the page looked like, without running or loading anything. It is saved as `result/failures/<browser>/<spec file>/<test name>/page.html.gz` (gzip) and listed in the test's result:
+
+```json
+"domSnapshots": [
+  {
+    "when": "failure",
+    "path": "failures/firefox/checkout.spec/Pays-by-card/page.html.gz",
+    "viewport": { "width": 1280, "height": 720 },
+    "scroll": { "x": 0, "y": 480 }
+  }
+]
+```
+
+What is in the file:
+
+- The elements as they were, open shadow roots included, with form fields in the state they had (typed text, ticked boxes, the chosen option).
+- The styles, written out as `<style>`: the page's stylesheets, rules added by script and adopted stylesheets. A stylesheet on another origin is fetched once by the run; when that fails the page is shown without it.
+- Small images and canvases as data. An image that could not be kept is an empty box of the same size.
+- Where the page was scrolled to: open the file at `#samurai-scroll` to start there.
+
+What is never in it:
+
+- Scripts, event handlers and `javascript:` addresses, so the file cannot run anything.
+- The value of a password field, of a one-time code or card field (`autocomplete`) and of a hidden input.
+- The values of your secrets: they are masked as everywhere in the report.
+- Cookies and storage.
+- The content of iframes: a frame is an empty box.
+
+To leave more out, name the elements in the config; their text, values and images are replaced:
+
+```typescript
+export default defineConfig({
+  domSnapshot: { mask: [".iban", "[data-private]"] },
+});
+```
+
+`domSnapshot: "off"` (or `SAMURAI_DOM_SNAPSHOT=off` for one run) keeps none. A page larger than 5 MB is not kept: its entry has `"tooLarge": true` and no `path`. Taking the snapshot takes at most 3 seconds and never changes the test's result.
+
+The file holds what the page showed, so treat it like a screenshot: it can contain personal data that was on the page.
+
 ## Logs and artefacts
 
 | Path                            | Content                                                                     |
@@ -193,6 +236,7 @@ The screenshots of a test that is run again: the first attempt's are in the fold
 | `result/report.json`            | The report above                                                            |
 | `result/downloads/`             | Files downloaded during tests (`downloadsDir`)                              |
 | `result/screenshots/<browser>/` | Screenshots taken with `page.screenshot({ name })`, in a folder per browser |
+| `result/failures/<browser>/`    | The DOM snapshot of each failed test (`page.html.gz`), in a folder per test |
 | `logs/combined.log`             | Framework log, all levels                                                   |
 | `logs/error.log`                | Framework errors                                                            |
 

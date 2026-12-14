@@ -1,13 +1,10 @@
+import { SECRET_JS } from "../browser/secret-field.js";
 import { ACCESSIBLE_NAME_JS } from "../locator/accessible-name.js";
 import { CANDIDATES_JS } from "../recorder/candidates.js";
 
 /** Name of the page-global that holds the references of the latest snapshot */
 const STORE_KEY = "samurai.agent.refs";
 
-/**
- * Page-side: `isSecret(el, selectors)` is true for a field whose value must never leave the page: a password
- * input, a one-time code or card field (by `autocomplete`), or an element matching one of the caller's selectors.
- */
 const DEEP_JS = String.raw`
   const activeOf = () => {
     let el = document.activeElement;
@@ -45,16 +42,6 @@ const DEEP_JS = String.raw`
       return assigned.length > 0 ? assigned : Array.from(el.children);
     }
     return Array.from(el.children);
-  };`;
-
-const SECRET_JS = String.raw`
-  const isSecret = (el, selectors) => {
-    if (el.localName === "input" && (el.getAttribute("type") || "").toLowerCase() === "password") return true;
-    if (/password|one-time-code|cc-/i.test(el.getAttribute("autocomplete") || "")) return true;
-    for (const selector of selectors) {
-      try { if (el.matches(selector)) return true; } catch (error) { /* a bad selector hides nothing */ }
-    }
-    return false;
   };`;
 
 /**

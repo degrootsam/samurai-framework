@@ -36,16 +36,17 @@ export default defineConfig({
 
 <!-- options -->
 
-| Option           | Default                         | Meaning                                                                                                                                                          |
-| ---------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browsers`       | `["firefox"]`                   | Browsers every test runs in, one after the other: `firefox`, `chrome` or both; a group can name its own. See [Browsers](/framework/run-tests/browsers/).         |
-| `workers`        | half the CPUs                   | Tests that run at the same time, each in its own worker process: a number from 1 or a share like `"50%"`. See [Workers](/framework/run-tests/parallel/#workers). |
-| `retries`        | `0`                             | Times a failing test is run again, each with a fresh browser. See [Retries](/framework/run-tests/parallel/#retries).                                             |
-| `fullyParallel`  | not set                         | Whether the tests of one file may run on different workers. See [Fully parallel](/framework/run-tests/parallel/#fully-parallel).                                 |
-| `forbidOnly`     | true when CI is set, else false | Stop a run that contains `test.only`. See [forbidOnly](/framework/run-tests/ci/#forbidonly).                                                                     |
-| `timeout`        | `30000`                         | Time (ms) one test may take.                                                                                                                                     |
-| `expect.timeout` | `5000`                          | Time (ms) assertions, actions (`click`, `fill`, `focus`) and `waitFor` keep retrying.                                                                            |
-| `groups`         | none                            | Named sets of tests, selected with `--group <name>` or the `group` option, each with its own `browsers` and `use`. See [Groups](#groups).                        |
+| Option           | Default                         | Meaning                                                                                                                                                                          |
+| ---------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browsers`       | `["firefox"]`                   | Browsers every test runs in, one after the other: `firefox`, `chrome` or both; a group can name its own. See [Browsers](/framework/run-tests/browsers/).                         |
+| `workers`        | half the CPUs                   | Tests that run at the same time, each in its own worker process: a number from 1 or a share like `"50%"`. See [Workers](/framework/run-tests/parallel/#workers).                 |
+| `retries`        | `0`                             | Times a failing test is run again, each with a fresh browser. See [Retries](/framework/run-tests/parallel/#retries).                                                             |
+| `fullyParallel`  | not set                         | Whether the tests of one file may run on different workers. See [Fully parallel](/framework/run-tests/parallel/#fully-parallel).                                                 |
+| `forbidOnly`     | true when CI is set, else false | Stop a run that contains `test.only`. See [forbidOnly](/framework/run-tests/ci/#forbidonly).                                                                                     |
+| `domSnapshot`    | `"on-failure"`                  | Keep the page of a failed test as a DOM snapshot, or not (`"off"`). `{ mask: [".iban"] }` leaves elements out. See [DOM snapshots](/framework/run-tests/reports/#dom-snapshots). |
+| `timeout`        | `30000`                         | Time (ms) one test may take.                                                                                                                                                     |
+| `expect.timeout` | `5000`                          | Time (ms) assertions, actions (`click`, `fill`, `focus`) and `waitFor` keep retrying.                                                                                            |
+| `groups`         | none                            | Named sets of tests, selected with `--group <name>` or the `group` option, each with its own `browsers` and `use`. See [Groups](#groups).                                        |
 
 ### Environments and servers
 
@@ -264,6 +265,8 @@ npx samurai run --env staging --timeout 60000 --expect-timeout 10000
 | `--expect-timeout <ms>` | Retry time for actions and assertions |                       |
 | `--workers <n\|n%>`     | Tests that run at the same time       | `SAMURAI_WORKERS=<n>` |
 | `--retries <n>`         | Times a failing test is run again     | `SAMURAI_RETRIES=<n>` |
+
+`SAMURAI_DOM_SNAPSHOT=off` (or `=on-failure`) wins over the config's `domSnapshot` for one run; it has no flag.
 
 Unknown flags are an error, and the millisecond flags must be whole numbers. Every flag of the command (`--file`, `--grep`, `--group`, `--headless`, `--port`, `--json`, …) is in [Command line](/framework/reference/cli/).
 

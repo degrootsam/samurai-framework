@@ -10,6 +10,7 @@ import type { SupportedBrowser } from "../types/browser.js";
 import type {
   RegisteredTestCase,
   TestError,
+  TestDomSnapshot,
   TestFailureEvidence,
   TestFallbackEntry,
   TestSkippedStepEntry,
@@ -27,7 +28,12 @@ import type { TestEndExtras, TestSink } from "./reporter.js";
 import { beginFallbackLog, endFallbackLog } from "../locator/fallback-log.js";
 import { fallbackEntries } from "./test-fallbacks.js";
 import { skippedSteps } from "./skipped-steps.js";
-import { captureFailure, keepsEvidence } from "./failure-evidence.js";
+import {
+  captureFailure,
+  captureFailureDom,
+  keepsEvidence,
+  readDomSnapshotSettings,
+} from "./failure-evidence.js";
 import { runOutput } from "./output.js";
 import { reportsLines, watchLines } from "./step-lines.js";
 import { testDirOf } from "./test-dir.js";
@@ -64,6 +70,8 @@ class TestOutcome {
   public io: () => TestEndExtras = () => ({});
   /** What the page looked like when the test failed, when the run keeps that */
   public failure: TestFailureEvidence | undefined;
+  /** The page as a DOM snapshot when the test failed, unless the run keeps none */
+  public dom: TestDomSnapshot | undefined;
   /** The steps whose locator needed a fallback */
   public fallbacks: TestFallbackEntry[] | undefined;
   /** The steps the spec limits to other browsers */
@@ -105,6 +113,7 @@ class TestOutcome {
       ...logs,
       screenshots: this.evidence?.screenshots,
       evidence: this.failure,
+      ...(this.dom && { domSnapshots: [this.dom] }),
       ...(this.fallbacks && { fallbacks: this.fallbacks }),
       ...(this.skippedSteps && { skippedSteps: this.skippedSteps }),
       ...this.info?.reportExtras(),
@@ -163,8 +172,15 @@ export async function runOneTest(
   let browserGone: () => void = () => {};
   let testFolder = "";
   let unwatch: (() => void) | undefined;
+  const domSettings = await readDomSnapshotSettings();
   const keepFailure = async () => {
     outcome.failure = await captureFailure(page, resultDir, testFolder);
+    outcome.dom = await captureFailureDom(
+      page,
+      domSettings,
+      resultDir,
+      testFolder,
+    );
   };
 
   let testTimeout: TestTimeout | undefined;
@@ -180,7 +196,8 @@ export async function runOneTest(
         timeoutController.abort(new Error("Test timed out"));
         resolve();
       };
-      if (keepsEvidence()) void keepFailure().then(end);
+      if (keepsEvidence() || domSettings.mode !== "off")
+        void keepFailure().then(end);
       else end();
     });
     testTimeout.start();

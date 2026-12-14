@@ -113,6 +113,9 @@ export interface SamuraiEnvironment {
   use?: GroupUse & FixtureUse;
 }
 
+/** When a run keeps a DOM snapshot: never, or of a test that failed */
+export type DomSnapshotMode = "off" | "on-failure";
+
 export interface SamuraiTestConfig {
   /**
    * directory containing all the test files
@@ -152,6 +155,13 @@ export interface SamuraiTestConfig {
    * @default true when the `CI` environment variable is set, else false
    */
   forbidOnly?: boolean;
+  /**
+   * Whether a failed test keeps a DOM snapshot: its page as static HTML (no scripts, secrets masked), saved in the
+   * result folder and listed in the report as `domSnapshots`. `"off"` keeps none. The object form also takes
+   * `mask`: CSS selectors of elements whose text and values are left out. `SAMURAI_DOM_SNAPSHOT` wins over the mode.
+   * @default "on-failure"
+   */
+  domSnapshot?: DomSnapshotMode | { mode?: DomSnapshotMode; mask?: string[] };
   /**
    * Browser binaries to launch instead of the builds SAMURAI downloads, relative to the project.
    * `SAMURAI_FIREFOX_PATH` / `SAMURAI_CHROME_PATH` win over these.

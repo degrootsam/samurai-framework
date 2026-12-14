@@ -323,6 +323,8 @@ interface TestResultFailed extends TestResultIdentity, TestError, TestRetries {
   skippedSteps?: TestSkippedStepEntry[];
   /** What the page looked like; absent unless the run keeps it */
   evidence?: TestFailureEvidence;
+  /** The DOM snapshots of the test; absent when it passed or the run keeps none (`domSnapshot: "off"`) */
+  domSnapshots?: TestDomSnapshot[];
   logs?: TestLogEntry[];
   logsDropped?: number;
   /** Named screenshots the test saved, relative to the result folder */
@@ -367,6 +369,20 @@ export interface TestFailureEvidence {
   page: string;
   /** A picture of it; absent when the page shows a secret's value */
   screenshot?: string;
+}
+
+/** A page of the test as static HTML: no scripts, secrets masked */
+export interface TestDomSnapshot {
+  /** When it was taken: as the test failed */
+  when: "failure";
+  /** The gzipped HTML file, relative to the result folder; absent when the page was too large to keep */
+  path?: string;
+  /** The page was larger than a snapshot may be (5 MB), so none was kept */
+  tooLarge?: true;
+  /** The size of the window the page was in */
+  viewport: { width: number; height: number };
+  /** How far the page was scrolled; the HTML holds an element `#samurai-scroll` at that place when it was */
+  scroll: { x: number; y: number };
 }
 
 /** What a result says about the retries of its test; absent when it passed or failed on the first attempt */

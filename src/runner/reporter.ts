@@ -10,6 +10,7 @@ import type {
   PartialTestResult,
   RegisteredTestCase,
   TestError,
+  TestDomSnapshot,
   TestFailureEvidence,
   TestFallbackEntry,
   TestSkippedStepEntry,
@@ -121,6 +122,8 @@ export interface TestEndExtras extends TestRetries {
   screenshots?: { name: string; path: string }[];
   /** What the page of a failed test looked like, when the run keeps it */
   evidence?: TestFailureEvidence;
+  /** The DOM snapshots of a failed test, when the run keeps them */
+  domSnapshots?: TestDomSnapshot[];
   /** The steps whose locator no longer matches: a fallback found their element */
   fallbacks?: TestFallbackEntry[];
   /** The steps the spec limits to other browsers */
@@ -351,6 +354,10 @@ export default class TestReporter implements TestSink {
         ...(extras?.fallbacks && { fallbacks: extras.fallbacks }),
         ...(extras?.skippedSteps && { skippedSteps: extras.skippedSteps }),
         ...(error && extras?.evidence && { evidence: extras.evidence }),
+        ...(error &&
+          extras?.domSnapshots?.length && {
+            domSnapshots: extras.domSnapshots,
+          }),
         ...(extras?.inputs && { inputs: extras.inputs }),
         ...(extras?.outputs && { outputs: extras.outputs }),
         ...(extras?.attachments && { attachments: extras.attachments }),
