@@ -9,6 +9,8 @@ import type {
 } from "./types.js";
 
 const DEFAULT_FPS = 4;
+/** While the person drives, the page is looked at this often a second: they wait for what they did */
+const DRIVING_FPS = 10;
 const DEFAULT_QUALITY = 60;
 /** How often the page is looked at while nothing happens */
 const IDLE_MS = 500;
@@ -61,6 +63,7 @@ export interface LiveSink {
  */
 export class LiveView implements LiveHooks {
   private readonly interval: number;
+  private readonly drivingInterval = Math.round(1000 / DRIVING_FPS);
   private readonly quality: number;
   private busyUntil = Date.now() + BUSY_MS;
   private stopped = false;
@@ -70,7 +73,7 @@ export class LiveView implements LiveHooks {
   private last = { sig: "", url: "", title: "", data: "", at: 0 };
 
   constructor(
-    private readonly page: Page,
+    private page: Page,
     private readonly sink: LiveSink,
     options: LiveViewOptions = {},
   ) {
@@ -94,6 +97,19 @@ export class LiveView implements LiveHooks {
     const wait = this.interval - (Date.now() - this.last.at);
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     await this.tick().catch(() => undefined);
+  }
+
+  /** Looks at `page` from now on (the person's newest tab); its address is sent with the next frame */
+  public follow(page: Page): void {
+    if (page === this.page) return;
+    this.page = page;
+    this.last = { sig: "", url: "", title: "", data: "", at: 0 };
+    this.touch();
+  }
+
+  /** The time between two looks now: shorter while the person drives */
+  private gap(): number {
+    return this.sink.person() ? this.drivingInterval : this.interval;
   }
 
   public touch(): void {
@@ -146,9 +162,9 @@ export class LiveView implements LiveHooks {
       const busy = this.sink.person() || Date.now() < this.busyUntil;
       const since = Date.now() - this.last.at;
       // Busy: as often as the cap allows. Idle: now and then, to notice a change
-      await this.sleep(busy ? Math.max(0, this.interval - since) : IDLE_MS);
+      await this.sleep(busy ? Math.max(0, this.gap() - since) : IDLE_MS);
       if (this.stopped) break;
-      if (Date.now() - this.last.at < this.interval) continue;
+      if (Date.now() - this.last.at < this.gap()) continue;
       await this.tick().catch(() => undefined);
     }
   }

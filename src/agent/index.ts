@@ -57,6 +57,8 @@ export type {
   LiveFrameEvent,
   LiveViewOptions,
   NarrationEvent,
+  PersonButton,
+  PersonInput,
   PlanStepEvent,
   PermissionsChange,
   PermissionsQuestion,

@@ -187,3 +187,38 @@ test("frames are not kept in the log: a slow reader sees the newest one only", a
     ["ended"],
   );
 });
+
+test("follow looks at the new page and sends its address", async () => {
+  const first = fakePage({ changing: false });
+  const second = fakePage({ changing: false });
+  (second.page as unknown as { evaluate: () => Promise<unknown> }).evaluate =
+    async () => ({
+      url: "http://pop.test/",
+      title: "Pop",
+      width: 100,
+      height: 50,
+      dpr: 1,
+      sig: "pop",
+    });
+  const s = sink();
+  const view = new LiveView(first.page, s.out);
+  view.start();
+  await wait(300);
+  view.follow(second.page);
+  await wait(400);
+  await view.stop();
+  const urls = s.events.flatMap((e) => (e.type === "url" ? [e.url] : []));
+  assert.deepEqual(urls, ["http://x.test/", "http://pop.test/"]);
+  assert.ok(second.shots.length >= 1);
+});
+
+test("while the person drives, frames come up to 10 a second", async () => {
+  const { page } = fakePage({ changing: true });
+  const s = sink();
+  s.setPerson(true);
+  const view = new LiveView(page, s.out, { maxFps: 2 });
+  view.start();
+  await wait(1050);
+  await view.stop();
+  assert.ok(s.frames.length >= 6, `${s.frames.length}`);
+});
