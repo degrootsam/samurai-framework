@@ -76,13 +76,20 @@ export class StepSnapshots {
     return `${RESOURCE_SCHEME}${name}`;
   }
 
+  /** Keeps `entry` as the step's snapshot: a later one of the same step replaces it */
+  private keep(entry: TestDomSnapshot): void {
+    const at = this.entries.findIndex(({ step }) => step === entry.step);
+    if (at >= 0) this.entries.splice(at, 1);
+    this.entries.push(entry);
+  }
+
   private async take(page: Page, step: number): Promise<void> {
     const { html, viewport, scroll } = await takeDomSnapshot(page, {
       mask: this.settings.mask,
       storeStyle: (css) => this.storeStyle(css),
     });
     if (html === undefined) {
-      this.entries.push({
+      this.keep({
         when: "after",
         step,
         tooLarge: true,
@@ -99,7 +106,7 @@ export class StepSnapshots {
         path.join(this.resultDir, ...relative.split("/")),
         zipped,
       );
-    this.entries.push({
+    this.keep({
       when: "after",
       step,
       path: relative,
@@ -108,14 +115,31 @@ export class StepSnapshots {
     });
   }
 
-  /** Takes the snapshot of the page as `step` left it */
+  /** Takes the snapshot of the page as a use of it at `step` left it; the step's last one is the one kept */
   public async after(page: Page | undefined, step: number): Promise<void> {
     if (!page) return;
     await within(this.take(page, step), "a step's DOM snapshot");
   }
 
-  /** The snapshots the test keeps, written now when they were held: none of a test that passed with `retain-on-failure` */
-  public async finish(failed: boolean): Promise<TestDomSnapshot[]> {
+  /**
+   * The snapshots the test keeps, written now when they were held: none of a test that passed with
+   * `retain-on-failure`, and none of the step it failed at
+   */
+  public async finish(
+    failed: boolean,
+    failedAt?: number,
+  ): Promise<TestDomSnapshot[]> {
+    // The failing step's page is the failure's snapshot: one taken during the step is not what it left
+    const dropped = this.entries.find(({ step }) => step === failedAt);
+    if (dropped) {
+      this.entries.splice(this.entries.indexOf(dropped), 1);
+      if (dropped.path) {
+        this.held.delete(dropped.path);
+        await rm(path.join(this.resultDir, ...dropped.path.split("/")), {
+          force: true,
+        });
+      }
+    }
     if (!this.holds) return this.entries;
     if (!failed) return [];
     try {

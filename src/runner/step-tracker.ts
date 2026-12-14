@@ -32,8 +32,8 @@ export interface StepsEnd {
 export interface StepTrackerHooks {
   /** The test got to a step */
   onEnter?: (step: PlannedStep) => void;
-  /** The test left `step`: called before the next use of the page, which waits for it */
-  afterStep?: (step: PlannedStep) => Promise<void>;
+  /** A use of the page at `step` finished: the test goes on once the promise is done */
+  afterUse?: (step: PlannedStep) => Promise<void>;
 }
 
 /** The step of `plan` a call stack is at: its outermost line in the test body, inside groups the line within the group */
@@ -70,8 +70,8 @@ export class StepTracker {
   private current: number | undefined;
   private readonly started = new Map<number, number>();
   private readonly ended = new Map<number, number>();
-  private due: number | undefined;
-  private capturing = false;
+  /** The time `afterUse` took at each step, which is not the step's own */
+  private readonly spent = new Map<number, number>();
 
   constructor(
     private readonly plan: StepPlan,
@@ -83,7 +83,7 @@ export class StepTracker {
   public watch(): () => void {
     return watchStacks(
       (stack) => this.onStack(stack),
-      this.hooks.afterStep ? () => this.gate() : undefined,
+      this.hooks.afterUse ? () => this.afterUse() : undefined,
     );
   }
 
@@ -93,32 +93,27 @@ export class StepTracker {
   }
 
   private onStack(stack: string): void {
-    if (this.capturing) return;
     const index = stepAt(this.plan, linesIn(stack, this.file));
     if (index === undefined || index === this.current) return;
     const now = Date.now();
-    if (this.current !== undefined) {
-      this.ended.set(this.current, now);
-      this.due = this.current;
-    }
+    if (this.current !== undefined) this.ended.set(this.current, now);
     this.current = index;
     if (!this.started.has(index)) this.started.set(index, now);
     this.hooks.onEnter?.(this.plan.steps[index]!);
   }
 
-  private gate(): Promise<void> | undefined {
-    if (this.due === undefined || this.capturing || !this.hooks.afterStep)
-      return undefined;
-    const step = this.plan.steps[this.due]!;
-    this.due = undefined;
-    this.capturing = true;
-    const entered = this.current;
-    return this.hooks.afterStep(step).finally(() => {
-      this.capturing = false;
-      // The time a capture takes is not the step's: the step it waited in starts when it is done
-      if (entered !== undefined && entered === this.current)
-        this.started.set(entered, Date.now());
-    });
+  private afterUse(): Promise<void> | undefined {
+    const index = this.current;
+    if (index === undefined || !this.hooks.afterUse) return undefined;
+    const began = Date.now();
+    return this.hooks
+      .afterUse(this.plan.steps[index]!)
+      .finally(() =>
+        this.spent.set(
+          index,
+          (this.spent.get(index) ?? 0) + Date.now() - began,
+        ),
+      );
   }
 
   /** The last step the test got to, when it reached one */
@@ -170,7 +165,7 @@ export class StepTracker {
           stop !== undefined &&
           status !== "skipped" && {
             startedAt: start,
-            duration: Math.max(0, stop - start),
+            duration: Math.max(0, stop - start - (this.spent.get(index) ?? 0)),
           }),
         ...(status === "skipped" && browsers && { browsers }),
         ...(status === "healed" && healed && { healed }),

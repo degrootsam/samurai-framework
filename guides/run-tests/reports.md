@@ -259,7 +259,7 @@ export default defineConfig({
 
 ### A snapshot after every step
 
-Two modes also take a snapshot after each step, when the step is done and before the next one uses the page:
+Two modes also take a snapshot after each step: when a use of the page (an action, a check, a navigation) has finished, before the test goes on. A step that uses the page more than once keeps the last one.
 
 - `domSnapshot: "retain-on-failure"` holds them while the test runs and keeps them only when it fails. A test that passes leaves nothing.
 - `domSnapshot: "each-step"` keeps them for every test.
@@ -272,9 +272,9 @@ Two modes also take a snapshot after each step, when the step is done and before
 ]
 ```
 
-The snapshots are saved as `result/dom/<browser>/<spec file>/<test name>/step-<nnn>.html.gz`, masked like the failure's. A step that never uses the page has none. The failing step's page is the failure's own snapshot. A stylesheet of 1 KB or more is stored once for the run in `result/dom/resources/<sha256>.css` and linked from the snapshot as `samurai-resource:<sha256>.css`, so a step snapshot opened on its own shows the page without those styles; the SAMURAI app puts them back. The failure's snapshot keeps every style in itself.
+The snapshots are saved as `result/dom/<browser>/<spec file>/<test name>/step-<nnn>.html.gz`, masked like the failure's. A step that never uses the page has none. The step a test failed at has no snapshot of its own: its page is the failure's snapshot. A stylesheet of 1 KB or more is stored once for the run in `result/dom/resources/<sha256>.css` and linked from the snapshot as `samurai-resource:<sha256>.css`, so a step snapshot opened on its own shows the page without those styles; the SAMURAI app puts them back. The failure's snapshot keeps every style in itself.
 
-Each snapshot adds time to its step's test, more on a large page: measure it on your own application before you turn `each-step` on for a whole suite.
+Each snapshot adds time to its step, more on a large page and in a loop that uses the page many times: measure it on your own application before you turn `each-step` on for a whole suite. The time a snapshot takes is not counted in the step's `duration`.
 
 The file holds what the page showed, so treat it like a screenshot: it can contain personal data that was on the page.
 

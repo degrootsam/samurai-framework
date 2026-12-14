@@ -67,7 +67,7 @@ export class TestSteps {
       const tracker = new StepTracker(plan, test.file, {
         onEnter: (step) => onStep?.(step.number, plan.steps.length),
         ...(snapshotsSteps(settings.mode) && {
-          afterStep: (step: PlannedStep) =>
+          afterUse: (step: PlannedStep) =>
             steps?.snapshots?.after(page?.(), step.number) ?? Promise.resolve(),
         }),
       });
@@ -98,16 +98,14 @@ export class TestSteps {
   }
 
   /**
-   * The test ended: the snapshot of the step it ended on, after a pass, then the snapshots it keeps, written now
-   * when the run holds them until a failure (`retain-on-failure`)
+   * The test ended: the snapshots it keeps, written now when the run holds them until a failure (`retain-on-failure`).
+   * The step it failed at has the failure's own snapshot instead of one after it
    */
-  public async settle(failed: boolean, page: Page | undefined): Promise<void> {
+  public async settle(failed: boolean, failedAt?: number): Promise<void> {
     if (this.settled || !this.snapshots) return;
     this.settled = true;
     this.tracker.end();
-    const last = this.tracker.last;
-    if (!failed && last) await this.snapshots.after(page, last.number);
-    this.kept = await this.snapshots.finish(failed);
+    this.kept = await this.snapshots.finish(failed, failedAt);
   }
 
   /** What the report lists about the steps */

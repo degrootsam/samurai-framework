@@ -87,6 +87,13 @@ class TestOutcome {
   public bodyStack: string | undefined;
   public page: () => Page | undefined = () => undefined;
 
+  /** The step the body failed at, when it failed at one */
+  public failedAt(): number | undefined {
+    return this.bodyFailed
+      ? this.steps?.failingStep(this.bodyStack)
+      : undefined;
+  }
+
   constructor(
     private readonly reporter: TestSink,
     private readonly test: RegisteredTestCase,
@@ -110,7 +117,7 @@ class TestOutcome {
   /** The test body ended by itself: a test expected to fail is passed by a failure and failed by a pass */
   public async conclude(error?: TestError, logs?: Logs): Promise<void> {
     const judged = judgeExpectation(this.info, error);
-    await this.steps?.settle(judged !== undefined, this.page());
+    await this.steps?.settle(judged !== undefined, this.failedAt());
     this.finish(judged, logs);
   }
 
@@ -221,7 +228,7 @@ export async function runOneTest(
       };
       outcome.bodyFailed = true;
       void keepFailure()
-        .then(() => outcome.steps?.settle(true, page))
+        .then(() => outcome.steps?.settle(true, outcome.failedAt()))
         .then(end);
     });
     testTimeout.start();
