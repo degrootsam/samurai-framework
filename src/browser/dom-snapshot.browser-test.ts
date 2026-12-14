@@ -142,6 +142,26 @@ test(
   },
 );
 
+test(
+  "a secret the HTML has to escape is masked too, in text and in attributes",
+  OPTIONS,
+  async () => {
+    registerSecret("ODD", 'p<a>s"s&w0rd-9');
+    await setContent(
+      page,
+      `<p id="odd"></p><input id="field">`,
+      `document.getElementById("odd").textContent = 'p<a>s"s&w0rd-9';
+       document.getElementById("field").value = 'p<a>s"s&w0rd-9';
+       document.getElementById("field").title = 'p<a>s"s&w0rd-9';`,
+    );
+    const html = await htmlOf();
+    assert.match(html, /<p id="odd">••••<\/p>/);
+    assert.match(html, /<input id="field" title="••••" value="••••">/);
+    assert.doesNotMatch(html, /w0rd-9/);
+    resetSecrets();
+  },
+);
+
 test("an open shadow root becomes a declarative one", OPTIONS, async () => {
   await setContent(
     page,

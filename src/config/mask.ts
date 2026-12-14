@@ -7,6 +7,8 @@ const SHORT_LENGTH = 4;
 
 const secrets = new Map<string, string>();
 let patterns: RegExp[] = [];
+/** The patterns of `maskMarkup`: also the HTML-escaped spellings */
+let markupPatterns: RegExp[] = [];
 
 /** Registers a secret value; every later maskText/maskDeep/log line hides it */
 export function registerSecret(name: string, value: string): void {
@@ -19,6 +21,7 @@ export function registerSecret(name: string, value: string): void {
 export function resetSecrets(): void {
   secrets.clear();
   patterns = [];
+  markupPatterns = [];
 }
 
 export function isShortSecret(value: string): boolean {
@@ -40,24 +43,58 @@ function variants(value: string): string[] {
   return forms.filter((form) => form !== "");
 }
 
+const escapeText = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeAttribute = (value: string) =>
+  escapeText(value).replace(/"/g, "&quot;");
+
+/**
+ * A value as HTML may spell it: in text and in an attribute, and that again inside an attribute (an iframe's
+ * `srcdoc`, up to three frames deep)
+ */
+function markupVariants(value: string): string[] {
+  let spellings = [value];
+  const all = new Set<string>();
+  for (let depth = 0; depth < 4; depth++) {
+    spellings = spellings.flatMap((s) => [escapeText(s), escapeAttribute(s)]);
+    for (const spelling of spellings) all.add(spelling);
+  }
+  return [...all];
+}
+
+/** Patterns for `forms`, longest first so a secret that contains another one is hidden whole */
+function patternsOf(forms: string[]): RegExp[] {
+  return [...new Set(forms)]
+    .sort((a, b) => b.length - a.length)
+    .map((value) =>
+      isShortSecret(value)
+        ? new RegExp(
+            `(?<![\\p{L}\\p{N}])${escapeRegExp(value)}(?![\\p{L}\\p{N}])`,
+            "gu",
+          )
+        : new RegExp(escapeRegExp(value), "gu"),
+    );
+}
+
 function rebuild(): void {
-  // Longest first, so a secret that contains another one is hidden whole
-  const forms = [...new Set([...secrets.values()].flatMap(variants))].sort(
-    (a, b) => b.length - a.length,
-  );
-  patterns = forms.map((value) =>
-    isShortSecret(value)
-      ? new RegExp(
-          `(?<![\\p{L}\\p{N}])${escapeRegExp(value)}(?![\\p{L}\\p{N}])`,
-          "gu",
-        )
-      : new RegExp(escapeRegExp(value), "gu"),
-  );
+  const forms = [...secrets.values()].flatMap(variants);
+  patterns = patternsOf(forms);
+  markupPatterns = patternsOf([
+    ...forms,
+    ...[...secrets.values()].flatMap(markupVariants),
+  ]);
 }
 
 export function maskText(text: string): string {
   let masked = text;
   for (const pattern of patterns) masked = masked.replace(pattern, MASK);
+  return masked;
+}
+
+/** `maskText` for HTML: also hides a secret where the markup escaped it (`&amp;`, `&lt;`, `&quot;`, …) */
+export function maskMarkup(html: string): string {
+  let masked = html;
+  for (const pattern of markupPatterns) masked = masked.replace(pattern, MASK);
   return masked;
 }
 

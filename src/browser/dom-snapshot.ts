@@ -1,4 +1,4 @@
-import { maskText } from "../config/mask.js";
+import { maskMarkup } from "../config/mask.js";
 import logger from "../logger/index.js";
 import {
   DOM_SNAPSHOT_SCRIPT,
@@ -66,7 +66,7 @@ async function placeStyle(
   media: string,
   store: DomSnapshotOptions["storeStyle"],
 ): Promise<string> {
-  const masked = maskText(css);
+  const masked = maskMarkup(css);
   if (!store || masked.length < STORED_STYLE_CHARS)
     return styleTag(masked, media);
   const href = await store(masked);
@@ -147,7 +147,7 @@ export async function takeDomSnapshot(
     options.readSheet ?? fetchSheet,
     storeStyle,
   );
-  const html = maskText(
+  const html = maskMarkup(
     storeStyle ? await withStyles(sheets, dom.styles, storeStyle) : sheets,
   );
   if (Buffer.byteLength(html) > maxBytes)
