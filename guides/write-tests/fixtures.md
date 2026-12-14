@@ -37,6 +37,19 @@ test("books a date", async ({ page, browserName }) => {
 });
 ```
 
+A step that belongs in one browser only goes in an `if` on `browserName`. Written this way, the app's step editor and the AI agent read it as a step with "Only in" set, and the report lists it as skipped in the other browsers:
+
+```ts
+test("finds a store", async ({ page, browserName }) => {
+  await page.getByRole("button", { name: "Use my location" }).click();
+  if (browserName === "chrome") {
+    await expect(
+      page.getByRole("dialog", { name: "Allow location" }),
+    ).toBeVisible();
+  }
+});
+```
+
 ```ts
 test("uses test data", async ({ page, env, secrets }) => {
   await page.goto("/login");

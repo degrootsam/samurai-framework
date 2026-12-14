@@ -66,6 +66,11 @@ export const CAPABILITIES = {
   recorderActionSteps: true,
   /** The `./agent` entry point: `runAgent` and `samurai generate` (needs the optional packages `ai` and `zod`). */
   aiAgent: true,
+  /**
+   * A step limited to some browsers: the codec reads and writes a step's `browsers` as `if (browserName === …) { … }`,
+   * results list `skippedSteps`, and the agent's `act` and `expect` take `browsers`.
+   */
+  stepBrowsers: true,
 } as const;
 
 /** The shape of {@link CAPABILITIES}. */

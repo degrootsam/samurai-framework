@@ -30,6 +30,7 @@ describe("capabilities", () => {
       locatorForms: true,
       recorderActionSteps: true,
       aiAgent: true,
+      stepBrowsers: true,
     });
   });
 

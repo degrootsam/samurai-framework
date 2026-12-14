@@ -8,6 +8,7 @@ What each release added. A release that changes something you have to act on is 
 ## 0.24
 
 - **Quarantine:** list a test that fails now and then in `samurai.quarantine.json`; it still runs, and its failure does not fail the run. See [Quarantine](/framework/run-tests/parallel/#quarantine).
+- **A step for some browsers:** `if (browserName === "chrome") { … }` around one step is read by the step editor as that step, set to run in Chrome only, and the report lists it as skipped in the other browsers. See [Fixtures](/framework/write-tests/fixtures/#fixtures).
 
 ## 0.23
 
