@@ -55,6 +55,8 @@ export interface ToolContext {
   steps: ToolSink;
   origins: OriginPolicy;
   secrets: SecretAccess;
+  /** The person's goal, in their words: a value written in it is theirs to type, even into a password field */
+  goal?: string;
   /** The environment's variables, which are not secret: what `useVariable` types */
   variables?: Readonly<Record<string, string | number | boolean>>;
   /** The model takes images, so `screenshot` works */

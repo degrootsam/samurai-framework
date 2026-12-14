@@ -202,3 +202,29 @@ test("a variable is typed and written as env.NAME", OPTIONS, async () => {
     "ann@example.com",
   );
 });
+
+test(
+  "a password the goal itself gives is typed as written; any other text is still refused",
+  OPTIONS,
+  async () => {
+    const run = await setup({
+      goal: "Sign in with the wrong password nope, and check the error",
+    });
+    await run.call("navigate", { url: "/" });
+    const password = await run.ref(/\[(e\d+)\] textbox "Password"/);
+    const filled = await run.call("act", {
+      kind: "fill",
+      target: password,
+      value: "nope",
+    });
+    assert.equal(filled.ok, true, text(filled));
+    assert.equal(await page().getByLabel("Password").inputValue(), "nope");
+    assert.match(readFileSync(run.file, "utf8"), /fill\("nope"\)/);
+    for (const value of ["no", "guess"])
+      assert.match(
+        text(await run.call("act", { kind: "fill", target: password, value })),
+        /holds a secret/,
+        value,
+      );
+  },
+);

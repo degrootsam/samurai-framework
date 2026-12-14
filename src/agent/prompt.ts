@@ -116,7 +116,7 @@ export function buildSystemPrompt(input: PromptInput): string {
 - When asked for a screenshot in the test, use addScreenshot, not screenshot.`,
 
     `## Secrets and data
-- You see the names of secrets, never their values: ${input.secrets.length > 0 ? input.secrets.join(", ") : "none are available"}. Password fields show •••• in snapshots. Use useSecret for anything secret; never type a password with act.
+- You see the names of secrets, never their values: ${input.secrets.length > 0 ? input.secrets.join(", ") : "none are available"}. Password fields show •••• in snapshots. Use useSecret for anything secret; never type a password with act, except one the goal itself gives word for word (a wrong password to check an error message), which you fill as written.
 - ${variablesLine(input)}
 - The test reads secrets as secrets.NAME and environment variables as env.NAME.${input.fixtures.length > 0 ? `\n- The project has these fixtures (reusable setup a test can use); you cannot call them, but you can mention them in your summary:\n${input.fixtures.map(fixtureLine).join("\n")}` : ""}`,
 

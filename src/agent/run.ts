@@ -233,6 +233,7 @@ export function startAgent<
           ...(settings.baseURL !== undefined && { baseURL: settings.baseURL }),
         });
         const context: ToolContext = {
+          goal: options.goal,
           page,
           browserName: prepared,
           snapshots,

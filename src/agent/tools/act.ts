@@ -133,6 +133,15 @@ function actedLabel(kind: Kind, value: string, located: Located): string {
     : `${DID[kind]} ${what}`;
 }
 
+/** Whether `value` is written word for word in the person's goal, so it is no secret of theirs */
+function inGoal(value: string, { goal }: Pick<ToolContext, "goal">): boolean {
+  if (value.trim() === "" || goal === undefined) return false;
+  return new RegExp(
+    `(^|[^\\p{L}\\p{N}])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`,
+    "u",
+  ).test(goal);
+}
+
 export const act = defineTool({
   name: "act",
   description:
@@ -163,7 +172,8 @@ export const act = defineTool({
     if (only && "error" in only)
       return { ok: false, error: `act(): ${only.error}` };
     const located = await context.snapshots.locate(target);
-    if (kind === "fill" && located.secret)
+    // A password the goal itself gives (a wrong one, to check the error) is no secret: it is typed as written
+    if (kind === "fill" && located.secret && !inGoal(value ?? "", context))
       return {
         ok: false,
         error: `act(): ${located.ref} (${located.description}) holds a secret; focus it with a click and use useSecret, or ask the person`,
