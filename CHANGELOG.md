@@ -1,3 +1,17 @@
+## 0.24.5 (2026-12-14)
+
+### 🚀 Features
+
+- **framework:** quarantined tests run but do not fail the run
+- **framework:** report the values a recording stores
+- **framework:** environment variables in a goto URL template
+- **framework:** store a value from the recorder toolbar
+- **framework:** read and write stored values in steps
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.4 (2026-12-13)
 
 ### 🚀 Features
