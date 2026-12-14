@@ -29,7 +29,16 @@ export const CONTROL_PROBE_BRANCH = `
       for (const node of candidates) {
         bringIntoView(node);
         const r = node.getBoundingClientRect();
-        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const top = ((x, y) => {
+              let top = document.elementFromPoint(x, y);
+              // Inside a web component the document only knows the host: ask its shadow root, deeper while there are more
+              while (top && top.shadowRoot) {
+                const inner = top.shadowRoot.elementFromPoint(x, y);
+                if (!inner || inner === top) break;
+                top = inner;
+              }
+              return top;
+            })(r.left + r.width / 2, r.top + r.height / 2);
         const hit = !top ? "nothing" : reaches(node, top) ? "self"
           : top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") +
             Array.from(top.classList, (name) => "." + name).join("");

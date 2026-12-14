@@ -92,7 +92,16 @@ export const PROBE_ELEMENT = `(el, options) => {
   let hitTarget = null;
   if (options.hitTest) {
     const at = options.at || { x: rect.width / 2, y: rect.height / 2 };
-    const top = document.elementFromPoint(rect.left + at.x, rect.top + at.y);
+    const top = ((x, y) => {
+          let top = document.elementFromPoint(x, y);
+          // Inside a web component the document only knows the host: ask its shadow root, deeper while there are more
+          while (top && top.shadowRoot) {
+            const inner = top.shadowRoot.elementFromPoint(x, y);
+            if (!inner || inner === top) break;
+            top = inner;
+          }
+          return top;
+        })(rect.left + at.x, rect.top + at.y);
     hitTarget = !top ? "nothing"
       : top === el || el.contains(top) ? "self"
       : top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") +

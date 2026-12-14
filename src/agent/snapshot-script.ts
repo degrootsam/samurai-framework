@@ -8,6 +8,22 @@ const STORE_KEY = "samurai.agent.refs";
  * Page-side: `isSecret(el, selectors)` is true for a field whose value must never leave the page: a password
  * input, a one-time code or card field (by `autocomplete`), or an element matching one of the caller's selectors.
  */
+const DEEP_JS = String.raw`
+  const activeOf = () => {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+    return el;
+  };
+  // What is drawn inside an element: a web component's open shadow root instead of its own children, and what a slot shows
+  const childrenOf = (el) => {
+    if (el.shadowRoot) return Array.from(el.shadowRoot.children);
+    if (el.localName === "slot") {
+      const assigned = el.assignedElements({ flatten: true });
+      return assigned.length > 0 ? assigned : Array.from(el.children);
+    }
+    return Array.from(el.children);
+  };`;
+
 const SECRET_JS = String.raw`
   const isSecret = (el, selectors) => {
     if (el.localName === "input" && (el.getAttribute("type") || "").toLowerCase() === "password") return true;
@@ -26,6 +42,7 @@ const SECRET_JS = String.raw`
 export const SNAPSHOT_SCRIPT = String.raw`(options) => {
   ${ACCESSIBLE_NAME_JS}
   ${SECRET_JS}
+  ${DEEP_JS}
   const KEY = Symbol.for("${STORE_KEY}");
   const store = window[KEY] || (window[KEY] = { next: 1, ids: new WeakMap(), map: new Map() });
   store.map = new Map();
@@ -77,7 +94,7 @@ export const SNAPSHOT_SCRIPT = String.raw`(options) => {
     if (el.getAttribute("aria-pressed") === "true") out += " pressed";
     if (el.required === true || el.getAttribute("aria-required") === "true") out += " required";
     if (el.readOnly === true) out += " readonly";
-    if (el === document.activeElement) out += " focused";
+    if (el === active) out += " focused";
     if (role === "heading") out += " level=" + (Number(el.getAttribute("aria-level")) || Number(el.localName.slice(1)) || 1);
     return out;
   };
@@ -109,8 +126,9 @@ export const SNAPSHOT_SCRIPT = String.raw`(options) => {
       }
     }
     if (LEAF.has(role)) return;
-    for (const child of el.children) visit(child, indent);
+    for (const child of childrenOf(el)) visit(child, indent);
   };
+  const active = activeOf();
   if (document.body) visit(document.body, 0);
   const text = lines.join("\n");
   return { text, omitted, count: store.map.size, url: location.href, title: document.title };
@@ -128,9 +146,10 @@ export const RESOLVE_SCRIPT = String.raw`(options) => {
   const accessible = (() => { ${ACCESSIBLE_NAME_JS}; return { accessibleName, roleOf }; })();
   const candidates = (() => { ${CANDIDATES_JS}; return { candidatesOf }; })();
   ${SECRET_JS}
+  ${DEEP_JS}
   let el;
   if (options.focused) {
-    el = document.activeElement;
+    el = activeOf();
     if (!el || el === document.body || el === document.documentElement) return { status: "nofocus" };
   } else {
     if (!store) return { status: "none" };

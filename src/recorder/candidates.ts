@@ -97,7 +97,8 @@ const candidatesOf = (el) => {
   if (name && plain(name)) found.push({ method: "getByCss", css: tag + '[name="' + name + '"]' });
   const placeholder = el.getAttribute("placeholder");
   if (placeholder && plain(placeholder)) found.push({ method: "getByCss", css: tag + '[placeholder="' + placeholder + '"]' });
-  found.push({ method: "locator", xpath: xpathOf(el) });
+  // An xpath does not reach into a web component's shadow root
+  if (el.getRootNode() === document) found.push({ method: "locator", xpath: xpathOf(el) });
   return found;
 };
 
@@ -105,8 +106,18 @@ const candidatesOf = (el) => {
 const UNTEXTED = ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "HEAD", "TITLE", "META", "LINK"];
 
 // The elements a candidate matches in this document, found the way the framework's locators find them
+// The trees the locators search: the document and every open shadow root in it
+const treesOf = () => {
+  const trees = [document];
+  for (let i = 0; i < trees.length; i++) {
+    for (const node of trees[i].querySelectorAll("*")) if (node.shadowRoot) trees.push(node.shadowRoot);
+  }
+  return trees;
+};
+const inTrees = (css) => [].concat(...treesOf().map((tree) => Array.prototype.slice.call(tree.querySelectorAll(css))));
+
 const matchesOf = (call) => {
-  const all = () => Array.prototype.slice.call(document.querySelectorAll("*"));
+  const all = () => inTrees("*");
   switch (call.method) {
     case "getByTestId":
       return all().filter((node) => node.getAttribute("data-testid") === call.testId);
@@ -121,7 +132,7 @@ const matchesOf = (call) => {
     }
     case "getByCss":
       try {
-        return Array.prototype.slice.call(document.querySelectorAll(call.css));
+        return inTrees(call.css);
       } catch (error) {
         return [];
       }

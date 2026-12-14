@@ -22,11 +22,48 @@ export const MATCHING_JS = `
     return match === "full" ? normal === wanted : normal.includes(wanted);
   };`;
 
-/** The nodes to search in: the start nodes, else the whole document */
-export const ROOTS_JS = `const roots = starts.length > 0 ? starts : [document];`;
+/**
+ * Page-side: `shadowRootsIn(node)`, the open shadow roots in and under a node (its own one too), nested ones included.
+ * A closed shadow root is not reachable and stays out.
+ */
+export const SHADOW_ROOTS_JS = `
+  const shadowRootsIn = (node) => {
+    const found = [];
+    const walk = (root) => {
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) { found.push(el.shadowRoot); walk(el.shadowRoot); }
+      }
+    };
+    if (node.shadowRoot) { found.push(node.shadowRoot); walk(node.shadowRoot); }
+    walk(node);
+    return found;
+  };`;
 
-/** A sort callback putting elements in document order */
-export const DOCUMENT_ORDER_JS = `(a, b) => (a === b ? 0 : a.compareDocumentPosition(b) & 4 ? -1 : 1)`;
+/**
+ * The nodes to search in: the start nodes, else the whole document, and every open shadow root in them, so a search
+ * finds the elements of web components too
+ */
+export const ROOTS_JS = `${SHADOW_ROOTS_JS}
+  const bases = starts.length > 0 ? starts : [document];
+  const roots = bases.concat(...bases.map(shadowRootsIn));`;
+
+/**
+ * A sort callback putting elements in document order. Elements of different trees (a shadow root and the page) are
+ * ordered by where their trees stand: a host's shadow content comes before the host's own children.
+ */
+export const DOCUMENT_ORDER_JS = `(a, b) => {
+  if (a === b) return 0;
+  if (a.getRootNode() === b.getRootNode()) return a.compareDocumentPosition(b) & 4 ? -1 : 1;
+  const path = (node) => { const list = []; for (let n = node; n; n = n.parentNode || n.host) list.unshift(n); return list; };
+  const left = path(a), right = path(b);
+  let i = 0;
+  while (i < left.length && i < right.length && left[i] === right[i]) i++;
+  if (i === left.length) return -1;
+  if (i === right.length) return 1;
+  if (left[i].nodeType === 11) return -1;
+  if (right[i].nodeType === 11) return 1;
+  return left[i].compareDocumentPosition(right[i]) & 4 ? -1 : 1;
+}`;
 
 /**
  * Function declaration run in the page as `(elements)`: the same elements in document order. A search with

@@ -55,14 +55,20 @@ export const CAPTURE_SOURCE = String.raw`(send) => {
     outlined = null;
   };
 
+  // The element the person acted on, also inside a web component's open shadow root (the document only sees the host)
+  const targetOf = (event) => {
+    const first = event.composedPath()[0];
+    return first instanceof Element ? first : event.target;
+  };
+
   document.addEventListener("click", (event) => {
     if (inToolbar(event)) return;
-    if (off() || !event.isTrusted || !(event.target instanceof Element)) return;
+    if (off() || !event.isTrusted || !(targetOf(event) instanceof Element)) return;
     if (event.altKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
       unhighlight();
-      const el = event.target;
+      const el = targetOf(event);
       const hasValue = typeof el.value === "string" && el.tagName !== "BUTTON" && el.tagName !== "LI";
       const secret = el.tagName === "INPUT" && (el.getAttribute("type") || "").toLowerCase() === "password";
       report({
@@ -74,7 +80,7 @@ export const CAPTURE_SOURCE = String.raw`(send) => {
       });
       return;
     }
-    const el = interactiveAt(event.target);
+    const el = interactiveAt(targetOf(event));
     const now = Date.now();
     // The browser forwards a label click to its control as a second click
     if (lastClick.el === el && now - lastClick.at < 150) return;
@@ -85,14 +91,14 @@ export const CAPTURE_SOURCE = String.raw`(send) => {
     // A checkbox or radio click is a check or an uncheck, by the state it leaves: the browser has already flipped a
     // control that is the click's own target, while a label's click flips its control only after this listener
     const checkable = el.tagName === "INPUT" && (el.type === "checkbox" || el.type === "radio");
-    const checked = checkable ? (el.type === "radio" ? true : event.target === el ? el.checked : !el.checked) : undefined;
+    const checked = checkable ? (el.type === "radio" ? true : targetOf(event) === el ? el.checked : !el.checked) : undefined;
     report({ type: "click", target: el, candidates, unique: uniqueOf(el, candidates), textEntry: isTextEntry(el), ...(checked !== undefined && { checked }) });
   }, true);
 
   // A choice in a <select> (one that takes a single option; several are a list, which stays custom code)
   document.addEventListener("change", (event) => {
     if (inToolbar(event)) return;
-    const el = event.target;
+    const el = targetOf(event);
     if (off() || !event.isTrusted || !(el instanceof HTMLSelectElement) || el.multiple || !el.selectedOptions.length) return;
     const chosen = el.selectedOptions[0];
     const option = chosen.value !== "" ? { value: chosen.value } : chosen.label !== "" ? { label: chosen.label } : { index: chosen.index };
@@ -101,7 +107,7 @@ export const CAPTURE_SOURCE = String.raw`(send) => {
 
   document.addEventListener("input", (event) => {
     if (inToolbar(event)) return;
-    const el = event.target;
+    const el = targetOf(event);
     if (off() || !event.isTrusted || !(el instanceof Element) || !isTextEntry(el) || el.isContentEditable) return;
     const secret = el.tagName === "INPUT" && (el.getAttribute("type") || "").toLowerCase() === "password";
     report({
@@ -121,8 +127,8 @@ export const CAPTURE_SOURCE = String.raw`(send) => {
   document.addEventListener("keydown", (event) => {
     if (inToolbar(event)) return;
     if (off() || !event.isTrusted || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    if (RECORDED_KEYS.indexOf(event.key) < 0 || !(event.target instanceof Element)) return;
-    const el = event.target;
+    if (RECORDED_KEYS.indexOf(event.key) < 0 || !(targetOf(event) instanceof Element)) return;
+    const el = targetOf(event);
     if (event.key === "Enter" && (el.closest(ACTIVATES) || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
     const candidates = candidatesOf(el);
     report({ type: "press", target: el, candidates, unique: uniqueOf(el, candidates), pressed: event.key });
@@ -132,9 +138,9 @@ export const CAPTURE_SOURCE = String.raw`(send) => {
   document.addEventListener("mousemove", (event) => {
     // Alt+click on the toolbar asserts nothing, so nothing there (or behind it) is outlined
     if (inToolbar(event)) return unhighlight();
-    if (off() || !event.altKey || !(event.target instanceof Element) || event.target === outlined) return;
+    if (off() || !event.altKey || !(targetOf(event) instanceof Element) || targetOf(event) === outlined) return;
     unhighlight();
-    outlined = event.target;
+    outlined = targetOf(event);
     outlinedStyle = outlined.style.outline;
     outlined.style.outline = "2px solid #e5484d";
   }, true);

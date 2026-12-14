@@ -10,6 +10,7 @@ import { applyFilter } from "./filter-step.js";
 import { SORT_IN_DOCUMENT_ORDER } from "./page-search.js";
 import { InvalidSelectorError } from "./selector-errors.js";
 import { pageSearch, textSearch, type PageSearch } from "./page-step.js";
+import { shadowSearch } from "./shadow-search.js";
 import { describeSelector, toBiDiLocator, type Selector } from "./selector.js";
 
 /** Calls `fn` in the page; the locator turns a throwing function into a "Failed to locate element" error */
@@ -147,7 +148,26 @@ export class ChainResolver {
     return this.call<ElementHandle[]>(SORT_IN_DOCUMENT_ORDER, [nodes]);
   }
 
+  /**
+   * The browser's locators stop at a shadow root: a step it locates also gets the matches inside the page's open
+   * shadow roots, in document order
+   */
   private async locateStep(
+    selector: Selector,
+    scoped: boolean,
+    startNodes: readonly ElementHandle[] | undefined,
+    max: number | undefined,
+  ): Promise<ElementHandle[]> {
+    const found = await this.locateOutside(selector, scoped, startNodes, max);
+    const inShadow = pageSearch(selector) ? undefined : shadowSearch(selector);
+    if (!inShadow) return found;
+    const deeper = await this.locateInPage(inShadow, startNodes, undefined);
+    if (deeper.length === 0) return found;
+    const all = await this.inDocumentOrder(union(found, deeper));
+    return max === undefined ? all : all.slice(0, max);
+  }
+
+  private async locateOutside(
     selector: Selector,
     scoped: boolean,
     startNodes: readonly ElementHandle[] | undefined,
