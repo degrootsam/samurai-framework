@@ -419,6 +419,16 @@ The steps before it are replayed, the step is taken out, and the agent writes wh
 
 For a step of **custom code** the agent suggests code instead, at most twice. It can do whatever a program on your computer can, so it is neither run nor written before you say yes: a `question` event with `code` (`step`, `before`, `after`, `why`, and `error` when the first suggestion failed) shows it, and only the answer `run` lets it. When the step is no part of the test (a stray statement, such as a name that is not defined), the agent may suggest taking it out instead: `after` is then empty. Anything else ends the run with the verdict `declined`. Checks in the code have to stay as they are, so a step with a check is never taken out, and a secret the step did not read is refused.
 
+## Does the model take pictures?
+
+`checkVision({ model })` asks the model which word a small picture shows, before you turn pictures on. Nothing of your page is sent. It answers `{ result: "sees" }`, `{ result: "blind" }` (a wrong word, or the provider refused the picture) or `{ result: "unreachable", error }` (offline, a bad key, a limit; `refusal` when a gateway in front of the model said no). It never rejects for what the model or its provider does.
+
+```ts
+import { checkVision } from "@revektory/samurai-framework/agent";
+
+const { result } = await checkVision({ model });
+```
+
 ## Why a test failed
 
 `explainFailure` asks a model why a failed test failed. It opens no browser and runs nothing: the model reads only what you give it.

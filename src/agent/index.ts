@@ -17,6 +17,11 @@ export {
   type FailureExplanation,
 } from "./explain.js";
 export { assertModelObject, type AgentModel } from "./model.js";
+export {
+  checkVision,
+  type CheckVisionOptions,
+  type VisionCheck,
+} from "./vision-check.js";
 export { splitFrontMatter } from "./plan/front-matter.js";
 export {
   formatPlan,
