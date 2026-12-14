@@ -309,3 +309,34 @@ describe("editing around and with a step limited to some browsers", () => {
     );
   });
 });
+
+describe("a store step and browsers", () => {
+  it("is not read as limited to a browser: inside the if, the steps after it could not read its value", () => {
+    const [step] = stepsOf(
+      wrap(
+        'if (browserName === "chrome") {',
+        "  const total = await page.url();",
+        "}",
+      ),
+    );
+    assert.equal(step?.kind, "custom");
+  });
+
+  it("is refused with browsers when written", () => {
+    assert.throws(
+      () =>
+        applyEdit(wrap("await page.goto('/');"), {
+          op: "insert",
+          test: 0,
+          index: 1,
+          step: {
+            kind: "store",
+            name: "total",
+            source: { from: "url" },
+            browsers: ["chrome"],
+          },
+        }),
+      /a store step runs in every browser/,
+    );
+  });
+});
