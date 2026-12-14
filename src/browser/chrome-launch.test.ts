@@ -66,6 +66,18 @@ describe("chromeCapabilities", () => {
     });
     assert.equal(alwaysMatch["goog:chromeOptions"].binary, "/opt/chrome");
   });
+
+  it("starts the permissions use.permissions names at ask, as Firefox does, instead of chromedriver's allowed geolocation", () => {
+    const { prefs } =
+      chromeCapabilities(launch).capabilities.alwaysMatch["goog:chromeOptions"];
+    assert.deepEqual(prefs, {
+      "profile.default_content_setting_values.geolocation": 3,
+      "profile.default_content_setting_values.notifications": 3,
+      "profile.default_content_setting_values.media_stream_camera": 3,
+      "profile.default_content_setting_values.media_stream_mic": 3,
+      "profile.default_content_setting_values.clipboard": 3,
+    });
+  });
 });
 
 describe("chromeUsingProfile", () => {

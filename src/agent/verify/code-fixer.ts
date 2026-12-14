@@ -69,7 +69,7 @@ export class CodeFixer {
           .string()
           .min(1)
           .describe(
-            "The TypeScript statements, complete, as they stand in the test function. Every check (expect) of the code now has to be in it, unchanged",
+            "The TypeScript statements, complete, as they stand in the test function. Change a check (expect) only when the page shows it is out of date, not to hide a bug",
           ),
         why: z
           .string()
@@ -89,7 +89,7 @@ export class CodeFixer {
       description:
         "Suggest taking the step out of the test, when it is no part of what the test does: a stray or broken statement " +
         "such as a name that is not defined. The person decides, as for suggestCode; then the whole test is run without " +
-        "it. A step with a check (expect) is never taken out.",
+        "it, or a check that no longer fits the test.",
       inputSchema: z.object({
         why: z
           .string()
@@ -108,7 +108,7 @@ export class CodeFixer {
       name: "finish",
       description:
         "End the run without a suggestion, when other code would not help: the application does the wrong thing, or a check " +
-        "in the code expects the wrong thing. Say in the summary what you looked for and what the page has instead. Markdown: **bold** for what the person must do, `code` for names and values.",
+        "in the code expects the wrong thing and you cannot tell what it should expect. Say in the summary what you looked for and what the page has instead. Markdown: **bold** for what the person must do, `code` for names and values.",
       inputSchema: z.object({
         summary: z.string().min(1),
         wrong: z.enum(["app", "check"]).optional(),

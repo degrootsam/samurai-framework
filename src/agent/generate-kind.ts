@@ -42,7 +42,7 @@ function continueSection(steps: StepRecorder, earlier: boolean): string {
 
 /** What continue mode says about the tools that reach the person's steps, when it has them */
 const EARLIER =
-  " When the goal needs steps earlier in the test, or one of the test's steps is wrong for it, call goBack to write before an earlier step, replaceStep to put the step you just did in place of the test's next step that no longer works, and removeStep for a step of the test that is not needed any more. The person is asked before each change, and checks are never changed or taken out.";
+  " When the goal needs steps earlier in the test, or one of the test's steps is wrong for it, call goBack to write before an earlier step, replaceStep to put the step you just did in place of the test's next step that no longer works, and removeStep for a step of the test that is not needed any more; checks are steps like the others. The person is asked before each change.";
 
 /** Two tries at a step: the first, and one more when the test still fails */
 const FIX_REPAIRS = 1;
@@ -65,8 +65,11 @@ function fixSection(steps: StepRecorder, error: string | undefined): string {
       ? "\nThe step is code, so this run is different: your only tools are snapshot, screenshot, suggestCode, removeStep and finish. You do nothing on the page yourself. Look at the page, then suggest code that does the same for the person who uses it, in the style of the code now: usually the same thing with elements found as they are now. " +
         "When the step is no part of the test (a stray or broken statement, such as a name that is not defined), suggest taking it out with removeStep instead. The person reads either and decides whether it runs. " +
         "When other code would not help, call finish with wrong, saying in the summary what you looked for and what the page has instead."
-      : "\nWrite the step that does the same for the person who uses the page: usually the same action on the element as it is now. Add nothing else, unless the page needs a step before it. " +
-        "If the page cannot do it any more, or the application is wrong, write nothing and call finish with wrong, saying in the summary what you looked for and what the page has instead.")
+      : steps.fixing!.kind === "expect" || steps.fixing!.kind === "expectPage"
+        ? "\nThe step is a check. Look at the page. When it looks right and only differs from what the check expects (the application changed on purpose, such as new wording or a new count), write the check again with expect, as the page is now. Add nothing else. " +
+          "When the page looks broken (an error, missing content), write nothing and call finish with wrong app, saying in the summary what the check expects and what the page has instead."
+        : "\nWrite the step that does the same for the person who uses the page: usually the same action on the element as it is now. Add nothing else, unless the page needs a step before it. " +
+          "If the page cannot do it any more, or the application is wrong, write nothing and call finish with wrong, saying in the summary what you looked for and what the page has instead.")
   );
 }
 

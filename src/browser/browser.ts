@@ -233,6 +233,11 @@ export class Browser {
     this.use = applier;
     if (options.permissions?.length)
       await this.grantPermissions(options.permissions, baseURL);
+    if (options.permissions?.includes("geolocation") && !options.geolocation)
+      warnOnce(
+        "use.permissions.geolocation-without-location",
+        "use.permissions grants geolocation without a use.geolocation location: the page gets no position (Firefox answers with an error, Chrome never answers)",
+      );
     await applier.context(this.defaultContext);
     for (const page of this.defaultContext.pages()) await applier.page(page);
     return applier;

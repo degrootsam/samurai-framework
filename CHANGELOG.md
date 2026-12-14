@@ -1,3 +1,18 @@
+## 0.24.4 (2026-12-13)
+
+### 🚀 Features
+
+- **framework:** the agent may fix and take out checks
+
+### 🩹 Fixes
+
+- **framework:** give geolocation a location
+- **framework:** start Chrome's permissions at prompt, as Firefox does
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.3 (2026-12-13)
 
 ### 🚀 Features

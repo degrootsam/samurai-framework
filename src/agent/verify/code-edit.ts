@@ -27,24 +27,6 @@ export function replaceWithCode(
 const parse = (code: string) =>
   ts.createSourceFile("code.ts", code, ts.ScriptTarget.Latest, true);
 
-/** The checks in the code, `expect(…)` with all that is called on it, whatever the whitespace */
-export function checksIn(code: string): string[] {
-  const found: string[] = [];
-  const startsWithExpect = (node: ts.Expression): boolean =>
-    ts.isCallExpression(node) || ts.isPropertyAccessExpression(node)
-      ? startsWithExpect(node.expression)
-      : ts.isIdentifier(node) && node.text === "expect";
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && startsWithExpect(node)) {
-      found.push(node.getText().replace(/\s+/g, " "));
-      return;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(parse(code));
-  return found;
-}
-
 /** The names read from an object such as `secrets`, as `secrets.NAME` or `secrets["NAME"]`; "*" for any other use */
 function namesOf(code: string, object: string): Set<string> {
   const names = new Set<string>();
@@ -93,14 +75,6 @@ export function codeProblem(
   const error = diagnostics?.[0];
   if (error)
     return `the code does not parse: ${ts.flattenDiagnosticMessageText(error.messageText, " ")}`;
-  // A check may have found a bug: it stays, word for word, and so a step with one is never taken out
-  const left = checksIn(code);
-  for (const check of checksIn(old)) {
-    const at = left.indexOf(check);
-    if (at < 0)
-      return `the code no longer has this check, which is never changed: ${check}`;
-    left.splice(at, 1);
-  }
   // Statements of this step only: nothing that closes the test and goes on after it
   const after = parseSpec(next);
   const codes = (text: string, tests: typeof before) =>

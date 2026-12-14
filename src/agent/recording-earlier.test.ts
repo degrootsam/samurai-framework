@@ -82,10 +82,11 @@ test("a step of the person's after the agent's is taken out, and put back where 
   });
 });
 
-test("a check, or a step before the agent's, is never taken out", async () => {
-  await continuing(1, (steps) => {
-    assert.match(steps.removeLater(4, "w")!, /checks/);
+test("a check may be taken out, a step before the agent's never", async () => {
+  await continuing(1, (steps, now) => {
     assert.match(steps.removeLater(1, "w")!, /not one of yours after/);
+    assert.equal(steps.removeLater(4, "w"), undefined);
+    assert.doesNotMatch(now(), /Four/);
   });
 });
 

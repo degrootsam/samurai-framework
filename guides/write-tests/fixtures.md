@@ -330,7 +330,7 @@ Local storage can only be written once the browser is on its origin, so the fram
 
 ### Browser permissions
 
-`permissions` grants browser permissions, so a page that asks for one gets it instead of a prompt nobody answers. Browsers do not agree on what a page gets without it (headless Chrome grants geolocation, Firefox leaves it at "prompt"), so a test that depends on a permission says so:
+`permissions` grants browser permissions, so a page that asks for one gets it instead of a prompt nobody answers. Without it, both browsers start every permission of the list below at "prompt", so a test that depends on a permission says so:
 
 ```ts
 test.use({
@@ -339,7 +339,9 @@ test.use({
 });
 ```
 
-Each listed permission is granted to the base URL's site when the test starts, and to every other site a page of the test opens as soon as the navigation to it starts, before the page's own script runs, in every context of the test. A permission that is not listed is left as the browser has it: it is never set to "prompt" or "denied". The list of a later layer replaces the one before it (a test's list replaces the config's), it is not merged. Firefox keeps a granted permission in its profile, so at the end of the test the grants are put back to "prompt" and the next test starts as the browser does.
+Each listed permission is granted to the base URL's site when the test starts, and to every other site a page of the test opens as soon as the navigation to it starts, before the page's own script runs, in every context of the test. A permission that is not listed stays at "prompt": nobody answers it, so Firefox leaves the page waiting and headless Chrome turns it down. Chrome is started with these permissions at "prompt" rather than chromedriver's default, which allows geolocation and hands the page the computer's real position. The list of a later layer replaces the one before it (a test's list replaces the config's), it is not merged. A grant ends with the browser, so the next test starts at "prompt" again.
+
+Give `geolocation` a location as well. Without one the browsers have no position to give: Firefox answers with an error at once, and Chrome never answers.
 
 | Permission                          | Firefox                    | Chrome |
 | ----------------------------------- | -------------------------- | ------ |

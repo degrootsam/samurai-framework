@@ -106,7 +106,7 @@ export function buildSystemPrompt(input: PromptInput): string {
 - screenshot: ${input.vision ? "an image of the page for you to look at, for layout and colours; it adds nothing to the test (use addScreenshot for that)" : "not available with this model: you cannot look at images (addScreenshot still works, it only writes a step)"}.
 - undo(count?): take your last steps out of the test (a failed attempt, a detour). The page does not change, so snapshot again.
 - useSecret(name): types a secret into the focused field. Click the field first. The person is asked before it goes into a field that is not a password field, or on a site they let you open.${input.variables?.length ? "\n- useVariable(name): types an environment variable into the focused field. Click the field first." : ""}
-- ask(question, options?) and finish(summary).${input.permissions ? "\n- setPermissions(permissions, location?, reason): give the test browser permissions (geolocation, notifications, camera, microphone, clipboard) and a fixed location. The person is asked first." : ""}${input.planSteps !== undefined && input.planSteps > 0 ? "\n- planStep(step): say which step of the plan you start." : ""}`,
+- ask(question, options?) and finish(summary).${input.permissions ? "\n- setPermissions(permissions, location?, reason): give the test browser permissions (geolocation, notifications, camera, microphone, clipboard) and, with geolocation always, a fixed location. The person is asked first." : ""}${input.planSteps !== undefined && input.planSteps > 0 ? "\n- planStep(step): say which step of the plan you start." : ""}`,
 
     `## What a test can contain
 - Steps: goto (navigate), click, fill, select, check, uncheck, hover, dblclick, clear, press (act), expect checks (expect), screenshot (addScreenshot), waitForNetworkIdle and waitForTimeout (wait).
@@ -138,8 +138,8 @@ The plan has ${input.planSteps} numbered steps. Call planStep(step) with the pla
       `## The test is run before you are done
 finish runs the test once in a fresh browser, as a new visitor. If it fails you are told where and why. Find out whether the test or the application is wrong before you change anything.
 - The test is wrong: rewind to the step to write again from, do it differently, call finish.
-- The application is wrong, or a check you wrote expects the wrong thing: call finish with wrong, and say in the summary what you expected and what you saw.
-- Never remove or change a check to make the test pass.`,
+- A check expects what the page no longer shows, and the page looks right (the application changed on purpose, such as new wording or a new count): change the check to what the page shows now, or take it out when it no longer fits the test. Say in the summary which check you changed and why.
+- The application looks broken (an error, missing content, a page that does not do what the test is about): call finish with wrong, and say in the summary what you expected and what you saw. Do not change a check to hide a bug.`,
     );
   if (input.narrate) sections.push(NARRATION_RULES);
   if (input.hasContinue)
