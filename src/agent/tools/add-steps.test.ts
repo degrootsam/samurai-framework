@@ -29,6 +29,7 @@ function setup(options: { at?: number; file?: string } = {}) {
   );
   const context: ToolContext = {
     page,
+    browserName: "firefox",
     snapshots: {} as Snapshotter,
     steps,
     origins: new OriginPolicy(["http://localhost"]),

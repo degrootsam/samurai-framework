@@ -5,11 +5,14 @@ import { stepToSource } from "../steps/emit.js";
 import { locatorFromSpec } from "../steps/build.js";
 import { keptByPattern } from "../steps/pattern.js";
 import type { FileEntry, Step, TextValue } from "../steps/model.js";
+import type { SupportedBrowser } from "../types/browser.js";
 
 /** What replaying steps needs from the run: where values come from and how long an action may wait */
 export interface ReplayContext {
   /** Time (ms) an action waits for its element */
   timeout: number;
+  /** The browser the page is in: a step limited to other browsers is skipped, as the test skips it */
+  browserName: SupportedBrowser;
   /** The environment's variables, by name (`env.NAME` in a spec) */
   variables: Readonly<Record<string, string | number | boolean>>;
   /** The value of a secret in the run's environment; undefined when it has none. Never shown or sent anywhere */
@@ -32,6 +35,13 @@ const SKIPPED: ReadonlySet<Step["kind"]> = new Set([
 
 /** What the replayed `store` steps stored, by variable name */
 type Stored = Map<string, string>;
+
+/** Whether replay leaves the step out: a check, evidence, or a step the spec limits to other browsers */
+const skips = (step: Step, browser: SupportedBrowser) =>
+  SKIPPED.has(step.kind) ||
+  (step.kind !== "custom" &&
+    !!step.browsers?.length &&
+    !step.browsers.includes(browser));
 
 function textOf(value: TextValue, ctx: ReplayContext, stored: Stored): string {
   switch (value.kind) {
@@ -211,7 +221,7 @@ function reasonOf(error: unknown): string {
  * `selectOption`, `check`, `uncheck`, `hover`, `dblclick`, `clear`, `setInputFiles`, `dropFiles`), the waits and the
  * `store` steps, whose variables the later steps read.
  * Assertions and evidence (`expect`, `expectPage`, `saveOutput`, `screenshot`) are skipped: they do not change the
- * page. A `custom` step is code the framework cannot play, so it stops the replay. A step that fails throws an
+ * page. So is a step the spec limits to other browsers than `ctx.browserName`. A `custom` step is code the framework cannot play, so it stops the replay. A step that fails throws an
  * error naming its number and statement, with secret values masked. The test's fixtures are set up before it.
  */
 export async function replaySteps(
@@ -230,7 +240,7 @@ export async function replaySteps(
   for (const [index, step] of steps.entries()) {
     const n = index + 1;
     const text = stepToSource(step);
-    if (SKIPPED.has(step.kind)) continue;
+    if (skips(step, ctx.browserName)) continue;
     ctx.onStep?.(n, steps.length, text);
     try {
       await perform(page, step, ctx, stored);

@@ -19,6 +19,8 @@ import { codeProblem, replaceWithCode } from "./verify/code-edit.js";
 import { parseSpec } from "../steps/parse.js";
 import type { Step, TestInput, TestUse } from "../steps/model.js";
 import type { PermissionsChange, StepEdit } from "./types.js";
+import type { SupportedBrowser } from "../types/browser.js";
+import { limitedTo } from "./tools/step-browsers.js";
 
 export interface StepRecorderOptions {
   /** The spec file, absolute or relative to the project folder */
@@ -461,9 +463,18 @@ export class StepRecorder {
   }
 
   /** Writes what `observation` makes of the spec and returns the events, which hold the statements */
-  public observe(observation: Observation): RecorderEvent[] {
-    const events = this.normaliser.observe(observation, Date.now());
+  public observe(
+    observation: Observation,
+    browsers?: SupportedBrowser[],
+  ): RecorderEvent[] {
+    // A step for some browsers stands alone: the normaliser neither merges it into the last step nor the next into it
+    if (browsers) this.normaliser = this.fresh();
+    const events = limitedTo(
+      this.normaliser.observe(observation, Date.now()),
+      browsers,
+    );
     for (const event of events) this.write(event);
+    if (browsers) this.normaliser = this.fresh();
     return events;
   }
 

@@ -3,6 +3,7 @@ import { expect } from "../../assert/expect.js";
 import type { Expectation, PageExpectation } from "../../steps/model.js";
 import { writtenText } from "../recording.js";
 import { defineTool, shortMessage } from "./context.js";
+import { browsersInput, stepBrowsers } from "./step-browsers.js";
 
 /** Matchers on one element that need nothing more */
 const PLAIN = [
@@ -88,8 +89,9 @@ export const expectTool = defineTool({
       .optional()
       .describe("toHaveCSS: the property; toHaveAttribute: the attribute"),
     not: z.boolean().optional().describe("Expect the opposite"),
+    browsers: browsersInput,
   }),
-  async execute({ target, matcher, expected, name, not }, context) {
+  async execute({ target, matcher, expected, name, not, browsers }, context) {
     const onPage = target.trim() === "page";
     if (onPage !== isIn(PAGE, matcher))
       return {
@@ -101,6 +103,9 @@ export const expectTool = defineTool({
     const expectation = expectationOf(matcher, expected, name);
     if (typeof expectation === "string")
       return { ok: false, error: `expect(): ${expectation}` };
+    const only = stepBrowsers(browsers, context.browserName);
+    if (only && "error" in only)
+      return { ok: false, error: `expect(): ${only.error}` };
     const options = { timeout: context.actionTimeout };
     const negate = not === true;
     const verdict = negate ? "does not satisfy" : "satisfies";
@@ -115,11 +120,14 @@ export const expectTool = defineTool({
           error: `expect(): the check did not hold on the page, so it was not added: ${shortMessage(error)}`,
         };
       }
-      const events = context.steps.observe({
-        type: "expectPage",
-        not: negate,
-        expectation: expectation as PageExpectation,
-      });
+      const events = context.steps.observe(
+        {
+          type: "expectPage",
+          not: negate,
+          expectation: expectation as PageExpectation,
+        },
+        only,
+      );
       return {
         ok: true,
         message: `The page ${verdict} ${matcher}.${writtenText(events)}`,
@@ -147,12 +155,15 @@ export const expectTool = defineTool({
         error: `expect(): the check did not hold on ${label}, so it was not added: ${shortMessage(error)}`,
       };
     }
-    const events = context.steps.observe({
-      type: "expect",
-      locator: located.spec,
-      not: negate,
-      expectation: expectation as Expectation,
-    });
+    const events = context.steps.observe(
+      {
+        type: "expect",
+        locator: located.spec,
+        not: negate,
+        expectation: expectation as Expectation,
+      },
+      only,
+    );
     return {
       ok: true,
       message: `${label} ${verdict} ${matcher}.${writtenText(events)}`,

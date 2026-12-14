@@ -6,6 +6,7 @@ import type Locator from "../../locator/locator.js";
 import type { AgentEvent, LiveActedEvent } from "../types.js";
 import type { OriginPolicy } from "./origins.js";
 import type { Observation, RecorderEvent } from "../../recorder/normalise.js";
+import type { SupportedBrowser } from "../../types/browser.js";
 
 /** Secrets the agent may use: it knows the names; values are read here and go no further than the page */
 interface SecretAccess {
@@ -16,8 +17,14 @@ interface SecretAccess {
 
 /** What the shared tools need from the run's record of what was done: a spec writer, or the planner's tally */
 export interface ToolSink {
-  /** Takes note of one thing done on the page and returns the events it wrote (none when nothing is written) */
-  observe(observation: Observation): RecorderEvent[];
+  /**
+   * Takes note of one thing done on the page and returns the events it wrote (none when nothing is written).
+   * `browsers` limits the step it writes to those browsers; such a step is never merged with the ones around it
+   */
+  observe(
+    observation: Observation,
+    browsers?: SupportedBrowser[],
+  ): RecorderEvent[];
   /** Takes the last `count` steps back and returns how many went */
   undo(count: number): number;
   /** Steps in the run's record now, when it counts them (a spec writer does) */
@@ -42,6 +49,8 @@ export interface LiveHooks {
 /** What the tools of one run share */
 export interface ToolContext {
   page: Page;
+  /** The browser the page is in */
+  browserName: SupportedBrowser;
   snapshots: Snapshotter;
   steps: ToolSink;
   origins: OriginPolicy;

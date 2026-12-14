@@ -55,6 +55,8 @@ interface SinkInput {
 /** What replaying the test's steps needs from the run */
 interface ReplayInput {
   page: Page;
+  /** The browser the page is in */
+  browserName: SupportedBrowser;
   /** The environment's variables (`env.NAME`) */
   variables: Readonly<Record<string, string | number | boolean>>;
   /** The value of a secret in the run's environment; read locally, never shown */
@@ -73,7 +75,6 @@ interface VerifyInput extends Omit<ReplayInput, "emit"> {
   approve(suggestion: CodeSuggestion): Promise<boolean>;
   /** Shows the person a step of theirs the agent wants to take out and asks whether it may */
   approveEdit(question: StepEditQuestion): Promise<boolean>;
-  browserName: SupportedBrowser;
   environment: string | undefined;
   signal: AbortSignal;
 }

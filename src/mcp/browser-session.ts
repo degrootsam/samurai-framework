@@ -112,6 +112,7 @@ export class BrowserSession {
       try {
         const context: ToolContext = {
           page,
+          browserName: name,
           snapshots: new Snapshotter(page, {
             secretFields: this.options.secretFields ?? [],
           }),

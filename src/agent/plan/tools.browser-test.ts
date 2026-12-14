@@ -7,6 +7,7 @@ import { agentToolsFixture, OPTIONS, text } from "../../testing/agent-tools.js";
 import { Snapshotter } from "../snapshot.js";
 import type { ToolContext } from "../tools/context.js";
 import { OriginPolicy } from "../tools/origins.js";
+import { testBrowser } from "../../testing/test-browser.js";
 import { createPlan, parsePlan } from "./plan-file.js";
 import { PlanRecorder } from "./recorder.js";
 import { createPlanTools } from "./tools.js";
@@ -32,6 +33,7 @@ async function setup(
   );
   const context: ToolContext = {
     page,
+    browserName: testBrowser(),
     snapshots: new Snapshotter(page, { secretFields: [] }),
     steps: plan,
     origins: new OriginPolicy([fx.appOrigin()]),

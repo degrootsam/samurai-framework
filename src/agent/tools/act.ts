@@ -5,6 +5,7 @@ import { writtenText } from "../recording.js";
 import { leftAllowedOrigins } from "./origin-guard.js";
 import { pageAfter } from "./page-after.js";
 import { defineTool, type ToolContext } from "./context.js";
+import { browsersInput, stepBrowsers } from "./step-browsers.js";
 
 const KINDS = [
   "click",
@@ -147,8 +148,9 @@ export const act = defineTool({
       .string()
       .optional()
       .describe("fill: the text; select: the option; press: the key"),
+    browsers: browsersInput,
   }),
-  async execute({ kind, target, value }, context: ToolContext) {
+  async execute({ kind, target, value, browsers }, context: ToolContext) {
     const needs = VALUE_OF[kind];
     if (
       needs !== undefined &&
@@ -157,6 +159,9 @@ export const act = defineTool({
       return { ok: false, error: `act(): ${kind} needs a value: ${needs}` };
     if (needs === undefined && value !== undefined)
       return { ok: false, error: `act(): ${kind} takes no value` };
+    const only = stepBrowsers(browsers, context.browserName);
+    if (only && "error" in only)
+      return { ok: false, error: `act(): ${only.error}` };
     const located = await context.snapshots.locate(target);
     if (kind === "fill" && located.secret)
       return {
@@ -171,7 +176,10 @@ export const act = defineTool({
     await perform(kind, text, located, context.actionTimeout);
     const problem = await leftAllowedOrigins(context, before);
     if (problem) return { ok: false, error: `act(): ${problem}` };
-    const events = context.steps.observe(observationFor(kind, text, located));
+    const events = context.steps.observe(
+      observationFor(kind, text, located),
+      only,
+    );
     context.live?.acted({
       locator: located.locator,
       label: actedLabel(kind, text, located),

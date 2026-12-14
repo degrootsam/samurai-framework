@@ -209,6 +209,7 @@ export function startAgent<
         const replayed = await Promise.resolve(
           kind.replay?.(steps, {
             page,
+            browserName: prepared,
             variables: settings.variables,
             secret: (name) => run.secrets.get(name),
             emit: (event) => controller.emit(event),
@@ -233,6 +234,7 @@ export function startAgent<
         });
         const context: ToolContext = {
           page,
+          browserName: prepared,
           snapshots,
           steps,
           origins,

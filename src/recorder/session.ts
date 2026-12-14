@@ -227,6 +227,7 @@ export async function recordSpec(
             test: spec.test,
             at,
             page,
+            browserName,
             run,
             recorder,
             ended,

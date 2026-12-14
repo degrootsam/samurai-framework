@@ -43,6 +43,7 @@ function setup(
   );
   const context: ToolContext = {
     page,
+    browserName: "firefox",
     snapshots: {} as Snapshotter,
     steps,
     origins: new OriginPolicy(["http://localhost"]),

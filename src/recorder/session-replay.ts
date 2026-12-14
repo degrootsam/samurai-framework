@@ -71,6 +71,7 @@ async function replayBefore(input: {
   test: ParsedTest;
   at: number;
   page: Page;
+  browserName: SupportedBrowser;
   run: PreparedRun;
   onStep?: ReplayProgress | undefined;
   onStored?: StoredValue | undefined;
@@ -84,6 +85,7 @@ async function replayBefore(input: {
     test.steps.slice(0, input.at).map(({ step }) => step),
     {
       timeout: REPLAY_TIMEOUT,
+      browserName: input.browserName,
       variables: run.settings.variables,
       secret: (name) => run.secrets.get(name),
       inputs,
@@ -98,6 +100,7 @@ interface ReplayIntoInput {
   test: ParsedTest;
   at: number;
   page: Page;
+  browserName: SupportedBrowser;
   run: PreparedRun;
   /** Started with `replaying`: shows the progress in its toolbar */
   recorder: Recorder;

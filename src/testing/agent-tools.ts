@@ -85,6 +85,7 @@ export function agentToolsFixture(port: number) {
     const finished: string[] = [];
     const context: ToolContext = {
       page,
+      browserName: testBrowser(),
       snapshots: new Snapshotter(page, { secretFields: ["#key"] }),
       steps: new StepRecorder({
         file,

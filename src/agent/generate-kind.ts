@@ -122,7 +122,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       );
     }
   },
-  replay: async (steps, { page, variables, secret, emit }) => {
+  replay: async (steps, { page, browserName, variables, secret, emit }) => {
     if (!steps.continuing) return [];
     const inputs = Object.fromEntries(
       steps.inputs.map(({ name, default: value }) => [name, value]),
@@ -130,6 +130,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     if (!hasCode(steps))
       await replaySteps(page, steps.before, {
         timeout: REPLAY_TIMEOUT,
+        browserName,
         variables,
         secret,
         inputs,
@@ -196,6 +197,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         }
         await replaySteps(page, written, {
           timeout: REPLAY_TIMEOUT,
+          browserName: input.browserName,
           variables: input.variables,
           secret: input.secret,
           inputs: Object.fromEntries(

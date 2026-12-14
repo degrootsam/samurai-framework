@@ -47,6 +47,7 @@ function fakePage(calls: string[]) {
 
 const ctx = (extra: Partial<ReplayContext> = {}): ReplayContext => ({
   timeout: 1000,
+  browserName: "firefox",
   variables: { NAME: "ann", COUNT: 3 },
   secret: (name) => (name === "PASSWORD" ? "s3cret-value" : undefined),
   inputs: { who: "bob" },
@@ -349,4 +350,22 @@ test("a goto puts the stored values in its URL, and a pattern keeps its group", 
     ctx({ onStored: (name, value) => void calls.push(`${name}=${value}`) }),
   );
   assert.deepEqual(calls, ["id=4812", "goto(/receipts/4812)"]);
+});
+
+test("a step limited to other browsers is skipped; one for this browser is played", async () => {
+  const calls: string[] = [];
+  const steps: Step[] = [
+    { kind: "goto", url: "/a" },
+    { kind: "goto", url: "/chrome", browsers: ["chrome"] },
+    { kind: "goto", url: "/firefox", browsers: ["firefox"] },
+    { kind: "goto", url: "/both", browsers: ["chrome", "firefox"] },
+  ];
+  const seen: number[] = [];
+  await replaySteps(
+    fakePage(calls),
+    steps,
+    ctx({ browserName: "firefox", onStep: (n) => seen.push(n) }),
+  );
+  assert.deepEqual(calls, ["goto(/a)", "goto(/firefox)", "goto(/both)"]);
+  assert.deepEqual(seen, [1, 3, 4]);
 });
