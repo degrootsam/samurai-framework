@@ -375,6 +375,7 @@ session.handBack();
 | `key`     | `action` (`down`, `up`) and `key` as `KeyboardEvent.key` names it. A modifier is a key too: `Shift` down, the click, `Shift` up. A key it does not know is left out. |
 | `text`    | Text put in at the caret in one go (`input` fires, no key events), as a paste does.                                                                                  |
 
+- **Telling it is there.** The `agent` entry exports `PERSON_INPUT` (`true`): an app that loads a project's own copy of the framework can check it before it starts a headless run, and keep a visible window for an older framework.
 - **Only while the person drives.** Input before `takeOver()`, after `handBack()` or while paused is ignored. Inputs run one after the other in the order they were given; the promise settles when one ran and never rejects.
 - **Rate.** While the person drives, the page is looked at up to 10 times a second, whatever `maxFps` says.
 - **Tabs and pop-ups.** A tab or window the page opens while the person drives takes the stream (a `url` event says where it is) and their input. When it closes, the one before comes back. On `handBack()` the agent goes on in its own page; the tabs stay open. What the person does in another tab is not written into the test.

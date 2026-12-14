@@ -67,6 +67,12 @@ export type {
   PlanSession,
 } from "./types.js";
 /**
+ * True in a framework whose sessions take the person's input (`session.input()`, `chooseFiles()`): an app that
+ * loads the project's own copy of the framework can tell before it starts a headless run that the person can drive it
+ */
+export const PERSON_INPUT = true;
+
+/**
  * Starts the agent on a goal. The model is an AI SDK model object; the run opens a browser, writes typed steps
  * into the spec file as they succeed, and ends with an `ended` event whatever happens. Throws at once for a model
  * that is a string. Needs the optional packages `ai` and `zod`. With `plan` (the text of a plan from `runPlan`)
