@@ -1,3 +1,29 @@
+## 0.24.7 (2026-12-15)
+
+### 🚀 Features
+
+- **framework:** keep what the failing step found in its DOM snapshot
+- **framework:** check whether a model takes pictures with checkVision
+- **framework:** let the agent look at pictures with --pictures
+- **framework:** export PERSON_INPUT so an app can tell a session takes input
+- **framework:** a person drives the agent's headless browser through the stream
+- **framework:** report every step of a test and keep a DOM snapshot after each
+- **framework:** keep a DOM snapshot of a failed test
+- **framework:** reach into iframes with frameLocator, also for the agent
+- **framework:** find and act on elements inside web components
+- **framework:** let the writing agent ask before it sends a form
+
+### 🩹 Fixes
+
+- **framework:** mask a secret in a DOM snapshot where the HTML escaped it
+- **framework:** take a step's DOM snapshot when its use of the page ends
+- **framework:** keep the unit tests' fake pages working with the shadow search
+- **framework:** let the agent type a password the goal itself gives
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.6 (2026-12-14)
 
 ### 🚀 Features
