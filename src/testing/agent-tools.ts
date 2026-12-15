@@ -81,6 +81,8 @@ export function agentToolsFixture(port: number) {
     const file = path.join(dir, `run-${++counter}.spec.ts`);
     const events: AgentEvent[] = [];
     const questions: string[] = [];
+    /** The choices offered with each question, in the same order */
+    const choices: (string[] | undefined)[] = [];
     const answers = [...(overrides.answers ?? [])];
     const finished: string[] = [];
     const context: ToolContext = {
@@ -102,8 +104,9 @@ export function agentToolsFixture(port: number) {
       },
       vision: false,
       actionTimeout: 1500,
-      ask: async (question) => {
+      ask: async (question, options) => {
         questions.push(question);
+        choices.push(options);
         return answers.shift() ?? "deny";
       },
       finish: (summary) => finished.push(summary),
@@ -136,6 +139,7 @@ export function agentToolsFixture(port: number) {
       file,
       events,
       questions,
+      choices,
       finished,
       context,
       call,

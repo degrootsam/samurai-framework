@@ -270,6 +270,9 @@ export function startAgent<
           emit: (event) => controller.emit(event),
           ...(live && { live }),
           secretOnScreen: false,
+          ...(options.rememberSecretSites === true && {
+            rememberSecretSites: true,
+          }),
         };
         const asks = personAsks(controller);
         await kind.guard?.(page, steps, {

@@ -112,7 +112,13 @@ export type AgentEvent =
    * Only while the person drives: the browser asks for something a streamed page cannot show, such as the sign-in
    * prompt of an HTTP server (`sign-in`)
    */
-  | { type: "outside"; kind: "sign-in"; at: number };
+  | { type: "outside"; kind: "sign-in"; at: number }
+  /**
+   * Only with `rememberSecretSites`: the person answered "always allow on this site" when the agent asked to type the
+   * secret `name` on `site` (an origin), which is not one of its own. Save it for the caller's next runs (with the
+   * secret's `secretSites`); for the rest of this run the site counts as the secret's own (a plain field still asks)
+   */
+  | { type: "secretSite"; name: string; site: string };
 
 /** The agent is on this step of the plan it follows */
 export interface PlanStepEvent {
@@ -308,6 +314,13 @@ export interface BaseAgentOptions extends ProjectOptions {
    * URL, else the start page's site. Anywhere else the person is asked. @default {}
    */
   secretSites?: Record<string, string[]>;
+  /**
+   * Offer "always allow on this site" when the agent asks to type a secret on a site that is not its own. That answer
+   * remembers only the site, not the field: a plain field there is still asked about. The run then emits a
+   * `secretSite` event for the caller to save, for example into its `secretSites`.
+   * @default false
+   */
+  rememberSecretSites?: boolean;
   /** CSS selectors of fields whose value must never be shown to the model, besides password fields */
   secretFields?: string[];
   /** Whether the model takes images, so `screenshot` works. @default false */

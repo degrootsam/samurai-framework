@@ -231,6 +231,102 @@ test(
   },
 );
 
+const focusPasswordField =
+  "document.body.innerHTML = '<input type=password id=p>'; document.getElementById('p').focus()";
+const focusPlainField =
+  "document.body.innerHTML = '<input id=t>'; document.getElementById('t').focus()";
+const ALWAYS = "always allow on this site";
+
+test(
+  "with rememberSecretSites, always allowing a site in a password field types the secret, emits secretSite and asks no more there",
+  OPTIONS,
+  async () => {
+    const other = fx.otherOrigin();
+    const run = await setup({
+      origins: new OriginPolicy([fx.appOrigin(), other]),
+      rememberSecretSites: true,
+      answers: [ALWAYS],
+    });
+    await run.call("navigate", { url: other });
+    await page().evaluate(focusPasswordField);
+    const typed = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(typed.ok, true, text(typed));
+    assert.deepEqual(run.choices, [[ALWAYS, "allow", "deny"]]);
+    assert.deepEqual(
+      run.events.filter((event) => event.type === "secretSite"),
+      [{ type: "secretSite", name: "PASSWORD", site: new URL(other).origin }],
+    );
+    await page().evaluate(focusPasswordField);
+    const again = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(again.ok, true, text(again));
+    assert.equal(run.questions.length, 1);
+    // The site is the secret's own now, but a plain field there is still asked about, with allow or deny only
+    await page().evaluate(focusPlainField);
+    const plain = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(plain.ok, false);
+    assert.deepEqual(run.choices[1], ["allow", "deny"]);
+    assert.match(run.questions[1]!, /which is not a password field\. Allow/);
+  },
+);
+
+test(
+  "with rememberSecretSites, always allowing a site in a plain field remembers the site but not the field",
+  OPTIONS,
+  async () => {
+    const other = fx.otherOrigin();
+    const run = await setup({
+      origins: new OriginPolicy([fx.appOrigin(), other]),
+      rememberSecretSites: true,
+      answers: [ALWAYS],
+    });
+    await run.call("navigate", { url: other });
+    await page().evaluate(focusPlainField);
+    const typed = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(typed.ok, true, text(typed));
+    assert.deepEqual(run.choices, [[ALWAYS, "allow", "deny"]]);
+    assert.deepEqual(
+      run.events.filter((event) => event.type === "secretSite"),
+      [{ type: "secretSite", name: "PASSWORD", site: new URL(other).origin }],
+    );
+    // A password field on that site goes without a question; the same plain field asks again
+    await page().evaluate(focusPasswordField);
+    assert.equal((await run.call("useSecret", { name: "PASSWORD" })).ok, true);
+    assert.equal(run.questions.length, 1);
+    await page().evaluate(focusPlainField);
+    assert.equal((await run.call("useSecret", { name: "PASSWORD" })).ok, false);
+    assert.deepEqual(run.choices[1], ["allow", "deny"]);
+  },
+);
+
+test(
+  "without rememberSecretSites, or on the secret's own site, the person can only allow or deny",
+  OPTIONS,
+  async () => {
+    const other = fx.otherOrigin();
+    const run = await setup({
+      origins: new OriginPolicy([fx.appOrigin(), other]),
+      answers: [ALWAYS],
+    });
+    await run.call("navigate", { url: other });
+    await page().evaluate(focusPasswordField);
+    assert.equal((await run.call("useSecret", { name: "PASSWORD" })).ok, false);
+    assert.deepEqual(run.choices, [["allow", "deny"]]);
+    // A plain field on the secret's own site never offers it, even with the option
+    const own = await setup({ rememberSecretSites: true });
+    await own.call("navigate", { url: "/" });
+    await own.call("act", {
+      kind: "click",
+      target: await own.ref(/\[(e\d+)\] textbox "Email"/),
+    });
+    await own.call("useSecret", { name: "PASSWORD" });
+    assert.deepEqual(own.choices, [["allow", "deny"]]);
+    assert.equal(
+      [...run.events, ...own.events].some((e) => e.type === "secretSite"),
+      false,
+    );
+  },
+);
+
 test("a variable is typed and written as env.NAME", OPTIONS, async () => {
   const run = await setup({ variables: { EMAIL: "ann@example.com" } });
   await run.call("navigate", { url: "/" });

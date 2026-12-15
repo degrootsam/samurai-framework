@@ -76,8 +76,13 @@ export interface ToolContext {
   secretOnScreen: boolean;
   /** `act` and `navigate` answer with what changed on the page */
   showPage?: boolean;
-  /** What the person allowed `useSecret` in this run: a secret, the site and, for a plain field, the field */
+  /**
+   * What the person allowed `useSecret` in this run: a secret, the site and, for a plain field, the field; or a
+   * secret's site they always allowed
+   */
   allowedSecretUses?: Set<string>;
+  /** `useSecret` may offer "always allow on this site" and then emits a `secretSite` event */
+  rememberSecretSites?: boolean;
 }
 
 /** Time (ms) an action or an assertion of a run waits for the element */
