@@ -6,6 +6,7 @@ import type { SupportedBrowser } from "../types/browser.js";
 import type { RunSamurai } from "../runner/samurai-process.js";
 import type { PlanSendQuestion } from "./plan/send-question.js";
 import type { PromptInput } from "./prompt.js";
+import type { ReplayError } from "./replay.js";
 import type { PersonRecording } from "./take-over.js";
 import type { Snapshotter } from "./snapshot.js";
 import type { AgentTool, ToolContext, ToolSink } from "./tools/context.js";
@@ -145,6 +146,8 @@ export interface RunKind<
   /** The first message after the goal: the page as it is now, or that there is none */
   opening(options: O, first: string, sink: S): string;
   /** The run is over, however it ended: what the record still has to become */
+  /** The run finished with a step that failed while replaying still not fixed: the error it ends with */
+  replayLeft?(sink: S): ReplayError | undefined;
   ended?(sink: S, verdict: AgentVerdict | undefined): void;
   /** Names the secrets the written steps read */
   secrets(sink: S): string[];

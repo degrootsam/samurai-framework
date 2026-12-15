@@ -13,6 +13,7 @@ import {
 } from "../tools/context.js";
 import type { AgentVerdict, StepEditQuestion } from "../types.js";
 import { earlierStepTools } from "./earlier-steps.js";
+import { fixingReplay } from "./replay-fix.js";
 import type { WrittenRun } from "./run-written.js";
 
 /** How often the agent may repair the test when nothing else is said */
@@ -33,7 +34,10 @@ export interface VerifierInput {
   /** Asks whether the test may be run at all; undefined when it needs no yes */
   mayRun?(): Promise<boolean>;
   /** Plays the steps on the agent's page, from a visitor's first visit when the test starts from one */
-  replay(steps: readonly Step[]): Promise<void>;
+  replay(
+    steps: readonly Step[],
+    onStep?: (n: number, total: number, text: string) => void,
+  ): Promise<void>;
 }
 
 /**
@@ -105,6 +109,8 @@ export class Verifier {
       context.finish(summary);
       return { ok: true, message: "Finished." };
     };
+    // A step that failed while replaying is still not fixed: the run ends, and the test goes back to how it was
+    if (fixingReplay(steps)) return done();
     if (steps.fixing && steps.written().length === 0) {
       if (!wrong)
         return {

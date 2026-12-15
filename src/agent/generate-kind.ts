@@ -9,6 +9,14 @@ import { setUpPageFixtures } from "../runner/page-fixtures.js";
 import { DEFAULT_PORT } from "../runner/ports.js";
 import { ReplayError, replaySteps } from "./replay.js";
 import { runWritten } from "./verify/run-written.js";
+import {
+  allowReplayFix,
+  cannotFix,
+  fixingReplay,
+  replayFixSection,
+  replayLeft,
+  startReplayFix,
+} from "./verify/replay-fix.js";
 import { CodeFixer } from "./verify/code-fixer.js";
 import { DEFAULT_REPAIRS, Verifier } from "./verify/verifier.js";
 import { stepToSource } from "../steps/emit.js";
@@ -95,7 +103,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       throw new Error(CONTINUE_NEEDS_TEST);
     if (options.fix && options.continueAt === undefined)
       throw new Error("fix needs continueAt: the step to repair");
-    return new StepRecorder({
+    const recorder = new StepRecorder({
       at: options.continueAt,
       fix: Boolean(options.fix),
       file: options.file,
@@ -111,6 +119,10 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
           source,
         }),
     });
+    // A step that fails while replaying is fixed by the agent, which asks before it changes the person's step
+    if (options.continueAt !== undefined && options.verify && options.earlierSteps && !options.fix)
+      allowReplayFix(recorder);
+    return recorder;
   },
   test: (steps, options) =>
     options.create === undefined
@@ -119,7 +131,12 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
   placesPage: (steps) => hasCode(steps),
   fixtures: async (steps, { signal, emit, ...input }) => {
     if (!steps.continuing) return undefined;
-    if (hasCode(steps)) return runBefore(steps, { ...input, signal, emit });
+    if (hasCode(steps))
+      return runBefore(steps, { ...input, signal, emit }).catch(
+        (error: unknown) => {
+          throw cannotFix(steps, error);
+        },
+      );
     try {
       return await setUpPageFixtures({
         file: steps.file,
@@ -128,8 +145,11 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         ...input,
       });
     } catch (error) {
-      throw new ReplayError(
-        maskText(error instanceof Error ? error.message : String(error)),
+      throw cannotFix(
+        steps,
+        new ReplayError(
+          maskText(error instanceof Error ? error.message : String(error)),
+        ),
       );
     }
   },
@@ -138,17 +158,21 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     const inputs = Object.fromEntries(
       steps.inputs.map(({ name, default: value }) => [name, value]),
     );
+    const replayed = steps.before;
     if (!hasCode(steps))
-      await replaySteps(page, steps.before, {
+      await replaySteps(page, replayed, {
         timeout: REPLAY_TIMEOUT,
         browserName,
         variables,
         secret,
         inputs,
         onStep: (n, total, text) => emit({ type: "replay", n, total, text }),
+      }).catch((error: unknown) => {
+        if (!startReplayFix(steps, error, replayed.length, emit))
+          throw cannotFix(steps, error);
       });
     steps.takeOut();
-    return steps.before.flatMap((step) =>
+    return replayed.flatMap((step) =>
       step.kind === "goto" && typeof step.url === "string" ? step.url : [],
     );
   },
@@ -224,7 +248,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         (typeof options.verify === "object"
           ? options.verify.repairs
           : undefined) ?? (options.fix ? FIX_REPAIRS : DEFAULT_REPAIRS),
-      replay: async (written) => {
+      replay: async (written, onStep) => {
         if (input.again) return input.again();
         // The test starts as a new visitor; one that is continued may start from its fixtures' session instead
         if (!steps.continuing) {
@@ -241,6 +265,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
           inputs: Object.fromEntries(
             steps.inputs.map(({ name, default: value }) => [name, value]),
           ),
+          ...(onStep && { onStep }),
         });
       },
     });
@@ -262,13 +287,16 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
     const resume = steps.fixing
       ? `${fixSection(steps, typeof options.fix === "object" ? options.fix.error : undefined)}\n\n`
       : steps.continuing
-        ? `${continueSection(steps, Boolean(options.verify && options.earlierSteps))}\n\n`
+        ? `${continueSection(steps, Boolean(options.verify && options.earlierSteps))}${replayFixSection(steps)}\n\n`
         : "";
     if (options.plan === undefined) return `${goal}${resume}${first}`;
     const questions = questionsSection(options.plan);
     return `${goal}${resume}Plan (written earlier by another agent; follow it, but check each step on the live page):\n${options.plan.trim()}\n\n${questions === "" ? "" : `${questions}\n\n`}${first}`;
   },
+  replayLeft: (steps) => replayLeft(steps),
   ended: (steps, verdict) => {
+    // A step that failed while replaying was not fixed: the test goes back to how it was before the run
+    if (fixingReplay(steps)) return steps.putBack();
     // The person's steps the agent changed or took out stay so only when the test passed, or nobody could run it
     if (verdict?.status !== "passed" && verdict?.status !== "not-run")
       steps.putBackChanges();

@@ -69,6 +69,13 @@ export type AgentEvent =
   | { type: "permissions"; change: PermissionsChange; source: string }
   /** Continue mode: step `n` of `total` (1-based) is being replayed on the page; it is not written again */
   | { type: "replay"; n: number; total: number; text: string }
+  /**
+   * Continue mode with `verify` and `earlierSteps`: step `step` failed while replaying (`error`), and the agent fixes it
+   * first. It goes back to that step (a `continue-at` event comes first) and asks before it changes it; once it is
+   * fixed, the replay goes on to where the agent continues after the first `continueAt` steps (`replay` and
+   * `continue-at` events)
+   */
+  | { type: "replay-fix"; step: number; error: string; continueAt: number }
   /** A planning run recorded step `n` of the plan file */
   | { type: "plan-step"; n: number; text: string }
   /**
@@ -277,6 +284,12 @@ export interface AgentResult {
   failedIn?: "replay";
   /** With `failedIn`: the 1-based number of the step that failed or cannot be replayed (as in "step N ..."), when known */
   replayStep?: number;
+  /**
+   * With `failedIn`, when the agent may fix a step that fails while replaying (`verify` and `earlierSteps`): `kept`,
+   * the person kept the step it asked to change; `failed`, it could not fix it, or may not (custom code, a fixture
+   * that fails). The test is as it was before the run either way
+   */
+  replayFix?: "kept" | "failed";
   file: string;
   /** Full name of the test the steps went into */
   test: string;

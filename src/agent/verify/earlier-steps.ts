@@ -4,11 +4,13 @@ import type { Step } from "../../steps/model.js";
 import { PAGE_NOW } from "../prune-history.js";
 import type { StepRecorder } from "../recording.js";
 import type { StepEditQuestion } from "../types.js";
+import { afterFix, keptStep } from "./replay-fix.js";
 import {
   defineTool,
   shortMessage,
   type AgentTool,
   type ToolContext,
+  type ToolResult,
 } from "../tools/context.js";
 
 /**
@@ -23,7 +25,10 @@ export function earlierStepTools(
     replay,
     approveEdit,
   }: {
-    replay: (steps: readonly Step[]) => Promise<void>;
+    replay: (
+      steps: readonly Step[],
+      onStep?: (n: number, total: number, text: string) => void,
+    ) => Promise<void>;
     /** Shows the person the step and asks whether it may go */
     approveEdit: (question: StepEditQuestion) => Promise<boolean>;
   },
@@ -79,18 +84,21 @@ export function earlierStepTools(
       if ("problem" in found)
         return { ok: false, error: `removeStep(): ${found.problem}` };
       const before = stepToSource(found.step);
-      if (!(await approveEdit({ step, before, why })))
+      if (!(await approveEdit({ step, before, why }))) {
+        if (keptStep(steps, found.step)) return endsRun(context, step);
         return {
           ok: false,
           error: `removeStep(): the person kept step ${step} (${before}); leave it in the test`,
         };
+      }
       const problem = steps.removeLater(step, why);
       if (problem) return { ok: false, error: `removeStep(): ${problem}` };
       context.emit({
         type: "step-edit",
         edit: steps.changes[steps.changes.length - 1]!,
       });
-      return { ok: true, message: `Took step ${step} out of the test.` };
+      const more = await afterFix(steps, found.step, replay, context.emit);
+      return { ok: true, message: `Took step ${step} out of the test.${more}` };
     },
   });
   const replaceStep = defineTool({
@@ -118,6 +126,7 @@ export function earlierStepTools(
       steps.holdLast();
       if (!(await approveEdit({ step: step - 1, before, after, why }))) {
         steps.dropHeld();
+        if (keptStep(steps, found.before)) return endsRun(context, step - 1);
         return {
           ok: false,
           error: `replaceStep(): the person kept step ${step - 1} (${before}), and your step (${after}) is out of the test; go on without this change`,
@@ -128,11 +137,21 @@ export function earlierStepTools(
         type: "step-edit",
         edit: steps.changes[steps.changes.length - 1]!,
       });
+      const more = await afterFix(steps, found.before, replay, context.emit);
       return {
         ok: true,
-        message: `Step ${step - 1} is now ${after}. Your next steps go after it.`,
+        message: `Step ${step - 1} is now ${after}. Your next steps go after it.${more}`,
       };
     },
   });
   return [goBack(context), removeStep(context), replaceStep(context)];
+}
+
+/** The person kept the step that failed while replaying: the run cannot go past it, so it ends */
+function endsRun(context: ToolContext, step: number): ToolResult {
+  context.finish(`The person kept step ${step}.`);
+  return {
+    ok: false,
+    error: `the person kept step ${step}, which fails while replaying, so the run ends here. Call nothing more.`,
+  };
 }

@@ -168,11 +168,20 @@ export class StepRecorder {
     const code = this.earlier.findIndex(({ kind }) => kind === "custom");
     if (code >= 0)
       return `step ${code + 1} is custom code, which cannot be replayed`;
-    this.later = [...this.earlier.slice(n - 1), ...this.later];
-    this.earlier = this.earlier.slice(0, n - 1);
-    this.start = this.steps = n - 1;
-    this.normaliser = this.fresh();
+    this.moveTo(n - 1);
     return undefined;
+  }
+
+  /**
+   * Continue mode: the agent writes its next steps after the test's first `at` steps, as they are now, and the rest
+   * stay after them; `undo` stops there. For `goBack`, and for the replay going on after a fixed step
+   */
+  public moveTo(at: number): void {
+    const all = this.all();
+    this.earlier = all.slice(0, at);
+    this.later = all.slice(at);
+    this.start = this.steps = at;
+    this.normaliser = this.fresh();
   }
 
   /** The person's step `n` (1-based), one after the agent's, when the agent may take it out; else why not */
@@ -284,7 +293,9 @@ export class StepRecorder {
         continue;
       }
       this.writeLater({ op: "insert", index: edit.index, step: edit.before });
-      this.later.splice(edit.index - this.steps, 0, edit.before);
+      // A step taken out before where the agent writes now (the replay went on after it) goes back there
+      if (edit.index < this.steps) this.moveTo(this.steps + 1);
+      else this.later.splice(edit.index - this.steps, 0, edit.before);
     }
   }
 

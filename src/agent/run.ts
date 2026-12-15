@@ -18,6 +18,7 @@ import { generateKind } from "./generate-kind.js";
 import { personAsks } from "./person-asks.js";
 import { PersonDriving } from "./person-driving.js";
 import { ReplayError } from "./replay.js";
+import { ReplayFixError } from "./verify/replay-fix.js";
 import { modelRefusal, type ModelRefusal } from "./refusal.js";
 import type { PageSetup, RunKind, RunSink, RunVerifier } from "./run-kind.js";
 import { toSdkTools, type AiModule } from "./sdk-tools.js";
@@ -141,7 +142,7 @@ export function startAgent<
     refusal?: ModelRefusal;
     limit?: "step-limit" | "token-limit";
     /** Set when the replay of the existing steps threw: the step that failed, when the error names one */
-    replay?: { step?: number };
+    replay?: { step?: number; tried?: "kept" | "failed" };
     text: string;
   } = { text: "" };
 
@@ -182,6 +183,7 @@ export function startAgent<
           done.replay = {
             ...(error instanceof ReplayError &&
               error.step !== undefined && { step: error.step }),
+            ...(error instanceof ReplayFixError && { tried: error.tried }),
           };
           throw error;
         };
@@ -339,6 +341,8 @@ export function startAgent<
           tally,
         });
         done.text = outcome.text;
+        const left = tally.finished ? kind.replayLeft?.(steps) : undefined;
+        if (left) inReplay(left);
         if (outcome.limit) done.limit = outcome.limit;
       } finally {
         await person.driving?.end().catch(() => undefined);
@@ -381,6 +385,7 @@ export function startAgent<
             ...(done.replay.step !== undefined && {
               replayStep: done.replay.step,
             }),
+            ...(done.replay.tried && { replayFix: done.replay.tried }),
           }),
         file: steps?.file ?? kind.file(options),
         test: steps?.testName ?? "",
