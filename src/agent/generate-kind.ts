@@ -120,7 +120,12 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         }),
     });
     // A step that fails while replaying is fixed by the agent, which asks before it changes the person's step
-    if (options.continueAt !== undefined && options.verify && options.earlierSteps && !options.fix)
+    if (
+      options.continueAt !== undefined &&
+      options.verify &&
+      options.earlierSteps &&
+      !options.fix
+    )
       allowReplayFix(recorder);
     return recorder;
   },

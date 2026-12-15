@@ -62,7 +62,10 @@ function replaceNext(steps: StepRecorder, name: string): Step {
 test("a step that fails while replaying moves the agent before it, and tells the person", async () => {
   await continuing(4, async (steps) => {
     const events: AgentEvent[] = [];
-    assert.equal(startReplayFix(steps, failed(2), 4, (e) => events.push(e)), true);
+    assert.equal(
+      startReplayFix(steps, failed(2), 4, (e) => events.push(e)),
+      true,
+    );
     assert.equal(steps.count, 1);
     assert.equal(steps.after.length, 4);
     assert.deepEqual(events, [
@@ -79,13 +82,22 @@ test("without the option, or without a step number, the replay error ends the ru
   await continuing(
     4,
     async (steps) => {
-      assert.equal(startReplayFix(steps, failed(2), 4, () => {}), false);
+      assert.equal(
+        startReplayFix(steps, failed(2), 4, () => {}),
+        false,
+      );
     },
     false,
   );
   await continuing(4, async (steps) => {
-    assert.equal(startReplayFix(steps, new ReplayError("no page"), 4, () => {}), false);
-    assert.equal(startReplayFix(steps, new Error("x"), 4, () => {}), false);
+    assert.equal(
+      startReplayFix(steps, new ReplayError("no page"), 4, () => {}),
+      false,
+    );
+    assert.equal(
+      startReplayFix(steps, new Error("x"), 4, () => {}),
+      false,
+    );
     assert.equal(fixingReplay(steps), false);
     assert.equal(replayFixSection(steps), "");
   });
@@ -152,7 +164,10 @@ test("t", async ({ page }) => {
   await withProject({ projectDir: dir, config: {} }, async () => {
     const steps = new StepRecorder({ file: "a.spec.ts", test: "t", at: 2 });
     allowReplayFix(steps);
-    assert.equal(startReplayFix(steps, failed(2), 2, () => {}), false);
+    assert.equal(
+      startReplayFix(steps, failed(2), 2, () => {}),
+      false,
+    );
     const ended = cannotFix(steps, failed(2));
     assert.ok(ended instanceof ReplayFixError);
     assert.equal(ended.tried, "failed");
@@ -174,7 +189,15 @@ test("without the option a replay error is not changed", async () => {
 test("a change to another step does not count as the fix", async () => {
   await continuing(4, async (steps) => {
     startReplayFix(steps, failed(2), 4, () => {});
-    assert.equal(await afterFix(steps, steps.after[2]!, async () => {}, () => {}), "");
+    assert.equal(
+      await afterFix(
+        steps,
+        steps.after[2]!,
+        async () => {},
+        () => {},
+      ),
+      "",
+    );
     assert.equal(fixingReplay(steps), true);
   });
 });
@@ -196,7 +219,12 @@ test("putting the test back after the replay went on past a removed step", async
     const before = now();
     startReplayFix(steps, failed(2), 4, () => {});
     assert.equal(steps.removeLater(2, "gone"), undefined);
-    await afterFix(steps, steps.changes[0]!.before, async () => {}, () => {});
+    await afterFix(
+      steps,
+      steps.changes[0]!.before,
+      async () => {},
+      () => {},
+    );
     assert.equal(steps.count, 3);
     steps.putBackChanges();
     assert.equal(now(), before);

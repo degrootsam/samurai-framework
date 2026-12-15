@@ -83,7 +83,8 @@ export function startReplayFix(
 
 /** Whether the agent may put a step of its own in place of `step`: not code, an output or a screenshot */
 const fixable = (step: Step | undefined) =>
-  step !== undefined && !["custom", "saveOutput", "screenshot"].includes(step.kind);
+  step !== undefined &&
+  !["custom", "saveOutput", "screenshot"].includes(step.kind);
 
 /**
  * The replay failed with `error` where the agent may not fix it (custom code, a fixture, a screenshot): when fixing is
@@ -154,5 +155,7 @@ export async function afterFix(
 /** The error the run ends with when the agent finished with a step still to fix, else undefined */
 export function replayLeft(steps: StepRecorder): ReplayFixError | undefined {
   const fix = fixes.get(steps);
-  return fix && new ReplayFixError(fix.message, fix.n, fix.kept ? "kept" : "failed");
+  return (
+    fix && new ReplayFixError(fix.message, fix.n, fix.kept ? "kept" : "failed")
+  );
 }
