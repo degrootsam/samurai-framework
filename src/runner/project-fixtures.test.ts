@@ -60,7 +60,11 @@ describe("readProjectFixtures", () => {
 describe("projectFixtureCatalog", () => {
   it("lists the app-made fixtures after the code ones, with their kind, file and where they are off", () => {
     const dir = projectWith({
-      paymentsDown: { label: "Payments down", icon: "wifi-off", off: ["production"] },
+      paymentsDown: {
+        label: "Payments down",
+        icon: "wifi-off",
+        off: ["production"],
+      },
     });
     const catalog = projectFixtureCatalog({ fixtures: [shop] }, dir);
     assert.deepEqual(
@@ -103,31 +107,37 @@ describe("in a run", () => {
 
   it("a test made with the plain test gets the project's fixtures; its own extend wins a shared name", async () => {
     const dir = projectWith({ paymentsDown: {} });
-    await withProject({ projectDir: dir, config, environment: "staging" }, async () => {
-      assert.deepEqual(
-        [...(fixtureLayersOf({}) ?? new Map()).keys()],
-        ["order", "customer", "paymentsDown"],
-      );
-      const own = samurai.extend<any>({ order: make });
-      const layers = fixtureLayersOf({ extension: layersOf(own) })!;
-      assert.equal(layers.get("order"), layersOf(own)!.get("order"));
-      checkTestFixtureUse({ fixtures: { paymentsDown: true } }, undefined);
-      const use = await effectiveFixtureUse(plainTest());
-      assert.deepEqual(use.attach, ["paymentsDown"]);
-      assert.equal(use.disabled.size, 0);
-    });
+    await withProject(
+      { projectDir: dir, config, environment: "staging" },
+      async () => {
+        assert.deepEqual(
+          [...(fixtureLayersOf({}) ?? new Map()).keys()],
+          ["order", "customer", "paymentsDown"],
+        );
+        const own = samurai.extend<any>({ order: make });
+        const layers = fixtureLayersOf({ extension: layersOf(own) })!;
+        assert.equal(layers.get("order"), layersOf(own)!.get("order"));
+        checkTestFixtureUse({ fixtures: { paymentsDown: true } }, undefined);
+        const use = await effectiveFixtureUse(plainTest());
+        assert.deepEqual(use.attach, ["paymentsDown"]);
+        assert.equal(use.disabled.size, 0);
+      },
+    );
     assert.equal(fixtureLayersOf({}), undefined);
   });
 
   it("a fixture file's off list turns it off in those environments", async () => {
     const dir = projectWith({ paymentsDown: { off: ["production"] } });
-    await withProject({ projectDir: dir, config, environment: "production" }, async () => {
-      const use = await effectiveFixtureUse(plainTest());
-      assert.equal(
-        use.disabled.get("paymentsDown"),
-        "Fixture paymentsDown is turned off in production",
-      );
-    });
+    await withProject(
+      { projectDir: dir, config, environment: "production" },
+      async () => {
+        const use = await effectiveFixtureUse(plainTest());
+        assert.equal(
+          use.disabled.get("paymentsDown"),
+          "Fixture paymentsDown is turned off in production",
+        );
+      },
+    );
   });
 
   it("a broken fixture file refuses the run before any test", async () => {

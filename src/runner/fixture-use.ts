@@ -8,10 +8,7 @@ import type { SamuraiTestConfig } from "../types/config.js";
 import type { RegisteredTestCase } from "../types/test.js";
 import type { FixtureLayers } from "./fixture-defs.js";
 import type { FixtureCatalogEntry } from "./fixture-registry.js";
-import {
-  activeProjectFixtures,
-  fixtureLayersOf,
-} from "./project-fixtures.js";
+import { activeProjectFixtures, fixtureLayersOf } from "./project-fixtures.js";
 import { useLayers } from "./use-options.js";
 
 /** What the fixture keys of the `use` layers come to for one test */

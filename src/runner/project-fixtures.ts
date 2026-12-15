@@ -39,7 +39,10 @@ export function readProjectFixtures(
   const layers = new Map<string, readonly FixtureDef[]>();
   for (const test of config.fixtures ?? [])
     for (const [name, defs] of layersOf(test) ?? []) layers.set(name, defs);
-  const dir = path.resolve(projectDir, config.fixturesDir ?? DEFAULT_FIXTURES_DIR);
+  const dir = path.resolve(
+    projectDir,
+    config.fixturesDir ?? DEFAULT_FIXTURES_DIR,
+  );
   const files = new Map<string, FixtureFile>();
   for (const file of readFixtureFiles(dir)) {
     if (layers.has(file.name))
@@ -55,7 +58,9 @@ export function readProjectFixtures(
 let active: ProjectFixtures | undefined;
 
 /** Makes `fixtures` the ones every test of this process can use; `undefined` when the run ends */
-export function setProjectFixtures(fixtures: ProjectFixtures | undefined): void {
+export function setProjectFixtures(
+  fixtures: ProjectFixtures | undefined,
+): void {
   active = fixtures;
 }
 
@@ -89,24 +94,22 @@ export function projectFixtureCatalog(
   const { files } = readProjectFixtures(config, projectDir);
   return [
     ...code,
-    ...[...files.values()].map(
-      (file): FixtureCatalogEntry => ({
-        name: file.name,
-        label: file.label ?? file.name,
-        ...(file.icon !== undefined && { icon: file.icon }),
-        ...(file.description !== undefined && {
-          description: file.description,
-        }),
-        scope: "test",
-        auto: false,
-        overridesBuiltIn: false,
-        dependencies: ["page"],
-        made: {
-          kind: file.kind,
-          file: path.relative(projectDir, file.file).split(path.sep).join("/"),
-        },
-        ...(file.off.length > 0 && { off: [...file.off] }),
+    ...[...files.values()].map((file): FixtureCatalogEntry => ({
+      name: file.name,
+      label: file.label ?? file.name,
+      ...(file.icon !== undefined && { icon: file.icon }),
+      ...(file.description !== undefined && {
+        description: file.description,
       }),
-    ),
+      scope: "test",
+      auto: false,
+      overridesBuiltIn: false,
+      dependencies: ["page"],
+      made: {
+        kind: file.kind,
+        file: path.relative(projectDir, file.file).split(path.sep).join("/"),
+      },
+      ...(file.off.length > 0 && { off: [...file.off] }),
+    })),
   ];
 }

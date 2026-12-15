@@ -15,7 +15,12 @@ const fileWith = (options: unknown, extra: object = {}, dir = "/p/fixtures") =>
 describe("networkRules", () => {
   test("reads the rules in order", () => {
     const rules = [
-      { url: "**/pay", action: "fulfill", status: 503, json: { error: "down" } },
+      {
+        url: "**/pay",
+        action: "fulfill",
+        status: 503,
+        json: { error: "down" },
+      },
       { url: "**/slow", action: "delay", delayMs: 10 },
       { url: "**/ads/**", action: "abort" },
     ];
@@ -27,26 +32,60 @@ describe("networkRules", () => {
       const file = fileWith({});
       return () => networkRules(file, { rules: [rule] });
     };
-    assert.throws(one(1), /mocks\.fixture\.json: options\.rules\[0\] must be an object/);
-    assert.throws(one({ action: "abort" }), /rules\[0\]\.url must be a URL pattern/);
-    assert.throws(one({ url: "x", action: "block" }), /action must be fulfill, abort or delay/);
-    assert.throws(one({ url: "x", action: "fulfill", status: 2.5 }), /status must be a whole number/);
-    assert.throws(one({ url: "x", action: "fulfill", json: 1, bodyFile: "a" }), /json or bodyFile, not both/);
-    assert.throws(one({ url: "x", action: "fulfill", headers: { a: 1 } }), /headers must map names to text/);
-    assert.throws(one({ url: "x", action: "delay", delayMs: -1 }), /delayMs must be a number/);
-    assert.throws(one({ url: "x", action: "abort", method: "GET" }), /unknown key "method"/);
-    assert.throws(() => networkRules(fileWith({}), { har: { file: "a.har" } }), /HAR file is not supported yet/);
-    assert.throws(() => networkRules(fileWith({}), { rules: {} }), /options\.rules must be a list/);
+    assert.throws(
+      one(1),
+      /mocks\.fixture\.json: options\.rules\[0\] must be an object/,
+    );
+    assert.throws(
+      one({ action: "abort" }),
+      /rules\[0\]\.url must be a URL pattern/,
+    );
+    assert.throws(
+      one({ url: "x", action: "block" }),
+      /action must be fulfill, abort or delay/,
+    );
+    assert.throws(
+      one({ url: "x", action: "fulfill", status: 2.5 }),
+      /status must be a whole number/,
+    );
+    assert.throws(
+      one({ url: "x", action: "fulfill", json: 1, bodyFile: "a" }),
+      /json or bodyFile, not both/,
+    );
+    assert.throws(
+      one({ url: "x", action: "fulfill", headers: { a: 1 } }),
+      /headers must map names to text/,
+    );
+    assert.throws(
+      one({ url: "x", action: "delay", delayMs: -1 }),
+      /delayMs must be a number/,
+    );
+    assert.throws(
+      one({ url: "x", action: "abort", method: "GET" }),
+      /unknown key "method"/,
+    );
+    assert.throws(
+      () => networkRules(fileWith({}), { har: { file: "a.har" } }),
+      /HAR file is not supported yet/,
+    );
+    assert.throws(
+      () => networkRules(fileWith({}), { rules: {} }),
+      /options\.rules must be a list/,
+    );
   });
 });
 
 /** A page that records its routes, and a route that records how it was answered */
 function fakePage() {
-  const routes: { url: string; handler: (route: unknown) => Promise<void> }[] = [];
+  const routes: { url: string; handler: (route: unknown) => Promise<void> }[] =
+    [];
   return {
     routes,
     page: {
-      route: async (url: string, handler: (route: unknown) => Promise<void>) => {
+      route: async (
+        url: string,
+        handler: (route: unknown) => Promise<void>,
+      ) => {
         routes.push({ url, handler });
       },
     },
@@ -57,7 +96,8 @@ const fakeRoute = () => {
   return {
     calls,
     route: {
-      fulfill: async (options: unknown) => void calls.push(["fulfill", options]),
+      fulfill: async (options: unknown) =>
+        void calls.push(["fulfill", options]),
       abort: async () => void calls.push(["abort"]),
       continue: async () => void calls.push(["continue"]),
     },
@@ -66,7 +106,9 @@ const fakeRoute = () => {
 
 describe("networkFixture", () => {
   test("is a test fixture on the page with the file's label", () => {
-    const def = networkFixture(fileWith({}, { label: "Mocks", icon: "wifi-off" }));
+    const def = networkFixture(
+      fileWith({}, { label: "Mocks", icon: "wifi-off" }),
+    );
     assert.equal(def.name, "mocks");
     assert.deepEqual(def.deps, ["page"]);
     assert.equal(def.scope, "test");
@@ -76,7 +118,10 @@ describe("networkFixture", () => {
 
   test("refuses a broken rule of any environment before a test runs", () => {
     assert.throws(
-      () => networkFixture(fileWith({}, { environments: { prod: { rules: [{ url: "x" }] } } })),
+      () =>
+        networkFixture(
+          fileWith({}, { environments: { prod: { rules: [{ url: "x" }] } } }),
+        ),
       /action must be fulfill, abort or delay/,
     );
   });
@@ -88,7 +133,13 @@ describe("networkFixture", () => {
       fileWith(
         {
           rules: [
-            { url: "**/pay", action: "fulfill", status: 503, json: { e: 1 }, headers: { a: "b" } },
+            {
+              url: "**/pay",
+              action: "fulfill",
+              status: 503,
+              json: { e: 1 },
+              headers: { a: "b" },
+            },
             { url: "**/file", action: "fulfill", bodyFile: "body.txt" },
             { url: "**/ads", action: "abort" },
             { url: "**/slow", action: "delay", delayMs: 1 },
@@ -105,15 +156,23 @@ describe("networkFixture", () => {
       assert.equal(value, undefined);
     });
     assert.equal(used, true);
-    assert.deepEqual(routes.map((r) => r.url), ["**/pay", "**/file", "**/ads", "**/slow"]);
+    assert.deepEqual(
+      routes.map((r) => r.url),
+      ["**/pay", "**/file", "**/ads", "**/slow"],
+    );
     const answers = [];
     for (const { handler } of routes) {
       const { route, calls } = fakeRoute();
       await handler(route);
       answers.push(calls);
     }
-    assert.deepEqual(answers[0], [["fulfill", { status: 503, headers: { a: "b" }, json: { e: 1 } }]]);
-    assert.equal(String((answers[1]![0]![1] as { body: Buffer }).body), "hello");
+    assert.deepEqual(answers[0], [
+      ["fulfill", { status: 503, headers: { a: "b" }, json: { e: 1 } }],
+    ]);
+    assert.equal(
+      String((answers[1]![0]![1] as { body: Buffer }).body),
+      "hello",
+    );
     assert.deepEqual(answers[2], [["abort"]]);
     assert.deepEqual(answers[3], [["continue"]]);
   });

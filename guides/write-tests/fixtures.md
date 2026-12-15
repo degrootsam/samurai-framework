@@ -193,7 +193,12 @@ The app makes fixtures without code, one JSON file each in the project's fixture
   "label": "Payment provider down",
   "options": {
     "rules": [
-      { "url": "**/api/pay", "action": "fulfill", "status": 503, "json": { "error": "down" } },
+      {
+        "url": "**/api/pay",
+        "action": "fulfill",
+        "status": 503,
+        "json": { "error": "down" }
+      },
       { "url": "**/ads/**", "action": "abort" }
     ]
   },
@@ -211,11 +216,11 @@ A broken file stops the run before any test, with a message that starts with the
 
 **`network`** mocks the page's requests with [`page.route`](/framework/write-tests/network/), from before the first navigation until the test ends. `options.rules` are tried in order; each has a `url` pattern and an `action`:
 
-| `action`  | Does                                                                                                                         |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `fulfill` | Answers without the server: `status` (default 200), `headers`, and `json` or `bodyFile` (a file next to the fixture file)    |
-| `abort`   | Fails the request, as a network error                                                                                        |
-| `delay`   | Holds the request for `delayMs` milliseconds (default 1000), then sends it on                                                |
+| `action`  | Does                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `fulfill` | Answers without the server: `status` (default 200), `headers`, and `json` or `bodyFile` (a file next to the fixture file) |
+| `abort`   | Fails the request, as a network error                                                                                     |
+| `delay`   | Holds the request for `delayMs` milliseconds (default 1000), then sends it on                                             |
 
 Replaying a recorded HAR file is not supported yet.
 

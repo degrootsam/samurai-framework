@@ -66,7 +66,9 @@ export function parseFixtureFile(file: string, text: string): FixtureFile {
   if (typeof name !== "string" || !NAME.test(name))
     return fail(`"name" must match ${NAME}`);
   if (where !== `${name}${FIXTURE_FILE_SUFFIX}`)
-    fail(`the file must be named ${name}${FIXTURE_FILE_SUFFIX}, after its "name"`);
+    fail(
+      `the file must be named ${name}${FIXTURE_FILE_SUFFIX}, after its "name"`,
+    );
   for (const [key, value] of Object.entries({ label, icon, description }))
     if (value !== undefined && typeof value !== "string")
       fail(`"${key}" must be a string`);
