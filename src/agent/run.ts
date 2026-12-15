@@ -23,6 +23,7 @@ import type { PageSetup, RunKind, RunSink, RunVerifier } from "./run-kind.js";
 import { toSdkTools, type AiModule } from "./sdk-tools.js";
 import { AgentController } from "./session.js";
 import { Snapshotter } from "./snapshot.js";
+import { secretSites } from "./tools/secret-sites.js";
 import { OriginPolicy } from "./tools/origins.js";
 import { withNotes } from "./tools/note.js";
 import { ACTION_TIMEOUT, type ToolContext } from "./tools/context.js";
@@ -253,6 +254,10 @@ export function startAgent<
           secrets: {
             allowed: options.secrets ?? [],
             get: (name) => run.secrets.get(name),
+            sites: secretSites(
+              options.secretSites,
+              settings.baseURL ?? (onWeb ? current : startUrl),
+            ),
           },
           variables: settings.variables,
           vision: options.vision === true,

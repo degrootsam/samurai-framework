@@ -40,6 +40,7 @@ const AGENT = [
   "browser",
   "headless",
   "secret",
+  "secret-site",
   "secret-field",
   "pictures",
   "yes-origin",
@@ -168,6 +169,7 @@ Exit code: 0 when it passed, 1 when a node failed, 2 for a usage, configuration 
       "browser",
       "headless",
       "secret",
+      "secret-site",
       "secret-field",
       "yes-origin",
       "timeout",
@@ -178,7 +180,7 @@ Exit code: 0 when it passed, 1 when a node failed, 2 for a usage, configuration 
       browser: "the browser open_browser starts (default: the config’s first)",
     },
     notes:
-      "It talks over stdin and stdout and never asks a question. Set ai.secrets and ai.origins in the config instead of typing them.",
+      "It talks over stdin and stdout and never asks a question. Set ai.secrets, ai.secretSites and ai.origins in the config instead of typing them.",
   },
   migrate: {
     summary:

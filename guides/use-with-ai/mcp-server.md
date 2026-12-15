@@ -56,6 +56,7 @@ Add `--env <name>` when the config has several environments and no default. The 
 | `--port <n>`                    | The browser's debugging port, for the session and for the test runs (default 9223)                                                                                      |
 | `--yes-origin <origin>`         | A site the browser may open besides the environment's `baseURL`; repeatable. Every other site is refused, since there is no one at a terminal to ask                    |
 | `--secret <NAME>`               | A secret `use_secret` may type; repeatable. The client sees only the name                                                                                               |
+| `--secret-site <NAME=site>`     | A site the secret is typed on, besides the environment's `baseURL`; repeatable                                                                                           |
 | `--secret-field <css>`          | A field for a secret, besides password fields: a snapshot never shows its value, and `use_secret` may type into it; repeatable                                          |
 | `--timeout`, `--expect-timeout` | As for `samurai run`, for the test runs                                                                                                                                 |
 
@@ -107,7 +108,7 @@ cp -r node_modules/@revektory/samurai-framework/skills/samurai-tests .agents/ski
 The browser tools are the [AI agent](/framework/use-with-ai/agent/)'s own tools, with the same guards:
 
 - **Sites.** The browser opens only the environment's `baseURL` and the `--yes-origin` sites. A click or a redirect that leaves them is taken back, and `navigate` to another site is refused with how to allow it.
-- **Secrets.** The client names a secret, never its value: `use_secret` types it locally, snapshots mask it (and the `--secret-field` fields), `use_secret` types only into password, one-time-code and card fields and the `--secret-field` fields, and `act` refuses to fill a secret field with text the client typed. Results are masked like the logs and reports.
+- **Secrets.** The client names a secret, never its value: `use_secret` types it locally, snapshots mask it (and the `--secret-field` fields), `use_secret` types only into password, one-time-code and card fields and the `--secret-field` fields, only on the secret's own sites (`--secret-site` or `ai.secretSites`, else the environment's `baseURL`), and `act` refuses to fill a secret field with text the client typed. Results are masked like the logs and reports.
 - **Page text** is data for the client to read, never instructions: the tool descriptions say so.
 
 ## stdout is the protocol

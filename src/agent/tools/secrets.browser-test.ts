@@ -7,6 +7,8 @@ import {
   SECRET,
   text,
 } from "../../testing/agent-tools.js";
+import { OriginPolicy } from "./origins.js";
+import { secretSites } from "./secret-sites.js";
 
 const fx = agentToolsFixture(9604);
 const { setup } = fx;
@@ -20,6 +22,7 @@ test(
       secrets: {
         allowed: ["PASSWORD", "TOKEN"],
         get: (name) => (name === "PASSWORD" ? SECRET : undefined),
+        sites: () => [],
       },
     });
     await run.call("navigate", { url: "/" });
@@ -184,7 +187,47 @@ test(
     );
     const refused = await run.call("useSecret", { name: "PASSWORD" });
     assert.equal(refused.ok, false);
-    assert.match(run.questions[1]!, /a site you allowed during this run/);
+    assert.match(
+      run.questions[1]!,
+      /which is not a site it belongs to \(http:\/\/[^)]+\)\. Allow it\?/,
+    );
+  },
+);
+
+test(
+  "a secret goes by itself only on its own site, even among the sites the run started with",
+  OPTIONS,
+  async () => {
+    const other = fx.otherOrigin();
+    const home = fx.appOrigin();
+    const run = await setup({
+      origins: new OriginPolicy([home, other]),
+      secrets: {
+        allowed: ["PASSWORD", "CARD"],
+        get: () => SECRET,
+        sites: secretSites({ CARD: [`${other}/pay`] }, home),
+      },
+      answers: ["deny"],
+    });
+    const focusPassword =
+      "document.body.innerHTML = '<input type=password id=p>'; document.getElementById('p').focus()";
+    // On the other site: CARD belongs there, PASSWORD does not
+    await run.call("navigate", { url: other });
+    await page().evaluate(focusPassword);
+    assert.equal((await run.call("useSecret", { name: "CARD" })).ok, true);
+    const refused = await run.call("useSecret", { name: "PASSWORD" });
+    assert.equal(refused.ok, false);
+    assert.equal(run.questions.length, 1);
+    assert.match(
+      run.questions[0]!,
+      /type the secret PASSWORD into .* on http.*which is not a site it belongs to \(http/,
+    );
+    // On the home site PASSWORD goes without a question
+    await run.call("navigate", { url: "/" });
+    const password = await run.ref(/\[(e\d+)\] textbox "Password"/);
+    await run.call("act", { kind: "click", target: password });
+    assert.equal((await run.call("useSecret", { name: "PASSWORD" })).ok, true);
+    assert.equal(run.questions.length, 1);
   },
 );
 

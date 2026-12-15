@@ -147,6 +147,11 @@ export const FLAGS = {
     kind: "list",
     help: "a secret that may be typed, besides ai.secrets of the config; its value is never shown; repeatable",
   },
+  "secret-site": {
+    usage: "--secret-site <NAME=site>",
+    kind: "list",
+    help: "a site the secret is typed on without asking, besides ai.secretSites of the config (default: the environment's baseURL); repeatable",
+  },
   "secret-field": {
     usage: "--secret-field <css>",
     kind: "list",

@@ -13,6 +13,8 @@ export interface McpOptions extends ProjectOptions {
   allowedOrigins?: string[];
   /** Secrets `use_secret` may type, by name (`--secret`); their values are read here and never sent */
   secrets?: string[];
+  /** The sites each secret is typed on (`--secret-site`); a secret not listed only on the environment's `baseURL` */
+  secretSites?: Record<string, string[]>;
   /** CSS selectors of fields whose value a snapshot never shows (`--secret-field`) */
   secretFields?: string[];
 }

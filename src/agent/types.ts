@@ -303,6 +303,11 @@ export interface BaseAgentOptions extends ProjectOptions {
   allowedOrigins?: string[];
   /** Secrets the agent may use, by name; their values are read locally and never sent to the model. @default none */
   secrets?: string[];
+  /**
+   * The sites (origins) each secret is typed on without asking. A secret not listed has the environment's base
+   * URL, else the start page's site. Anywhere else the person is asked. @default {}
+   */
+  secretSites?: Record<string, string[]>;
   /** CSS selectors of fields whose value must never be shown to the model, besides password fields */
   secretFields?: string[];
   /** Whether the model takes images, so `screenshot` works. @default false */

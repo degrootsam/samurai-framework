@@ -98,6 +98,7 @@ export function agentToolsFixture(port: number) {
       secrets: {
         allowed: ["PASSWORD"],
         get: (name) => (name === "PASSWORD" ? SECRET : undefined),
+        sites: () => [appOrigin],
       },
       vision: false,
       actionTimeout: 1500,

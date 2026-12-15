@@ -19,7 +19,7 @@ let counter = 0;
 async function setup(
   answers: string[] = [],
   has: Pick<ToolContext, "secrets" | "variables"> = {
-    secrets: { allowed: [], get: () => undefined },
+    secrets: { allowed: [], get: () => undefined, sites: () => [] },
   },
 ) {
   const page = fx.page();
@@ -202,7 +202,11 @@ test(
   OPTIONS,
   async () => {
     const run = await setup(["Use env.EMAIL\nand hunter2", ""], {
-      secrets: { allowed: ["PASSWORD"], get: () => "hunter2" },
+      secrets: {
+        allowed: ["PASSWORD"],
+        get: () => "hunter2",
+        sites: () => [fx.appOrigin()],
+      },
     });
     const told = text(await run.call("question", { question: "Which user?" }));
     assert.match(told, /Use env\.EMAIL/);
@@ -223,7 +227,11 @@ test(
   OPTIONS,
   async () => {
     const run = await setup([], {
-      secrets: { allowed: ["PASSWORD"], get: () => "hunter2" },
+      secrets: {
+        allowed: ["PASSWORD"],
+        get: () => "hunter2",
+        sites: () => [fx.appOrigin()],
+      },
       variables: { EMAIL: "ann@example.com" },
     });
     await run.call("navigate", { url: fx.appOrigin() + "/" });

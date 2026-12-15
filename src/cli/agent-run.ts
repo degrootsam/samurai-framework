@@ -91,7 +91,10 @@ export async function prepareAgentRun(
   const fromFlags = flagGrants(values);
   const agent = await (deps.loadAgent ?? (() => loadAgentEntry(command)))();
   const { spec, model } = await chosenModel(agent, values.model, io);
-  const { allowedOrigins, secrets } = await withConfigGrants(fromFlags, io.env);
+  const { allowedOrigins, secrets, secretSites } = await withConfigGrants(
+    fromFlags,
+    io.env,
+  );
   const environment = await askEnvironment(values, io);
   if (values.json !== true)
     io.out(
@@ -109,6 +112,7 @@ export async function prepareAgentRun(
       ...(flags.headless !== undefined && { headless: flags.headless }),
       ...(allowedOrigins.length > 0 && { allowedOrigins }),
       ...(secrets.length > 0 && { secrets }),
+      ...(Object.keys(secretSites).length > 0 && { secretSites }),
       ...(values["secret-field"] && { secretFields: values["secret-field"] }),
       ...(values.pictures === true && { vision: true }),
       ...(maxSteps !== undefined && { limits: { maxSteps } }),

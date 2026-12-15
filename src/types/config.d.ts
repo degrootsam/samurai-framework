@@ -239,6 +239,13 @@ export interface SamuraiTestConfig {
      */
     secrets?: string[];
     /**
+     * The sites (origins) each secret is typed on without asking, such as `{ CARD: ["https://pay.example"] }`.
+     * A secret not listed is typed only on the environment's `baseURL`; anywhere else the person is asked, and
+     * `samurai mcp`, which cannot ask, refuses. `runAgent`, `runPlan` and `serveMcp` do not read it: pass them
+     * `secretSites`
+     */
+    secretSites?: Record<string, string[]>;
+    /**
      * Sites the AI commands may open besides the environment's `baseURL`, on every run, without `--yes-origin`.
      * `runAgent`, `runPlan` and `serveMcp` do not read it: pass them `allowedOrigins`
      */

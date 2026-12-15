@@ -1,5 +1,6 @@
 import { leftAllowedOrigins } from "../agent/tools/origin-guard.js";
 import { OriginPolicy } from "../agent/tools/origins.js";
+import { secretSites } from "../agent/tools/secret-sites.js";
 import { ACTION_TIMEOUT, type ToolContext } from "../agent/tools/context.js";
 import { Snapshotter } from "../agent/snapshot.js";
 import { maskText } from "../config/mask.js";
@@ -17,8 +18,8 @@ import type { McpOptions } from "./options.js";
 const NO_ONE_TO_ASK =
   "No one can allow a new site during an MCP session: start samurai mcp with --yes-origin <origin> for each site it may open";
 
-/** The same, for a question of any tool: a new site, or a secret in a field that is not made for one */
-const NO_ANSWER = `${NO_ONE_TO_ASK}, and --secret-field <css> for each field, besides password fields, that takes a secret`;
+/** The same, for a question of any tool: a new site, or a secret in a field or on a site that is not its own */
+const NO_ANSWER = `${NO_ONE_TO_ASK}, --secret-site <NAME=origin> for each site, besides the environment's baseURL, that takes a secret, and --secret-field <css> for each field, besides password fields, that takes one`;
 
 /** What `open_browser` asks for */
 interface OpenRequest {
@@ -121,6 +122,10 @@ export class BrowserSession {
           secrets: {
             allowed: this.options.secrets ?? [],
             get: (secret) => run.secrets.get(secret),
+            sites: secretSites(
+              this.options.secretSites,
+              baseURL ?? start?.href,
+            ),
           },
           vision: true,
           actionTimeout: ACTION_TIMEOUT,

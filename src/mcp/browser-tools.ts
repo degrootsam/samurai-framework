@@ -66,7 +66,8 @@ const SHARED: { factory: ToolFactory; name: string; description: string }[] = [
     description:
       "Type a secret (a password, a token) into the field that has focus; click the field first. You only see " +
       "the secret's name: the value is filled in locally and never sent to you. Only the secrets samurai mcp " +
-      "was started with (--secret) exist, and they go into password fields and --secret-field fields only. In a spec, write secrets.NAME.",
+      "was started with (--secret) exist, and they go into password fields and --secret-field fields only, on the " +
+      "secret's own sites (--secret-site, else the environment's baseURL). In a spec, write secrets.NAME.",
   },
 ];
 

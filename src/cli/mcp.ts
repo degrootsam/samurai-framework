@@ -48,7 +48,7 @@ export function mcpOptions(
   const flags = parseRunnerFlags(values);
   if (flags.browsers && flags.browsers.length > 1)
     throw new Error("--browser: samurai mcp opens one browser");
-  const { allowedOrigins, secrets } = flagGrants(values);
+  const { allowedOrigins, secrets, secretSites } = flagGrants(values);
   return {
     projectDir: process.cwd(),
     ...parseRunOverrides(values, env),
@@ -57,6 +57,7 @@ export function mcpOptions(
     ...(flags.headless !== undefined && { headless: flags.headless }),
     ...(allowedOrigins.length > 0 && { allowedOrigins }),
     ...(secrets.length > 0 && { secrets }),
+    ...(Object.keys(secretSites).length > 0 && { secretSites }),
     ...(values["secret-field"] && { secretFields: values["secret-field"] }),
   };
 }
@@ -84,10 +85,11 @@ export async function mcpCommand(
 ): Promise<number> {
   const options = mcpOptions(parsed, io.env);
   const mcp = await loadMcpEntry(deps.importMcp);
-  const { allowedOrigins, secrets } = await withConfigGrants(
+  const { allowedOrigins, secrets, secretSites } = await withConfigGrants(
     {
       allowedOrigins: options.allowedOrigins ?? [],
       secrets: options.secrets ?? [],
+      secretSites: options.secretSites ?? {},
     },
     io.env,
   );
@@ -95,6 +97,7 @@ export async function mcpCommand(
     ...options,
     ...(allowedOrigins.length > 0 && { allowedOrigins }),
     ...(secrets.length > 0 && { secrets }),
+    ...(Object.keys(secretSites).length > 0 && { secretSites }),
   };
   await mcp.serveMcp(granted, {
     version: frameworkVersion(),

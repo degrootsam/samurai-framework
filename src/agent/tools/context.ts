@@ -13,6 +13,8 @@ interface SecretAccess {
   readonly allowed: readonly string[];
   /** The value of a secret in the run's environment; undefined when it has none */
   get(name: string): string | undefined;
+  /** The sites (origins) the secret is typed on without asking; see `secretSites` */
+  sites(name: string): readonly string[];
 }
 
 /** What the shared tools need from the run's record of what was done: a spec writer, or the planner's tally */
