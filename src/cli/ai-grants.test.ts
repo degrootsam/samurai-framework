@@ -48,7 +48,12 @@ describe("what the AI commands may use", () => {
     ));
 
   it("refuses a --secret-site that is not a name and a site", () => {
-    for (const raw of ["CARD", "card=https://a.test", "CARD=a.test", "=https://a.test"])
+    for (const raw of [
+      "CARD",
+      "card=https://a.test",
+      "CARD=a.test",
+      "=https://a.test",
+    ])
       assert.throws(
         () => flagGrants({ "secret-site": [raw] }),
         /^Error: --secret-site: .* such as CARD=https:\/\/pay\.example/,

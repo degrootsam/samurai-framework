@@ -47,7 +47,7 @@ function setup(
     snapshots: {} as Snapshotter,
     steps,
     origins: new OriginPolicy(["http://localhost"]),
-    secrets: { allowed: [], get: () => undefined, sites: () => [], },
+    secrets: { allowed: [], get: () => undefined, sites: () => [] },
     vision: false,
     actionTimeout: 1000,
     ask: async () => "",

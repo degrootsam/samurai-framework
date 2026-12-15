@@ -16,7 +16,8 @@ const isSecretSites = (value: unknown) =>
   value !== null &&
   !Array.isArray(value) &&
   Object.entries(value).every(
-    ([name, sites]) => SECRET_NAME.test(name) && isList(sites) && sites.every(isSite),
+    ([name, sites]) =>
+      SECRET_NAME.test(name) && isList(sites) && sites.every(isSite),
   );
 
 /** Checks the `ai.secrets`, `ai.secretSites` and `ai.origins` keys of a config. Throws an Error that names the key */
@@ -24,9 +25,7 @@ export function validateAiConfig(config: SamuraiTestConfig): void {
   const { secrets, secretSites, origins } = config.ai ?? {};
   if (
     secrets !== undefined &&
-    !(
-      isList(secrets) && secrets.every((name) => SECRET_NAME.test(name))
-    )
+    !(isList(secrets) && secrets.every((name) => SECRET_NAME.test(name)))
   )
     // The entries are not shown: a value written here by mistake must not reach a log
     throw new Error(

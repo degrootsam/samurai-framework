@@ -56,7 +56,7 @@ Add `--env <name>` when the config has several environments and no default. The 
 | `--port <n>`                    | The browser's debugging port, for the session and for the test runs (default 9223)                                                                                      |
 | `--yes-origin <origin>`         | A site the browser may open besides the environment's `baseURL`; repeatable. Every other site is refused, since there is no one at a terminal to ask                    |
 | `--secret <NAME>`               | A secret `use_secret` may type; repeatable. The client sees only the name                                                                                               |
-| `--secret-site <NAME=site>`     | A site the secret is typed on, besides the environment's `baseURL`; repeatable                                                                                           |
+| `--secret-site <NAME=site>`     | A site the secret is typed on, besides the environment's `baseURL`; repeatable                                                                                          |
 | `--secret-field <css>`          | A field for a secret, besides password fields: a snapshot never shows its value, and `use_secret` may type into it; repeatable                                          |
 | `--timeout`, `--expect-timeout` | As for `samurai run`, for the test runs                                                                                                                                 |
 

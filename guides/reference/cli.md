@@ -249,7 +249,7 @@ The goal names the new spec file (`<srcDir>/<slug-of-goal>.spec.ts`, with `-2`, 
 | `--max-steps <n>`                                          | Most model calls (default 40)                                                                                                                                                    |
 | `--yes-origin <origin>`                                    | A site the agent may open without asking, besides `ai.origins`. Repeatable                                                                                                       |
 | `--secret <NAME>`                                          | A secret the agent may type, besides `ai.secrets`; it never sees the value. Repeatable                                                                                           |
-| `--secret-site <NAME=site>`                                | A site the secret is typed on without asking, besides `ai.secretSites` (default: the environment's `baseURL`). Repeatable                                                         |
+| `--secret-site <NAME=site>`                                | A site the secret is typed on without asking, besides `ai.secretSites` (default: the environment's `baseURL`). Repeatable                                                        |
 | `--secret-field <css>`                                     | A field whose value is never shown to the model. Repeatable                                                                                                                      |
 | `--pictures`                                               | Let the agent look at pictures of the page; off by default, see [The tools](/framework/use-with-ai/agent/#the-tools)                                                             |
 | `--env`, `--browser`, `--port`, `--headless`, `--no-input` | As for `samurai run`                                                                                                                                                             |
@@ -282,12 +282,12 @@ Lets an AI agent explore a page and write a test plan (a Markdown file) and asks
 npx samurai plan "register with the Pro plan" -u http://localhost:5180/forms
 ```
 
-| Option                                                                                        | Meaning                                                                       |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `--out <plan.md>`                                                                             | The plan file to write; written after every step. Default: see below          |
-| `--force`                                                                                     | Replace `--out` when it exists (otherwise an existing file is an error)       |
+| Option                                                                                                         | Meaning                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `--out <plan.md>`                                                                                              | The plan file to write; written after every step. Default: see below          |
+| `--force`                                                                                                      | Replace `--out` when it exists (otherwise an existing file is an error)       |
 | `--url`, `--model`, `--max-steps`, `--yes-origin`, `--secret`, `--secret-site`, `--secret-field`, `--pictures` | As for `samurai generate`                                                     |
-| `--env`, `--browser`, `--port`, `--headless`, `--no-input`, `--json`                          | As for `samurai generate`; `--json` events add `plan-step` and have no `step` |
+| `--env`, `--browser`, `--port`, `--headless`, `--no-input`, `--json`                                           | As for `samurai generate`; `--json` events add `plan-step` and have no `step` |
 
 Without `--out`, the plan is written to `<plansDir>/<slug-of-goal>.plan.md` (`plansDir` in [the config](/framework/reference/configuration/), default `plans`): the slug is the goal in lower-case ascii, at most 60 characters, and `-2`, `-3` are added when the name is taken, so a plan made this way never replaces another. The folder is created when it is missing and the path is printed before the run starts. An explicit `--out` wins and still refuses an existing file unless `--force` is given.
 
