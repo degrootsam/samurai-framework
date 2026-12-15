@@ -1,3 +1,23 @@
+## 0.25.0 (2026-12-15)
+
+### 🚀 Features
+
+- **framework:** tell an app that a run takes a secret's sites
+- **framework:** let the person always allow a secret on a site
+- ⚠️ **framework:** type a secret without asking only on its own sites
+- **framework:** explainFailure reports input, output and cached tokens
+
+### ⚠️ Breaking Changes
+
+- **framework:** type a secret without asking only on its own sites
+  a secret typed on a site other than the environment's
+  baseURL now needs ai.secretSites or --secret-site, or the person's yes;
+  samurai mcp refuses it.
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.24.7 (2026-12-15)
 
 ### 🚀 Features
