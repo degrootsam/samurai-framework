@@ -72,7 +72,7 @@ test(
     const staging = await run(dir, 9831, "staging");
     assert.deepEqual(
       staging.tests.map((t) => t.status),
-      ["passed"],
+      ["success"],
     );
     // production mocks nothing, so the made-up host cannot load
     const production = await run(dir, 9832, "production");
