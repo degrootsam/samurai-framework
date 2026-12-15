@@ -1,3 +1,14 @@
+## 0.25.1 (2026-12-15)
+
+### 🚀 Features
+
+- **framework:** fixtures made in the app, and project fixtures reach every test
+- **framework:** let the agent fix a step that fails while continuing a test
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.0 (2026-12-15)
 
 ### 🚀 Features
