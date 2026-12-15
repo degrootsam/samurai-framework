@@ -52,11 +52,20 @@ export interface ExplainOptions {
   signal?: AbortSignal;
 }
 
+/** What the call used, for its cost: `cachedInputTokens` (part of `inputTokens`) only when the provider reported it */
+interface ExplainUsage {
+  tokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens?: number;
+}
+
 /** The explanation, or why there is none; `refusal` when a gateway in front of the model said no */
-export type ExplainResult = { tokens: number } & (
-  | { ok: true; explanation: FailureExplanation }
-  | { ok: false; error: string; refusal?: ModelRefusal }
-);
+export type ExplainResult = ExplainUsage &
+  (
+    | { ok: true; explanation: FailureExplanation }
+    | { ok: false; error: string; refusal?: ModelRefusal }
+  );
 
 const answer = z.object({
   verdict: z.enum(VERDICTS),
@@ -161,9 +170,15 @@ export async function explainFailure(
       ...(signal && { abortSignal: signal }),
     });
     const known = test.steps?.length ?? 0;
+    const inputTokens = usage.inputTokens ?? 0;
+    const outputTokens = usage.outputTokens ?? 0;
+    const cached = usage.inputTokenDetails?.cacheReadTokens;
     return {
       ok: true,
-      tokens: usage.totalTokens ?? 0,
+      tokens: usage.totalTokens ?? inputTokens + outputTokens,
+      inputTokens,
+      outputTokens,
+      ...(typeof cached === "number" && { cachedInputTokens: cached }),
       explanation: {
         verdict: output.verdict,
         text: output.text.trim(),
@@ -188,6 +203,8 @@ export async function explainFailure(
     return {
       ok: false,
       tokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
       error: error instanceof Error ? error.message : String(error),
       ...(refusal && { refusal }),
     };

@@ -448,7 +448,7 @@ const result = await explainFailure({
 if (result.ok) console.log(result.explanation.verdict, result.explanation.text);
 ```
 
-`explanation` holds a `verdict` (`app`, `test`, `environment` or `unknown`), a `text` of a few sentences, and the `evidence` it was told from. A model that fails is a result too: `{ ok: false, error }`.
+`explanation` holds a `verdict` (`app`, `test`, `environment` or `unknown`), a `text` of a few sentences, and the `evidence` it was told from. A model that fails is a result too: `{ ok: false, error }`. Every result says what the call used: `tokens`, `inputTokens` and `outputTokens`, and `cachedInputTokens` (part of the input) when the provider reported a cached part.
 
 ## Safety rules
 

@@ -12,6 +12,7 @@ What each release added. A release that changes something you have to act on is 
 - **What the failing step found:** a DOM snapshot keeps the document of a same-origin iframe, marks the element the failing step acted on (`target`, with its box and its `data-testid`), and with `retain-on-failure` or `each-step` names the page as the failing step found it (`"when": "before"`). See [DOM snapshots](/framework/run-tests/reports/#dom-snapshots).
 - **Every step in the result:** a test's result lists each step of its spec with its status and time (`stepResults`), and a run reports each step a test gets to (`test-step`). See [Steps of a test](/framework/run-tests/reports/#steps-of-a-test).
 - **Quarantine:** list a test that fails now and then in `samurai.quarantine.json`; it still runs, and its failure does not fail the run. See [Quarantine](/framework/run-tests/parallel/#quarantine).
+- **What explaining a failure used:** `explainFailure` returns `inputTokens`, `outputTokens` and, when the provider reports it, `cachedInputTokens` next to `tokens`, so a caller can price the call. See [Why a test failed](/framework/use-with-ai/agent/#why-a-test-failed).
 - **A step for some browsers:** `if (browserName === "chrome") { … }` around one step is read by the step editor as that step, set to run in Chrome only, and the report lists it as skipped in the other browsers. See [Fixtures](/framework/write-tests/fixtures/#fixtures).
 
 ## 0.23

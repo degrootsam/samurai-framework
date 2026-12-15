@@ -65,6 +65,9 @@ test("an answer comes back with its evidence; a step that does not exist is left
     ],
   });
   assert.equal(result.tokens, 15);
+  assert.equal(result.inputTokens, 10);
+  assert.equal(result.outputTokens, 5);
+  assert.equal(result.cachedInputTokens, undefined);
 });
 
 test("an answer that is not one, and a stopped one, do not pass for an explanation", async () => {
