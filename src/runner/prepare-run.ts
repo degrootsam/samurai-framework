@@ -8,8 +8,13 @@ import {
 import { loadSecrets } from "../config/secrets.js";
 import logger from "../logger/index.js";
 import type { SamuraiTestConfig } from "../types/config.js";
-import { fixtureCatalog } from "./fixture-registry.js";
+import { projectDir } from "../config/config.js";
 import { checkFixtureUseNames } from "./fixture-use.js";
+import {
+  projectFixtureCatalog,
+  readProjectFixtures,
+  setProjectFixtures,
+} from "./project-fixtures.js";
 
 export interface PreparedRun {
   settings: RunSettings;
@@ -26,8 +31,10 @@ export function prepareRun(
   options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ): PreparedRun {
   // A fixture name defined twice refuses the run before any test starts
-  const catalog = fixtureCatalog(config.fixtures ?? []);
+  const dir = projectDir();
+  const catalog = projectFixtureCatalog(config, dir);
   checkFixtureUseNames(config, catalog);
+  setProjectFixtures(readProjectFixtures(config, dir));
   const settings = resolveRunSettings(config, overrides);
   const secrets = loadSecrets(settings.environment, options);
   for (const [name, value] of secrets) {

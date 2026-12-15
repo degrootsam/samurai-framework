@@ -10,6 +10,7 @@ import { setRunSettings, type RunOverrides } from "../config/run-settings.js";
 import type { SamuraiTestConfig } from "../types/config.js";
 import { keepLogFiles } from "../logger/index.js";
 import { prepareRun, type PreparedRun } from "./prepare-run.js";
+import { setProjectFixtures } from "./project-fixtures.js";
 
 /** Which project an operation works on, and in which environment */
 export interface ProjectOptions extends RunOverrides {
@@ -60,6 +61,7 @@ export async function withProject<T>(
   } finally {
     await removeGeneratedFiles().catch(() => undefined);
     setRunSettings(undefined);
+    setProjectFixtures(undefined);
     setActiveProject(undefined);
     active = false;
     releaseLogs();

@@ -8,6 +8,10 @@ import type { SamuraiTestConfig } from "../types/config.js";
 import type { RegisteredTestCase } from "../types/test.js";
 import type { FixtureLayers } from "./fixture-defs.js";
 import type { FixtureCatalogEntry } from "./fixture-registry.js";
+import {
+  activeProjectFixtures,
+  fixtureLayersOf,
+} from "./project-fixtures.js";
 import { useLayers } from "./use-options.js";
 
 /** What the fixture keys of the `use` layers come to for one test */
@@ -42,6 +46,13 @@ export async function effectiveFixtureUse(
   ))
     if (!on)
       disabled.set(name, `Fixture ${name} is turned off in ${environment}`);
+  // A fixture made in the app keeps its environments' switch in its own file
+  for (const file of activeProjectFixtures()?.files.values() ?? [])
+    if (file.off.includes(environment))
+      disabled.set(
+        file.name,
+        `Fixture ${file.name} is turned off in ${environment}`,
+      );
   return {
     attach: Object.entries(merged.fixtures)
       .filter(([, on]) => on)
@@ -89,18 +100,19 @@ export function checkFixtureUseNames(
   );
 }
 
-/** Refuses a `test.use()` that names a fixture the test's own `test.extend()` does not define */
+/** Refuses a `test.use()` that names a fixture neither the project nor the test's own `test.extend()` defines */
 export function checkTestFixtureUse(
   use: object,
-  layers: FixtureLayers | undefined,
+  extension: FixtureLayers | undefined,
 ): void {
+  const layers = fixtureLayersOf({ extension });
   for (const [key, value] of Object.entries(pickFixtureUse(use))) {
     const known = [...(layers?.keys() ?? [])];
     if (key === FIXTURES_KEY) {
       for (const name of Object.keys(value as object))
         if (!layers?.has(name))
           throw new TypeError(
-            `use(): unknown fixture "${name}". ${known.length > 0 ? `This test has: ${known.join(", ")}` : "This test has no fixtures; write it with test.extend()"}`,
+            `use(): unknown fixture "${name}". ${known.length > 0 ? `This test has: ${known.join(", ")}` : "This test has no fixtures; add them to config.fixtures or the fixtures folder"}`,
           );
     } else if (!layers?.get(key)?.slice(-1)[0]?.option)
       throw new TypeError(`use(): unknown option fixture "${key}"`);

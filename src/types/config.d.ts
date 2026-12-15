@@ -353,6 +353,12 @@ export interface SamuraiTestConfig {
    * `/^[a-z][A-Za-z0-9]*$/`, refuses the run.
    */
   fixtures?: { extend: (...args: never[]) => unknown }[];
+  /**
+   * The folder (relative to the project folder) of the fixtures made in the app: one `<name>.fixture.json` each.
+   * Their names share one list with `fixtures`; a name in both refuses the run.
+   * @default "fixtures"
+   */
+  fixturesDir?: string;
   /** Keyed by name: 'dev', 'staging', 'production' */
   environments?: Record<string, SamuraiEnvironment>;
   /** Used when no environment is chosen with --env or SAMURAI_ENV */

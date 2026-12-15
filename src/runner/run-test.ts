@@ -1,3 +1,4 @@
+import { fixtureLayersOf } from "./project-fixtures.js";
 import path from "node:path";
 import { takePendingAssertions } from "../assert/expect.js";
 import { Browser } from "../browser/browser.js";
@@ -35,7 +36,6 @@ import { applyDeclaredMarks } from "./test-annotations.js";
 import { TestTimeout } from "./test-timeout.js";
 import { ioOfAttempt, missingOutputs } from "./test-io.js";
 import { buildTestFixtures } from "./fixtures.js";
-import type { FixtureLayers } from "./fixture-defs.js";
 import { FixtureScope } from "./fixture-scope.js";
 import type { WorkerFixtures } from "./fixture-worker.js";
 import { RequestFixture } from "./request-fixture.js";
@@ -149,9 +149,8 @@ export async function runOneTest(
       // The `beforeAll` hooks come first, before a browser exists
       await resources.allHooks?.ensure(test, browserName);
       const use = await effectiveUse(test);
-      const fixtureUse = test.extension
-        ? await effectiveFixtureUse(test)
-        : undefined;
+      const layers = fixtureLayersOf(test);
+      const fixtureUse = layers ? await effectiveFixtureUse(test) : undefined;
       const launched = await Browser.launch(
         browserName,
         {
@@ -216,9 +215,9 @@ export async function runOneTest(
           hasTouch: applied?.hasTouch ?? false,
         },
       });
-      // A test written with `test.extend()` gets its custom fixtures set up on demand, and torn down below
-      const custom = test.extension
-        ? new FixtureScope(test.extension as FixtureLayers, built, {
+      // The project's fixtures and those of the test's `test.extend()` are set up on demand, and torn down below
+      const custom = layers
+        ? new FixtureScope(layers, built, {
             ...fixtureUse,
             environment: settings.environment,
             ...(resources.workerFixtures && {

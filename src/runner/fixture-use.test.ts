@@ -214,7 +214,7 @@ describe("checkTestFixtureUse", () => {
           { fixtures: { a: true }, orderOptions: {} },
           undefined,
         ),
-      /This test has no fixtures; write it with test\.extend\(\)/,
+      /This test has no fixtures; add them to config\.fixtures or the fixtures folder/,
     );
   });
 });

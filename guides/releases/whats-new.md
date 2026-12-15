@@ -5,6 +5,11 @@ description: "What each release added"
 
 What each release added. A release that changes something you have to act on is also in [Upgrade notes](/framework/releases/upgrade-notes/). Every change is in the [changelog](https://github.com/degrootsam/samurai-framework/blob/main/CHANGELOG.md).
 
+## Next
+
+- **Fixtures made in the app:** `fixtures/<name>.fixture.json` files join the fixtures of `config.fixtures`, with values and an on/off switch per environment. The first kind is `network` (mock, block or slow down requests). See [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app).
+- **Fixtures reach every test:** a fixture of the project that a group, an environment or the config attaches is set up for tests written with the plain `test` too, and they can destructure it by name.
+
 ## 0.24
 
 - **AI agent:** a person can drive the agent's headless browser through the streamed page: `session.input()` sends their clicks, keys and pasted text, tabs the page opens follow, and a file chooser is told as an event. See [Driving the streamed page](/framework/use-with-ai/agent/#driving-the-streamed-page).

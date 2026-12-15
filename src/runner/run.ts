@@ -4,10 +4,8 @@ import type { PreparedRun } from "./prepare-run.js";
 import { withProject, type ProjectOptions } from "./project.js";
 import { testId, toPosix, type ResolvedGroup } from "./groups.js";
 import { projectConfig } from "../config/config.js";
-import {
-  fixtureCatalog,
-  type FixtureCatalogEntry,
-} from "./fixture-registry.js";
+import type { FixtureCatalogEntry } from "./fixture-registry.js";
+import { projectFixtureCatalog } from "./project-fixtures.js";
 import TestRunner from "./test-runner.js";
 import type { RunnerOptions } from "./options.js";
 
@@ -134,13 +132,17 @@ export async function listGroups(
 }
 
 /**
- * Lists the fixtures of the extended tests in the config's `fixtures`, with their label, icon, scope, option form
- * and declared outputs, without running a test. Throws for a name defined twice or one that is not allowed.
+ * Lists the fixtures of the project, without running a test: those of the extended tests in the config's `fixtures`
+ * (label, icon, scope, option form, declared outputs), then those made in the app (`fixturesDir`, with their kind
+ * and file). Throws for a name defined twice, one that is not allowed and a fixture file that is broken.
  */
 export async function listFixtures(
   options: ProjectOptions = {},
 ): Promise<FixtureCatalogEntry[]> {
-  return fixtureCatalog((await projectConfig(options)).fixtures ?? []);
+  return projectFixtureCatalog(
+    await projectConfig(options),
+    path.resolve(options.projectDir ?? process.cwd()),
+  );
 }
 
 export type { FixtureCatalogEntry } from "./fixture-registry.js";

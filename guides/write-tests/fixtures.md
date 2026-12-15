@@ -176,9 +176,48 @@ groups: [
 ],
 ```
 
-`fixtures: { order: false }` removes the attachment in a later layer. The key works in config `use`, `environments[name].use`, a group's `use` and `test.use()`. A name that is not in `config.fixtures` (or, in `test.use()`, not defined by that `test`'s own `extend`) is an error that lists the known ones. A test written with the plain `test`, or with an extended `test` that does not define the fixture, is not affected by an attachment for it.
+`fixtures: { order: false }` removes the attachment in a later layer. The key works in config `use`, `environments[name].use`, a group's `use` and `test.use()`. A name that is not a fixture of the project (in `config.fixtures` or a [fixture file](#fixtures-made-in-the-app)), or in `test.use()` not defined by that `test`'s own `extend` either, is an error that lists the known ones.
+
+The project's fixtures reach every test, also one written with the plain `test` (a recorded test, for example): an attachment sets them up, and the test can destructure them by name. Where the test's own `extend` defines a fixture of the same name, its own definition wins.
 
 **An environment can turn a fixture off.** `environments: { production: { use: { fixtures: { order: false } } } }` makes every test that needs the fixture (by destructuring it, as a dependency, or because a layer attaches it) skipped, with the reason `Fixture order is turned off in production`. That `false` always wins: a group or `test.use()` cannot switch the fixture back on for that environment. Nothing broke; the test just cannot run there.
+
+### Fixtures made in the app
+
+The app makes fixtures without code, one JSON file each in the project's fixtures folder: `fixtures/<name>.fixture.json` (`fixturesDir` in the config chooses another folder). They are plain data, so they diff and review well, and they join the fixtures of `config.fixtures`: attach them with `use.fixtures`, or destructure them by name. A name that a file and `config.fixtures` both define stops the run before any test.
+
+```json
+{
+  "kind": "network",
+  "name": "paymentsDown",
+  "label": "Payment provider down",
+  "options": {
+    "rules": [
+      { "url": "**/api/pay", "action": "fulfill", "status": 503, "json": { "error": "down" } },
+      { "url": "**/ads/**", "action": "abort" }
+    ]
+  },
+  "environments": { "dev": { "rules": [] } },
+  "off": ["production"]
+}
+```
+
+- `kind` says what the fixture does. This version runs `network`; `auth` (a logged-in session) and `api-seed` (data made through the API and removed afterwards) are planned, and a file with one of those stops the run with a message that says so.
+- `name` matches `/^[a-z][A-Za-z0-9]*$/`, and the file is named after it. `label`, `icon` and `description` are for the catalog, as for a [code fixture](#describing-a-fixture-for-the-catalog).
+- `options` are the kind's settings. `environments` changes them per environment, key by key: above, `dev` mocks nothing.
+- `off` lists the environments the fixture is turned off in, as an environment's `use.fixtures: { name: false }` does: a test that needs it is skipped there.
+
+A broken file stops the run before any test, with a message that starts with the file's name.
+
+**`network`** mocks the page's requests with [`page.route`](/framework/write-tests/network/), from before the first navigation until the test ends. `options.rules` are tried in order; each has a `url` pattern and an `action`:
+
+| `action`  | Does                                                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `fulfill` | Answers without the server: `status` (default 200), `headers`, and `json` or `bodyFile` (a file next to the fixture file)    |
+| `abort`   | Fails the request, as a network error                                                                                        |
+| `delay`   | Holds the request for `delayMs` milliseconds (default 1000), then sends it on                                                |
+
+Replaying a recorded HAR file is not supported yet.
 
 ### Worker scope
 

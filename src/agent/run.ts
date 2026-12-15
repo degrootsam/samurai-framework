@@ -6,7 +6,7 @@ import {
   prepareRecordingBrowser,
   recordingUse,
 } from "../recorder/session-browser.js";
-import { fixtureCatalog } from "../runner/fixture-registry.js";
+import { projectFixtureCatalog } from "../runner/project-fixtures.js";
 import { withProject } from "../runner/project.js";
 import { runSamurai, type RunSamurai } from "../runner/samurai-process.js";
 import { LiveView } from "./live-view.js";
@@ -65,7 +65,7 @@ async function loadAi(deps: RunDeps): Promise<AiModule> {
 async function fixturesOf(options: BaseAgentOptions) {
   try {
     const config = options.config ?? (await loadRawConfig());
-    return fixtureCatalog(config.fixtures ?? []);
+    return projectFixtureCatalog(config, projectDir());
   } catch {
     return [];
   }

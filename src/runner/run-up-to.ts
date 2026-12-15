@@ -1,3 +1,4 @@
+import { fixtureLayersOf } from "./project-fixtures.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -12,7 +13,6 @@ import type { SupportedBrowser } from "../types/browser.js";
 import type { RegisteredTestCase } from "../types/test.js";
 import { beginOutputs, endOutputs } from "../wait/output-sink.js";
 import { AllHooks } from "./all-hooks.js";
-import type { FixtureLayers } from "./fixture-defs.js";
 import { FixtureScope } from "./fixture-scope.js";
 import { effectiveFixtureUse } from "./fixture-use.js";
 import { allHookFixtures, buildTestFixtures } from "./fixtures.js";
@@ -189,8 +189,9 @@ export async function runUpTo(input: RunUpToInput): Promise<HeldTest> {
         hasTouch: applied?.hasTouch ?? false,
       },
     });
-    if (test.extension)
-      custom = new FixtureScope(test.extension as FixtureLayers, built, {
+    const layers = fixtureLayersOf(test);
+    if (layers)
+      custom = new FixtureScope(layers, built, {
         ...(await effectiveFixtureUse(test)),
         environment: settings.environment,
       });

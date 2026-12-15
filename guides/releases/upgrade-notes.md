@@ -5,6 +5,10 @@ description: "What to change in your project when you update"
 
 Updating a project? Read the notes from your version up to the newest. A version that is not here needs no changes.
 
+## To the next version
+
+A fixture that `use.fixtures` attaches (in the config, an environment or a group) is now set up for every test the layer covers, also those written with the plain `test`, which it skipped before. If a group attaches a fixture that its plain-`test` tests should not get, remove it there with `fixtures: { name: false }` in `test.use()`. A JSON file named `*.fixture.json` in the project's `fixtures` folder is now read as a fixture: rename one that is not, or set `fixturesDir`.
+
 ## To 0.24.0
 
 Secrets typed for an AI go only where secrets go. With `samurai mcp`, `use_secret` refuses a field that is not a password, one-time-code or card field: start the server with `--secret-field <css>` for each other field that takes one (an API key, a user name kept as a secret). With `samurai generate` and in the app the person is asked instead, once for each field (see [AI agent](/framework/use-with-ai/agent/#safety-rules)).

@@ -1,4 +1,5 @@
 import type { FixtureField, FixtureOutput } from "../types/extend.js";
+import type { FixtureKind } from "./fixture-files.js";
 import {
   BUILT_IN_FIXTURES,
   type FixtureDef,
@@ -39,6 +40,10 @@ export interface FixtureCatalogEntry {
   };
   /** The declared keys of its value, without the secret ones */
   outputs?: FixtureOutput[];
+  /** Made in the app: its kind, and its file relative to the project folder; absent for a code fixture */
+  made?: { kind: FixtureKind; file: string };
+  /** The environments its file turns it off in (app-made fixtures; a code fixture's is in the config) */
+  off?: string[];
 }
 
 const NAME = /^[a-z][A-Za-z0-9]*$/;

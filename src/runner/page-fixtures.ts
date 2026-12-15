@@ -1,3 +1,4 @@
+import { fixtureLayersOf } from "./project-fixtures.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -5,7 +6,7 @@ import type { Browser } from "../browser/browser.js";
 import type Page from "../browser/page.js";
 import logger from "../logger/index.js";
 import type { SupportedBrowser } from "../types/browser.js";
-import { BUILT_IN_FIXTURES, type FixtureLayers } from "./fixture-defs.js";
+import { BUILT_IN_FIXTURES } from "./fixture-defs.js";
 import { buildTestFixtures } from "./fixtures.js";
 import { effectiveFixtureUse } from "./fixture-use.js";
 import { FixtureScope } from "./fixture-scope.js";
@@ -45,8 +46,9 @@ export interface PageFixtures {
  * Sets up the custom fixtures a test would get in a run, on a page that is already open: the `auto` ones, the ones
  * `use.fixtures` attaches (config, environment, test) and the ones the test function destructures. Used where a test
  * is not run but its page state is needed (the agent continuing a test). The spec is imported to find the test and
- * the `test.extend()` it was made with; a test made with the plain `test` has none, and so does a project
- * without `config.fixtures` whose test asks for no custom fixture, which is not even imported. A fixture whose
+ * the `test.extend()` it was made with; the project's fixtures (`config.fixtures` and the fixture files) reach a
+ * test made with the plain `test` too. A project without fixtures whose test asks for no custom fixture has none,
+ * and its spec is not even imported. A fixture whose
  * setup throws, or that the environment turns off, throws an error that names it (the ones already set up are
  * finished first). The test's `beforeEach` hooks are not run.
  */
@@ -61,7 +63,8 @@ export async function setUpPageFixtures(
     throw new Error(
       `the fixtures of "${input.testName}" cannot be set up: the spec file does not register a test with that name`,
     );
-  if (!test.extension) return undefined;
+  const layers = fixtureLayersOf(test);
+  if (!layers) return undefined;
   const { settings } = input.run;
   const resultDir = await mkdtemp(path.join(os.tmpdir(), "samurai-replay-"));
   const use = await effectiveUse(test);
@@ -77,7 +80,7 @@ export async function setUpPageFixtures(
     outputDir: path.join(resultDir, "attachments"),
   });
   const scope = new FixtureScope(
-    test.extension as FixtureLayers,
+    layers,
     buildTestFixtures({
       launched: { page: input.page, browser: input.browser },
       browserName: input.browserName,

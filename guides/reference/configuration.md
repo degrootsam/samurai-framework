@@ -106,6 +106,7 @@ export default defineConfig({
 | `ai`       | none    | The model `samurai generate` uses when `--model` and `SAMURAI_AI_MODEL` are not given. A `provider:name` pair, never a key. `ai.secrets`, `ai.secretSites` and `ai.origins` name the secrets, the sites each secret belongs to and the sites the AI commands may use on every run; see [`ai` in the config](/framework/reference/cli/#ai-in-the-config). See [AI agent](/framework/use-with-ai/agent/). |
 | `steps`    | none    | Flow steps of this project, made with `defineStep`. See [Writing a step](/framework/reference/flow-steps/).                                                                                                                                                                                                                                                                                             |
 | `fixtures` | none    | The tests made with `test.extend()` whose fixtures `use.fixtures`, groups and the app can name. See [Fixtures](#fixtures).                                                                                                                                                                                                                                                                              |
+| `fixturesDir` | `"fixtures"` | The folder of the fixtures made in the app, one `<name>.fixture.json` each. See [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app). |
 
 ## Use options
 
@@ -137,7 +138,7 @@ import { test as shop } from "./fixtures/shop";
 export default defineConfig({ fixtures: [shop] });
 ```
 
-The fixtures are read from the list without running a test (`listFixtures()` of `@revektory/samurai-framework/runner`), and `use.fixtures` may name only these. A name defined twice in the list, or not matching `/^[a-z][A-Za-z0-9]*$/`, stops the run before any test with a message that names both places. Describing fixtures, option fixtures, `use.fixtures`, worker scope and the report: [Your own fixtures](/framework/write-tests/fixtures/#your-own-fixtures).
+The fixtures are read from the list without running a test (`listFixtures()` of `@revektory/samurai-framework/runner`, which also lists the fixtures made in the app, from the `fixturesDir` folder, default `fixtures`: see [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app)), and `use.fixtures` may name only these. A name defined twice in the list, or not matching `/^[a-z][A-Za-z0-9]*$/`, stops the run before any test with a message that names both places. Describing fixtures, option fixtures, `use.fixtures`, worker scope and the report: [Your own fixtures](/framework/write-tests/fixtures/#your-own-fixtures).
 
 ## Environment options
 

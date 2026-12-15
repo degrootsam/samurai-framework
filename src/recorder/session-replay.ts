@@ -1,9 +1,9 @@
 import type { Browser } from "../browser/browser.js";
 import type Page from "../browser/page.js";
-import { loadRawConfig } from "../config/config.js";
+import { loadRawConfig, projectDir } from "../config/config.js";
 import { maskText } from "../config/mask.js";
 import { ReplayError, replaySteps } from "../agent/replay.js";
-import { fixtureCatalog } from "../runner/fixture-registry.js";
+import { projectFixtureCatalog } from "../runner/project-fixtures.js";
 import {
   setUpPageFixtures,
   type PageFixtures,
@@ -27,7 +27,7 @@ export type ReplayProgress = (n: number, total: number, text: string) => void;
 async function projectHasFixtures(): Promise<boolean> {
   try {
     const config = await loadRawConfig();
-    return fixtureCatalog(config.fixtures ?? []).length > 0;
+    return projectFixtureCatalog(config, projectDir()).length > 0;
   } catch {
     return false;
   }
