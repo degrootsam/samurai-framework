@@ -78,6 +78,12 @@ export type {
 export const PERSON_INPUT = true;
 
 /**
+ * True in a framework whose runs take `secretSites` and `rememberSecretSites`: an app that loads a project's own copy
+ * of the framework can tell whether a secret's sites are honoured and whether the run may emit `secretSite` events
+ */
+export const SECRET_SITES = true;
+
+/**
  * Starts the agent on a goal. The model is an AI SDK model object; the run opens a browser, writes typed steps
  * into the spec file as they succeed, and ends with an `ended` event whatever happens. Throws at once for a model
  * that is a string. Needs the optional packages `ai` and `zod`. With `plan` (the text of a plan from `runPlan`)
