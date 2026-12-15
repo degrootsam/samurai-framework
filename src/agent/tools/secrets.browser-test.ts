@@ -223,7 +223,7 @@ test(
       /type the secret PASSWORD into .* on http.*which is not a site it belongs to \(http/,
     );
     // On the home site PASSWORD goes without a question
-    await run.call("navigate", { url: "/" });
+    await run.call("navigate", { url: `${home}/` });
     const password = await run.ref(/\[(e\d+)\] textbox "Password"/);
     await run.call("act", { kind: "click", target: password });
     assert.equal((await run.call("useSecret", { name: "PASSWORD" })).ok, true);
