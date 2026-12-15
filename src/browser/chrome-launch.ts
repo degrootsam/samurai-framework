@@ -23,18 +23,33 @@ interface ChromeLaunch {
   headless: boolean;
   /** Keep Chrome's own sandbox on (`SAMURAI_CHROME_SANDBOX=1`). Off by default: Chrome refuses to start sandboxed as root and in containers without user namespaces */
   sandbox?: boolean | undefined;
+  /** Send all of Chrome's traffic through this proxy (`SAMURAI_CHROME_PROXY`, e.g. `http://127.0.0.1:41237`). Chrome only: a Firefox launch ignores the variable */
+  proxy?: string | undefined;
   commandTimeout: number | undefined;
   /** The `use` options that are fixed when the browser starts */
   use?: UseOptions | undefined;
   signal?: AbortSignal | undefined;
 }
 
+/** The launch options the environment sets: `SAMURAI_CHROME_SANDBOX=1` and `SAMURAI_CHROME_PROXY` */
+export const chromeEnvOptions = (
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Pick<ChromeLaunch, "sandbox" | "proxy"> => ({
+  sandbox: env.SAMURAI_CHROME_SANDBOX === "1",
+  proxy: env.SAMURAI_CHROME_PROXY?.trim() || undefined,
+});
+
 export const chromeFlags = ({
   headless,
   profileDir,
   sandbox,
-}: Pick<ChromeLaunch, "headless" | "profileDir" | "sandbox">): string[] => [
+  proxy,
+}: Pick<
+  ChromeLaunch,
+  "headless" | "profileDir" | "sandbox" | "proxy"
+>): string[] => [
   ...(sandbox ? [] : ["--no-sandbox"]),
+  ...(proxy ? [`--proxy-server=${proxy}`] : []),
   "--no-first-run",
   "--no-default-browser-check",
   "--disable-search-engine-choice-screen",

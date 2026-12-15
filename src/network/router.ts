@@ -5,6 +5,7 @@ import type { BiDiConnector } from "../transport/bidi-connection.js";
 import type { BeforeRequestSentParameters } from "../types/bidi-modules/network.js";
 import { toRequest } from "./bidi-wire.js";
 import { Intercept } from "./intercept.js";
+import { isStoppedNavigation } from "./navigation-policy.js";
 import type { NetworkRequest } from "./network-types.js";
 import {
   PendingRoute,
@@ -113,6 +114,8 @@ export class Router {
     if (!this.tree.isWithin(params.context, this.contextId)) return;
     // Held by an intercept of ours, not someone else's
     if (!this.intercept.holds(params.intercepts)) return;
+    // The navigation check fails it itself (SAMURAI_NAVIGATION_MODE=stop)
+    if (isStoppedNavigation(this.connector, params)) return;
 
     const info = toRequest(
       params.request,

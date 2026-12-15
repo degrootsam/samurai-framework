@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach } from "node:test";
 import {
   chromeCapabilities,
+  chromeEnvOptions,
   chromeFlags,
   chromeUsingProfile,
   ChromeProfileInUseError,
@@ -53,6 +54,45 @@ describe("chromeFlags", () => {
       !chromeFlags({ ...launch, headless: false }).includes(
         "--hide-scrollbars",
       ),
+    );
+  });
+});
+
+describe("the Chrome proxy (SAMURAI_CHROME_PROXY)", () => {
+  it("passes no proxy flag unless one is given", () => {
+    assert.ok(
+      !chromeFlags(launch).some((flag) => flag.startsWith("--proxy-server")),
+    );
+  });
+
+  it("sends Chrome's traffic through the proxy it is given", () => {
+    const flags = chromeFlags({ ...launch, proxy: "http://127.0.0.1:41237" });
+    assert.ok(flags.includes("--proxy-server=http://127.0.0.1:41237"));
+    assert.ok(
+      chromeCapabilities({
+        ...launch,
+        proxy: "http://127.0.0.1:41237",
+      }).capabilities.alwaysMatch["goog:chromeOptions"].args.includes(
+        "--proxy-server=http://127.0.0.1:41237",
+      ),
+    );
+  });
+
+  it("reads the proxy and the sandbox from the environment", () => {
+    assert.deepEqual(chromeEnvOptions({}), {
+      sandbox: false,
+      proxy: undefined,
+    });
+    assert.deepEqual(
+      chromeEnvOptions({
+        SAMURAI_CHROME_PROXY: " http://127.0.0.1:41237 ",
+        SAMURAI_CHROME_SANDBOX: "1",
+      }),
+      { sandbox: true, proxy: "http://127.0.0.1:41237" },
+    );
+    assert.equal(
+      chromeEnvOptions({ SAMURAI_CHROME_PROXY: "  " }).proxy,
+      undefined,
     );
   });
 });

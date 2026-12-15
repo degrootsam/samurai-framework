@@ -5,7 +5,11 @@ import type { SupportedBrowser } from "../types/browser.js";
 import { projectBrowser } from "../browsers/resolve.js";
 import type { BiDiConnector } from "../transport/bidi-connection.js";
 import Page from "./page.js";
-import { launchChrome, type BrowserProcess } from "./chrome-launch.js";
+import {
+  chromeEnvOptions,
+  launchChrome,
+  type BrowserProcess,
+} from "./chrome-launch.js";
 import { BrowserContext, type ContextHost } from "./browser-context.js";
 import type { UserPromptHandler } from "../types/bidi-modules/session.js";
 import { validateRuntimeUse } from "./use-commands.js";
@@ -25,6 +29,8 @@ import {
   type BrowserLaunchOptions,
 } from "./launch-flags.js";
 import { abandonLaunch } from "./session.js";
+import { NavigationGuard } from "./navigation-guard.js";
+import { navigationPolicy } from "../network/navigation-policy.js";
 import type { BiDiCommands } from "../types/bidi.js";
 import logger from "../logger/index.js";
 import { projectDir, readConfig } from "../config/config.js";
@@ -61,18 +67,23 @@ export class Browser {
   private use: UseApplier | undefined;
   /** What `use.permissions` grants, once anything asked for a permission */
   private permissions: PermissionGrants | undefined;
+  /** The check of top-level navigations, when `SAMURAI_NAVIGATION_HOSTS` asks for one */
+  private navigationGuard: NavigationGuard | undefined;
 
   constructor({
     browserProc,
     biDiConnector,
     downloadsDir,
     downloadFolders,
+    navigationGuard,
   }: {
     browserProc: BrowserProcess;
     biDiConnector: BiDiConnector;
     downloadsDir?: string | undefined;
     downloadFolders?: ChromeDownloadFolders | undefined;
+    navigationGuard?: NavigationGuard | undefined;
   }) {
+    this.navigationGuard = navigationGuard;
     this.downloadFolders = downloadFolders;
     this.browserProc = browserProc;
     this.biDiConnector = biDiConnector;
@@ -93,6 +104,14 @@ export class Browser {
       this.browserProc.once("exit", () => resolve());
     });
     return this.exitedPromise;
+  }
+
+  /**
+   * @internal Resolves with the error a test fails with once a navigation was stopped (`SAMURAI_NAVIGATION_MODE=stop`);
+   * undefined when navigations are not checked
+   */
+  public get navigationStopped(): Promise<Error> | undefined {
+    return this.navigationGuard?.stopped;
   }
 
   /**
@@ -135,7 +154,7 @@ export class Browser {
               defaultLaunchOptions("chrome").profileDir,
             headless:
               launchOptions.headless ?? defaultLaunchOptions("chrome").headless,
-            sandbox: process.env.SAMURAI_CHROME_SANDBOX === "1",
+            ...chromeEnvOptions(),
             commandTimeout,
             use: launchOptions.use,
             signal,
@@ -189,11 +208,17 @@ export class Browser {
         ? new ChromeDownloadFolders(biDiConnector, downloadsDir)
         : undefined;
     await downloadFolders?.start();
+    // Before the first page loads anything: every top-level navigation of the run is checked
+    const policy = navigationPolicy();
+    const navigationGuard = policy
+      ? await NavigationGuard.start(biDiConnector, policy)
+      : undefined;
     const browser = new Browser({
       browserProc,
       biDiConnector,
       downloadsDir,
       downloadFolders,
+      navigationGuard,
     });
     logger.verbose("Requesting current browser tree");
     const browserTree = await biDiConnector.send("browsingContext.getTree", {});

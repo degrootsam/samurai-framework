@@ -24,7 +24,8 @@ export class Intercept {
 
   constructor(
     private connector: BiDiConnector,
-    private contextId: string,
+    /** The page's context; undefined holds the requests of every context */
+    private contextId: string | undefined,
     private onBlocked: (params: BeforeRequestSentParameters) => void,
   ) {}
 
@@ -84,7 +85,7 @@ export class Intercept {
   ): Promise<string> {
     const params = {
       phases: ["beforeRequestSent" as const],
-      contexts: [this.contextId],
+      ...(this.contextId !== undefined && { contexts: [this.contextId] }),
     };
     try {
       const { intercept } = await this.connector.send("network.addIntercept", {

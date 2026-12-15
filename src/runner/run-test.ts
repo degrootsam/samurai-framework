@@ -140,7 +140,7 @@ export async function runOneTest(
     options.signal?.addEventListener("abort", onRunAborted, { once: true });
   });
 
-  /** Resolves when the browser exits on its own while the test runs */
+  /** Resolves when the browser exits on its own while the test runs, or a navigation was stopped */
   const gone = new Promise<void>((resolve) => (browserGone = resolve));
 
   /** Launches the browser, runs the test body and reports how it went */
@@ -172,6 +172,13 @@ export async function runOneTest(
           type: "error",
         });
         timeoutController.abort(new Error("Browser closed"));
+        browserGone();
+      });
+      // A navigation to an address the run does not allow (SAMURAI_NAVIGATION_MODE=stop) ends the test at once
+      void launched.browser.navigationStopped?.then((error) => {
+        if (outcome.isEnded || outcome.closing) return;
+        outcome.finish({ message: error.message, type: "error" });
+        timeoutController.abort(error);
         browserGone();
       });
       page = launched.page;
