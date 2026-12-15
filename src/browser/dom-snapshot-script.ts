@@ -7,9 +7,24 @@ export interface PageDom {
   tooLarge?: true;
   /** Stylesheets the page could not read (another origin): `<!--samurai-sheet:N-->` in `html` marks where N goes */
   sheets: { href: string; media: string }[];
+  /** With `externalStyles`: the larger styles, which `<!--samurai-style:N-->` in `html` stands for */
+  styles: { css: string; media: string }[];
   viewport: { width: number; height: number };
   scroll: { x: number; y: number };
+  /** The element the caller marked as the target (`TARGET_KEY`), when the snapshot holds it */
+  target?: DomTarget;
 }
+
+/** The element a failing step acted on, as the snapshot holds it (`data-samurai-target`) */
+export interface DomTarget {
+  /** Where it is on the page, in CSS pixels from the top left of the document, frames included */
+  box: { x: number; y: number; width: number; height: number };
+  /** The attribute that names it best (`data-testid`, `id`, …), when it has one */
+  attribute?: { name: string; value: string };
+}
+
+/** The key of the element to mark: `window[Symbol.for(TARGET_KEY)]`, set in the element's own window */
+export const TARGET_KEY = "samurai.domSnapshotTarget";
 
 /** The style every snapshot starts with: an image it does not hold is a dashed box with the image icon */
 export const SNAPSHOT_BASE_CSS =
@@ -20,13 +35,17 @@ export const SNAPSHOT_BASE_CSS =
   '%3C/svg%3E") center/16px no-repeat}';
 
 /**
- * Function declaration, called as `(options)` with `{ maxChars, mask, imageChars, imageMs, missingCss }`. Writes the document
+ * Function declaration, called as `(options)` with `{ maxChars, mask, imageChars, imageMs, missingCss, externalStyles }`.
+ * With `externalStyles`, a style of that many characters or more is answered apart, for the caller to store once.
+ * Writes the document
  * as static HTML that needs no script and no network to look like the page: scripts, event handlers and script
  * URLs are left out, readable stylesheets are written out as `<style>`, form fields carry their current state,
  * open shadow roots become declarative ones, and small images and canvases are kept as data URLs (within
  * `imageChars` characters and `imageMs` milliseconds in all). The value of a password field, of a field matching
  * `mask` and of a hidden input never leaves the page; text inside an element matching `mask` is replaced.
- * An iframe is kept as an empty box: its document is not part of the snapshot.
+ * A same-origin iframe keeps its document, written the same way, in `srcdoc` (three frames deep); another iframe
+ * is an empty box. The element set as `window[Symbol.for(TARGET_KEY)]` gets `data-samurai-target`, and its box and
+ * naming attribute are answered.
  */
 export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
   ${SECRET_JS}
@@ -41,9 +60,20 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
   const NEVER = new Set(["srcset", "ping", "integrity", "nonce", "srcdoc", "autofocus", "autoplay"]);
   const URLS = new Set(["href", "src", "action", "formaction", "poster", "data", "background", "xlink:href"]);
   const SCRIPT_URL = /^(javascript|vbscript|data:text\/html)/i;
+  const NAMING = ["data-testid", "data-test-id", "data-test", "data-qa", "data-cy", "id", "name", "aria-label"];
+  const TARGET = Symbol.for(${JSON.stringify(TARGET_KEY)});
   const TOO_LARGE = {};
+  // The document being written, its window, where its frame is on the top page, and how deep it is
+  let doc = document;
+  let win = window;
+  let dx = 0;
+  let dy = 0;
+  let depth = 0;
+  const windows = [window];
+  let target;
   const out = [];
   const sheets = [];
+  const styles = [];
   let size = 0;
   let imageChars = options.imageChars;
   const started = performance.now();
@@ -58,6 +88,7 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
 
   /** The element's attributes as they are, without the ones in "skip" and without anything that runs or loads */
   const attributes = (el, skip) => {
+    if (win[TARGET] === el) mark(el);
     const embed = EMBEDS.has(el.localName);
     for (const { name, value } of Array.from(el.attributes)) {
       const lower = name.toLowerCase();
@@ -69,13 +100,25 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
     }
   };
 
+  /** The target: marked, with its box on the top page and the attribute that names it best */
+  const mark = (el) => {
+    put(' data-samurai-target=""');
+    const r = el.getBoundingClientRect();
+    const name = NAMING.find((n) => el.getAttribute(n));
+    target = {
+      box: { x: r.left + dx + window.scrollX, y: r.top + dy + window.scrollY, width: r.width, height: r.height },
+      ...(name && { attribute: { name, value: el.getAttribute(name) } }),
+    };
+  };
+
   /** The rules of a stylesheet as text, with what it imports written out; null when the page may not read it */
   const cssOf = (sheet, depth) => {
     let rules;
     try { rules = sheet.cssRules; } catch (error) { return null; }
     let css = "";
     for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSImportRule) {
+      // An import rule, of this window or a frame's
+      if (rule.type === 3) {
         const inner = rule.styleSheet && depth < 5 ? cssOf(rule.styleSheet, depth + 1) : null;
         if (inner === null) continue;
         const media = rule.media ? rule.media.mediaText : "";
@@ -85,6 +128,13 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
     return css;
   };
   const style = (css, media) => {
+    if (options.externalStyles && depth === 0 && css.length >= options.externalStyles) {
+      size += css.length;
+      if (size > options.maxChars) throw TOO_LARGE;
+      put("<!--samurai-style:" + styles.length + "-->");
+      styles.push({ css, media: media || "" });
+      return;
+    }
     put("<style");
     if (media && media !== "all") attribute("media", media);
     // A style element ends at the first "</style": CSS may hold one in a string
@@ -96,7 +146,8 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
     const media = sheet.media ? sheet.media.mediaText : "";
     const css = cssOf(sheet, 0);
     if (css !== null) return style(css, media);
-    if (!/^https?:/i.test(sheet.href || "")) return;
+    // A frame's document is written into an attribute: a sheet of another origin is left out there
+    if (!/^https?:/i.test(sheet.href || "") || depth > 0) return;
     put("<!--samurai-sheet:" + sheets.length + "-->");
     sheets.push({ href: sheet.href, media });
   };
@@ -209,11 +260,12 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
     const hidden = masked || isSecret(el, options.mask);
     put("<" + name);
     attributes(el, []);
+    if (html && (name === "iframe" || name === "frame") && !hidden) frame(el);
     put(">");
     if (html && VOID.has(name)) return;
-    if (html && el === document.head) {
+    if (html && el === doc.head) {
       put('<meta charset="utf-8"><style data-samurai="">' + options.missingCss + "</style>");
-      adopted(document);
+      adopted(doc);
     }
     if (el.shadowRoot) {
       put('<template shadowrootmode="open">');
@@ -234,17 +286,54 @@ export const DOM_SNAPSHOT_SCRIPT = String.raw`(options) => {
     put("</" + name + ">");
   };
 
+  /** A document's markup */
+  const documentOf = (d) => {
+    if (d.doctype) put("<!DOCTYPE html>");
+    if (d.documentElement) visit(d.documentElement, false);
+  };
+  /** A same-origin frame's document as its srcdoc; nothing for one of another origin */
+  const frame = (el) => {
+    let inner = null;
+    try { inner = el.contentDocument; } catch (error) { inner = null; }
+    if (!inner || !inner.defaultView || depth >= 3) return;
+    // A frame still on its first empty page while it loads an address: what it loads may be of another origin
+    const src = el.getAttribute("src");
+    if (inner.URL === "about:blank" && src && src !== "about:blank") return;
+    const saved = { doc, win, dx, dy };
+    const box = el.getBoundingClientRect();
+    doc = inner;
+    win = inner.defaultView;
+    windows.push(win);
+    dx += box.left + el.clientLeft;
+    dy += box.top + el.clientTop;
+    depth++;
+    const start = out.length;
+    const before = size;
+    try {
+      documentOf(inner);
+    } finally {
+      depth--;
+      ({ doc, win, dx, dy } = saved);
+    }
+    const markup = out.splice(start).join("");
+    // Counted once, as the attribute
+    size = before;
+    attribute("srcdoc", markup);
+  };
+
   const answer = {
     sheets,
+    styles,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     scroll: { x: Math.round(window.scrollX), y: Math.round(window.scrollY) },
   };
   try {
-    if (document.doctype) put("<!DOCTYPE html>");
-    if (document.documentElement) visit(document.documentElement, false);
+    documentOf(document);
   } catch (error) {
     if (error === TOO_LARGE) return { ...answer, tooLarge: true };
     throw error;
+  } finally {
+    for (const w of windows) delete w[TARGET];
   }
-  return { ...answer, html: out.join("") };
+  return { ...answer, html: out.join(""), ...(target && { target }) };
 }`;

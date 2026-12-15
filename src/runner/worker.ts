@@ -108,6 +108,13 @@ export function handleMessages(
           // The first start was sent above; a test run again starts again, saying which attempt
           if (event.type === "test-start" && event.retry)
             channel.send({ type: "test-start", id, retry: event.retry });
+          if (event.type === "test-step")
+            channel.send({
+              type: "test-step",
+              id,
+              step: event.step,
+              total: event.total,
+            });
           if (event.type !== "test-end") return;
           ended = true;
           channel.send({

@@ -17,6 +17,13 @@ const STARTUP_ATTEMPTS = 3;
 
 export type PoolEvent =
   | { type: "test-start"; item: WorkItem; worker: number; retry?: number }
+  | {
+      type: "test-step";
+      item: WorkItem;
+      worker: number;
+      step: number;
+      total: number;
+    }
   | { type: "test-end"; item: WorkItem; worker: number; result: TestResult };
 
 export interface PoolOptions {
@@ -225,6 +232,15 @@ export class WorkerPool {
           item: busy.entry.item,
           worker: slot.index,
           ...this.retryOf(busy.entry, message.retry),
+        });
+      case "test-step":
+        if (busy?.id !== message.id) return;
+        return this.emit(busy.entry.call, {
+          type: "test-step",
+          item: busy.entry.item,
+          worker: slot.index,
+          step: message.step,
+          total: message.total,
         });
       case "test-end":
         if (busy?.id !== message.id) return;

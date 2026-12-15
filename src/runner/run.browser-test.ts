@@ -65,8 +65,12 @@ test(
       [
         "run-start",
         "test-start",
+        "test-step",
+        "test-step",
         "test-end",
         "test-start",
+        "test-step",
+        "test-step",
         "test-end",
         "run-end",
       ],

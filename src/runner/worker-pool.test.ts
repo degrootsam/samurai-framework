@@ -215,6 +215,31 @@ describe("WorkerPool", () => {
     );
   });
 
+  it("forwards the steps a test gets to", async () => {
+    const { pool, workers } = setup({ workers: 1 });
+    const events: PoolEvent[] = [];
+    const done = pool.run([item(0)], {
+      onEvent: (event) => events.push(event),
+    });
+    await settle();
+    const run = last(workers[0]!.runs)!;
+    workers[0]!.emit({ type: "test-start", id: run.id });
+    workers[0]!.emit({ type: "test-step", id: run.id, step: 3, total: 4 });
+    workers[0]!.emit({ type: "test-step", id: run.id + 1, step: 1, total: 4 });
+    workers[0]!.emit({
+      type: "test-end",
+      id: run.id,
+      result: passed(run.item),
+    });
+    await done;
+    assert.deepEqual(
+      events.map((e) =>
+        e.type === "test-step" ? [e.type, e.step, e.total] : [e.type],
+      ),
+      [["test-start"], ["test-step", 3, 4], ["test-end"]],
+    );
+  });
+
   it("fails the item of a worker that exits and replaces the worker", async () => {
     const { pool, workers } = setup({ workers: 1 });
     const done = pool.run([item(0), item(1)]);

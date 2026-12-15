@@ -69,7 +69,8 @@ The browser window is visible unless you pass `--headless`, set `use.headless` i
 - A failed test carries the error flat on its entry: `type` (`"error"`, `"assertion"` or `"timeout"`), `message`, `stack`, and for assertions `expected` and `actual`.
 - A failing [hook](/framework/write-tests/fixtures/#hooks) fails the test it belongs to, with `<hook> hook failed: <message>` as the message (`beforeEach hook failed: …`, `afterEach hook failed: …`, `beforeAll hook failed: …`). The `type` is the one of what the hook threw, or `"error"` for a hook that ran out of time.
 - With `SAMURAI_FAILURE_EVIDENCE=1` in the environment (or `=text`, without the pictures), a failed test has `evidence: { "page", "screenshot" }`: files in `result/failures/` with the page as text (secrets masked) and as a picture, from the moment it failed. `samurai mcp` turns it on.
-- A failed test has `domSnapshots: [{ "when": "failure", "path", "viewport", "scroll" }]`: its page as static HTML from the moment it failed, unless `domSnapshot` is `"off"`. See [DOM snapshots](#dom-snapshots).
+- A failed test has `domSnapshots: [{ "when": "failure", "step", "path", "viewport", "scroll" }]`: its page as static HTML from the moment it failed, unless `domSnapshot` is `"off"`. With `domSnapshot: "retain-on-failure"` or `"each-step"` the list also has one entry per step, `"when": "after"`. See [DOM snapshots](#dom-snapshots).
+- A test whose spec the [step codec](/framework/reference/embedding/#steps) reads has `stepResults`: every step of the test and how it went. See [Steps of a test](#steps-of-a-test).
 - A test with a step whose locator matched nothing, so that one of its fallbacks (`withFallbacks`) found the element, has `fallbacks: [{ "step", "from", "to", "single" }]`: the step's number, the locator that is out of date, the fallback that worked, and whether it matched exactly one element. The test itself passes.
 - A test with steps limited to other browsers (`if (browserName === "chrome") { … }`, written by the [step codec](/framework/reference/embedding/#steps)) has `skippedSteps: [{ "step", "browsers" }]`: each step's number and the browsers it runs in. They did not run in the result's `browser`. A test without such steps has no `skippedSteps` field.
 - A test that called `page.screenshot({ name })` has `screenshots: [{ "name": "after-sign-in", "path": "screenshots/firefox/login/Login-signs-in/after-sign-in.png" }]`. `path` is relative to the `result/` folder and uses `/`. See [Screenshots](#screenshots).
@@ -187,6 +188,35 @@ A run reports what happens as events (`--json` prints them, `onEvent` receives t
 
 The screenshots of a test that is run again: the first attempt's are in the folder above, those of attempt n (`retry: n`) in `.../<test name>/retry-<n>/`, so no attempt overwrites another. The result lists the last attempt's.
 
+## Steps of a test
+
+`stepResults` lists every step of the test in the order of its spec: each statement of the test body is a step, as the step editor shows them, and inside a [`test.step`](/framework/write-tests/organise/#steps-expected-failures-and-timeouts) group each statement of the group is a step of its own. Steps are numbered from 1, and the numbers run on through groups.
+
+```json
+"stepResults": [
+  { "step": 1, "action": { "kind": "goto", "url": "/checkout" }, "status": "passed", "duration": 912 },
+  {
+    "group": "Pay",
+    "status": "failed",
+    "duration": 5210,
+    "steps": [
+      { "step": 2, "action": { "kind": "fill", "…": "…" }, "status": "passed", "duration": 180 },
+      { "step": 3, "action": { "kind": "click", "…": "…" }, "status": "failed", "duration": 5030 }
+    ]
+  },
+  { "step": 4, "action": { "kind": "custom" }, "status": "not-run" }
+]
+```
+
+- `action` is the step as the step codec reads it (the same shape the step editor uses); a statement it does not read is `{ "kind": "custom" }`, without its code.
+- `status` is `"passed"`, `"failed"` (the step the test failed at), `"skipped"` (the spec limits it to other browsers; `browsers` names them), `"healed"` (it passed, and its locator found the element with a fallback; `healed` has `from` and `to`, as in `fallbacks`) or `"not-run"` (the test failed before it).
+- `duration` is in milliseconds, from the step's first use of the page to the next step's, and `startedAt` is when it started (milliseconds since 1970, as a log entry's `timestamp`). A step that never uses the page (a calculation, a log line) has neither.
+- A group has its title in `group`, its own `status` and `duration`, and its steps in `steps`.
+- The failing step is the one the failure's stack points at, else the last step the test got to. A test that failed after its body (in a hook, or because of its page's logs) has no failed step.
+- A test the step codec cannot find in its file (made in a loop, for example) has no `stepResults`.
+
+While a test runs, each step it gets to is an event, `{ "type": "test-step", "name", "file", "browser", "step", "total" }`, with `total` the number of steps.
+
 ## DOM snapshots
 
 When a test fails, the run keeps its page as a DOM snapshot: one HTML file that shows what the page looked like, without running or loading anything. It is saved as `result/failures/<browser>/<spec file>/<test name>/page.html.gz` (gzip) and listed in the test's result:
@@ -208,6 +238,15 @@ What is in the file:
 - The styles, written out as `<style>`: the page's stylesheets, rules added by script and adopted stylesheets. A stylesheet on another origin is fetched once by the run; when that fails the page is shown without it.
 - Small images and canvases as data. An image that could not be kept is an empty box of the same size.
 - Where the page was scrolled to: open the file at `#samurai-scroll` to start there.
+- The document of an iframe on the page's own origin, written the same way, in the frame's `srcdoc` (up to three frames deep). A stylesheet of another origin inside a frame is left out.
+- The element the failing step acted on or waited for, when the step codec reads the step (a click, a fill, a check of an element, …) and its locator matches exactly one element: it carries `data-samurai-target`, and the entry has `target`, with the element's `box` in CSS pixels from the top left of the page (frames included) and the `attribute` that names it best (`data-testid`, `id`, `name` or `aria-label`, in that order):
+
+```json
+"target": {
+  "box": { "x": 412, "y": 588, "width": 120, "height": 32 },
+  "attribute": { "name": "data-testid", "value": "pay-now-button" }
+}
+```
 
 What is never in it:
 
@@ -215,7 +254,7 @@ What is never in it:
 - The value of a password field, of a one-time code or card field (`autocomplete`) and of a hidden input.
 - The values of your secrets: they are masked as everywhere in the report.
 - Cookies and storage.
-- The content of iframes: a frame is an empty box.
+- The content of an iframe of another origin, or of one still loading: it is an empty box.
 
 To leave more out, name the elements in the config; their text, values and images are replaced:
 
@@ -225,20 +264,40 @@ export default defineConfig({
 });
 ```
 
-`domSnapshot: "off"` (or `SAMURAI_DOM_SNAPSHOT=off` for one run) keeps none. A page larger than 5 MB is not kept: its entry has `"tooLarge": true` and no `path`. Taking the snapshot takes at most 3 seconds and never changes the test's result.
+The default keeps the page only as the test failed: the page as the failing step found it (`"when": "before"`) needs a snapshot of every step, so only `retain-on-failure` and `each-step` have it (see [A snapshot after every step](#a-snapshot-after-every-step)). `domSnapshot: "off"` (or `SAMURAI_DOM_SNAPSHOT=off` for one run) keeps none. A page larger than 5 MB is not kept: its entry has `"tooLarge": true` and no `path`. Taking the snapshot takes at most 3 seconds and never changes the test's result. The entry of a test that failed at a step has that step's number in `step` (see [Steps of a test](#steps-of-a-test)).
+
+### A snapshot after every step
+
+Two modes also take a snapshot after each step: when a use of the page (an action, a check, a navigation) has finished, before the test goes on. A step that uses the page more than once keeps the last one.
+
+- `domSnapshot: "retain-on-failure"` holds them while the test runs and keeps them only when it fails. A test that passes leaves nothing.
+- `domSnapshot: "each-step"` keeps them for every test.
+
+```json
+"domSnapshots": [
+  { "when": "after", "step": 1, "path": "dom/firefox/checkout.spec/Pays-by-card/step-001.html.gz", "viewport": { "…": "…" }, "scroll": { "…": "…" } },
+  { "when": "after", "step": 2, "path": "dom/firefox/checkout.spec/Pays-by-card/step-002.html.gz", "viewport": { "…": "…" }, "scroll": { "…": "…" } },
+  { "when": "failure", "step": 3, "path": "failures/firefox/checkout.spec/Pays-by-card/page.html.gz", "viewport": { "…": "…" }, "scroll": { "…": "…" } }
+]
+```
+
+The snapshots are saved as `result/dom/<browser>/<spec file>/<test name>/step-<nnn>.html.gz`, masked like the failure's. A step that never uses the page has none. The step a test failed at has no snapshot of its own: its page is the failure's snapshot, and an entry with `"when": "before"` names the page as that step found it (the same file as the last snapshot before it), so the two can be compared. A stylesheet of 1 KB or more is stored once for the run in `result/dom/resources/<sha256>.css` and linked from the snapshot as `samurai-resource:<sha256>.css`, so a step snapshot opened on its own shows the page without those styles; the SAMURAI app puts them back. The failure's snapshot keeps every style in itself.
+
+Each snapshot adds time to its step, more on a large page and in a loop that uses the page many times: measure it on your own application before you turn `each-step` on for a whole suite. The time a snapshot takes is not counted in the step's `duration`.
 
 The file holds what the page showed, so treat it like a screenshot: it can contain personal data that was on the page.
 
 ## Logs and artefacts
 
-| Path                            | Content                                                                     |
-| ------------------------------- | --------------------------------------------------------------------------- |
-| `result/report.json`            | The report above                                                            |
-| `result/downloads/`             | Files downloaded during tests (`downloadsDir`)                              |
-| `result/screenshots/<browser>/` | Screenshots taken with `page.screenshot({ name })`, in a folder per browser |
-| `result/failures/<browser>/`    | The DOM snapshot of each failed test (`page.html.gz`), in a folder per test |
-| `logs/combined.log`             | Framework log, all levels                                                   |
-| `logs/error.log`                | Framework errors                                                            |
+| Path                            | Content                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `result/report.json`            | The report above                                                                                                          |
+| `result/downloads/`             | Files downloaded during tests (`downloadsDir`)                                                                            |
+| `result/screenshots/<browser>/` | Screenshots taken with `page.screenshot({ name })`, in a folder per browser                                               |
+| `result/failures/<browser>/`    | The DOM snapshot of each failed test (`page.html.gz`), in a folder per test                                               |
+| `result/dom/`                   | The DOM snapshots after each step, and the stylesheets they share (`resources/`), with `retain-on-failure` or `each-step` |
+| `logs/combined.log`             | Framework log, all levels                                                                                                 |
+| `logs/error.log`                | Framework errors                                                                                                          |
 
 With `outputDir` (`runTests` and `runFlowInProject`, from 0.17.0), the report and the screenshots go to that folder instead of `result/`, so each run keeps its own; see [Embedding in your own app](/framework/reference/embedding/#running-tests-from-code).
 

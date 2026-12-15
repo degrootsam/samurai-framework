@@ -6,6 +6,7 @@ import type {
   TestAnnotation,
   TestFixtureEntry,
   TestStepEntry,
+  TestStepResult,
   TestAttachmentEntry,
   PartialTestResult,
   RegisteredTestCase,
@@ -44,6 +45,17 @@ export type RunEvent =
       group?: string;
       /** The attempt, counting from 1, when the test is run again after a failure; absent for the first */
       retry?: number;
+    }
+  /** The test got to a step of its spec, numbered as its result's `stepResults` numbers them */
+  | {
+      type: "test-step";
+      name: string;
+      file: string;
+      browser: SupportedBrowser;
+      group?: string;
+      step: number;
+      /** How many steps the test has */
+      total: number;
     }
   /** Only with `SAMURAI_STEP_LINES=1`, in a run without worker processes: the test got to this line of its spec */
   | {
@@ -101,6 +113,13 @@ export interface TestSink {
     error?: TestError,
     extras?: TestEndExtras,
   ): void;
+  /** The test got to a step of its spec */
+  onTestStep?(
+    test: RegisteredTestCase,
+    browser: SupportedBrowser,
+    step: number,
+    total: number,
+  ): void;
   /** A test that does not run: reported as started and ended at once */
   onTestSkipped(
     test: RegisteredTestCase,
@@ -122,7 +141,7 @@ export interface TestEndExtras extends TestRetries {
   screenshots?: { name: string; path: string }[];
   /** What the page of a failed test looked like, when the run keeps it */
   evidence?: TestFailureEvidence;
-  /** The DOM snapshots of a failed test, when the run keeps them */
+  /** The DOM snapshots of the test, when the run keeps them */
   domSnapshots?: TestDomSnapshot[];
   /** The steps whose locator no longer matches: a fallback found their element */
   fallbacks?: TestFallbackEntry[];
@@ -138,6 +157,8 @@ export interface TestEndExtras extends TestRetries {
   annotations?: TestAnnotation[];
   /** The steps the test ran with `test.step` */
   steps?: TestStepEntry[];
+  /** Every step of the test, as its spec has them */
+  stepResults?: TestStepResult[];
   /** The fixtures the test set up, when it set any up */
   fixtures?: TestFixtureEntry[];
 }
@@ -274,6 +295,23 @@ export default class TestReporter implements TestSink {
     });
   }
 
+  public onTestStep(
+    test: RegisteredTestCase,
+    browser: SupportedBrowser,
+    step: number,
+    total: number,
+  ) {
+    this.emit({
+      type: "test-step",
+      name: test.name,
+      file: test.file,
+      browser,
+      ...groupOf(test),
+      step,
+      total,
+    });
+  }
+
   public onTestSkipped(
     test: RegisteredTestCase,
     browser: SupportedBrowser,
@@ -354,15 +392,15 @@ export default class TestReporter implements TestSink {
         ...(extras?.fallbacks && { fallbacks: extras.fallbacks }),
         ...(extras?.skippedSteps && { skippedSteps: extras.skippedSteps }),
         ...(error && extras?.evidence && { evidence: extras.evidence }),
-        ...(error &&
-          extras?.domSnapshots?.length && {
-            domSnapshots: extras.domSnapshots,
-          }),
+        ...(extras?.domSnapshots?.length && {
+          domSnapshots: extras.domSnapshots,
+        }),
         ...(extras?.inputs && { inputs: extras.inputs }),
         ...(extras?.outputs && { outputs: extras.outputs }),
         ...(extras?.attachments && { attachments: extras.attachments }),
         ...(extras?.annotations && { annotations: extras.annotations }),
         ...(extras?.steps && { steps: extras.steps }),
+        ...(extras?.stepResults && { stepResults: extras.stepResults }),
         ...(extras?.fixtures?.length && { fixtures: extras.fixtures }),
         ...(extras?.retry && { retry: extras.retry }),
         ...(extras?.flaky && { flaky: true }),

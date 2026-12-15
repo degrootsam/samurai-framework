@@ -147,6 +147,7 @@ One JSON object per line on stdout, the same events `runTests` gives to `onEvent
 ```json
 {"type":"run-start","environment":"staging","total":2,"browsers":["firefox"]}
 {"type":"test-start","name":"Checkout > applies a coupon","file":"/work/shop/tests/checkout.spec.ts","browser":"firefox"}
+{"type":"test-step","name":"Checkout > applies a coupon","file":"…","browser":"firefox","step":1,"total":4}
 {"type":"test-end","name":"Checkout > applies a coupon","file":"…","browser":"firefox","result":{"status":"success","duration":2210.8,"…":"…"}}
 {"type":"run-end","summary":{"status":"success","environment":"staging","tests":["…"]}}
 ```
@@ -158,6 +159,8 @@ With `--retries`, a test that is run again has a `test-start` for every attempt,
 {"type":"test-start","name":"Checkout > guest can pay","file":"…","browser":"firefox","retry":1}
 {"type":"test-end","name":"Checkout > guest can pay","file":"…","browser":"firefox","result":{"status":"success","retry":1,"flaky":true,"previousAttempts":["…"],"…":"…"}}
 ```
+
+`test-step` names each step a test gets to (see [Steps of a test](/framework/run-tests/reports/#steps-of-a-test)); a step that never uses the page has none.
 
 stdout carries only these lines; framework logging goes to stderr. That makes the command a simple way for another program to run tests and follow them live.
 

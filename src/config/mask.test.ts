@@ -6,6 +6,7 @@ import {
   MASK,
   maskDeep,
   maskFormat,
+  maskMarkup,
   maskText,
   registerSecret,
   resetSecrets,
@@ -167,4 +168,25 @@ test("escaped and encoded copies of a secret are masked", () => {
   assert.equal(maskText(inspect(secret)), `'${MASK}'`);
   assert.equal(maskText(`q=${encodeURIComponent(secret)}`), `q=${MASK}`);
   assert.equal(maskText(secret), MASK);
+});
+
+test("maskMarkup hides a secret where HTML escaped it, in text, in attributes and inside a frame's srcdoc", () => {
+  resetSecrets();
+  registerSecret("P", 'p<a>s"s&w0rd');
+  const text = 'p&lt;a&gt;s"s&amp;w0rd';
+  const attribute = "p&lt;a&gt;s&quot;s&amp;w0rd";
+  const srcdoc = "p&amp;lt;a&amp;gt;s&quot;s&amp;amp;w0rd";
+  assert.equal(maskMarkup(`<p>${text}</p>`), `<p>${MASK}</p>`);
+  assert.equal(
+    maskMarkup(`<input value="${attribute}">`),
+    `<input value="${MASK}">`,
+  );
+  assert.equal(
+    maskMarkup(`<iframe srcdoc="<p>${srcdoc}</p>">`),
+    `<iframe srcdoc="<p>${MASK}</p>">`,
+  );
+  // maskText alone does not know these spellings
+  assert.equal(maskText(`<p>${text}</p>`), `<p>${text}</p>`);
+  resetSecrets();
+  assert.equal(maskMarkup(`<p>${text}</p>`), `<p>${text}</p>`);
 });

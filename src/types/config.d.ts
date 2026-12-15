@@ -113,8 +113,12 @@ export interface SamuraiEnvironment {
   use?: GroupUse & FixtureUse;
 }
 
-/** When a run keeps a DOM snapshot: never, or of a test that failed */
-export type DomSnapshotMode = "off" | "on-failure";
+/**
+ * When a run keeps DOM snapshots: never; of a test that failed; after every step, kept only when the test fails; or
+ * after every step, always kept
+ */
+export type DomSnapshotMode =
+  "off" | "on-failure" | "retain-on-failure" | "each-step";
 
 export interface SamuraiTestConfig {
   /**
@@ -157,8 +161,10 @@ export interface SamuraiTestConfig {
   forbidOnly?: boolean;
   /**
    * Whether a failed test keeps a DOM snapshot: its page as static HTML (no scripts, secrets masked), saved in the
-   * result folder and listed in the report as `domSnapshots`. `"off"` keeps none. The object form also takes
-   * `mask`: CSS selectors of elements whose text and values are left out. `SAMURAI_DOM_SNAPSHOT` wins over the mode.
+   * result folder and listed in the report as `domSnapshots`. `"off"` keeps none. `"retain-on-failure"` also takes
+   * one after every step and keeps them when the test fails; `"each-step"` takes and keeps one after every step.
+   * The object form also takes `mask`: CSS selectors of elements whose text and values are left out.
+   * `SAMURAI_DOM_SNAPSHOT` wins over the mode.
    * @default "on-failure"
    */
   domSnapshot?: DomSnapshotMode | { mode?: DomSnapshotMode; mask?: string[] };

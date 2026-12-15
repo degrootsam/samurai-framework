@@ -32,6 +32,7 @@ export async function runWithRetries(
     let held: HeldEnd | undefined;
     const attemptSink: TestSink = {
       onTestStart: (t, b) => sink.onTestStart(t, b, n > 0 ? n : undefined),
+      onTestStep: (t, b, step, total) => sink.onTestStep?.(t, b, step, total),
       onTestEnd: (_t, _b, error, extras) => {
         held = { error, extras };
       },

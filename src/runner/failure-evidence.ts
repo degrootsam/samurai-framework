@@ -4,6 +4,8 @@ import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { takeDomSnapshot } from "../browser/dom-snapshot.js";
 import type Page from "../browser/page.js";
+import type Locator from "../locator/locator.js";
+import { untracked } from "./step-lines.js";
 import { readConfig } from "../config/config.js";
 import {
   domSnapshotSettings,
@@ -17,7 +19,7 @@ import type { TestDomSnapshot, TestFailureEvidence } from "../types/test.js";
 const LIMIT_MS = 3000;
 
 /** Whether failed tests leave evidence behind: the environment says so, which the run's workers inherit */
-export const keepsEvidence = (): boolean =>
+const keepsEvidence = (): boolean =>
   ["1", "text"].includes(process.env.SAMURAI_FAILURE_EVIDENCE ?? "");
 
 /** Writes a file of a failed test into the result folder and answers its path in there */
@@ -63,7 +65,7 @@ async function capture(
 }
 
 /** What `work` answers, or undefined when it throws or takes longer than the limit */
-async function within<T>(
+export async function within<T>(
   work: Promise<T>,
   what: string,
 ): Promise<T | undefined> {
@@ -76,7 +78,7 @@ async function within<T>(
       }),
     ]);
   } catch (err) {
-    logger.debug(`Could not keep ${what} of the failed test`, { err });
+    logger.debug(`Could not keep ${what}`, { err });
     return undefined;
   } finally {
     clearTimeout(timer);
@@ -93,7 +95,10 @@ export async function captureFailure(
   testFolder: string,
 ): Promise<TestFailureEvidence | undefined> {
   if (!page || !keepsEvidence()) return undefined;
-  return within(capture(page, resultDir, testFolder), "evidence");
+  return within(
+    untracked(() => capture(page, resultDir, testFolder)),
+    "the evidence of the failed test",
+  );
 }
 
 /** What the run does about DOM snapshots: its config's `domSnapshot`; a config that cannot be read keeps the default */
@@ -113,9 +118,11 @@ async function captureDom(
   settings: DomSnapshotSettings,
   resultDir: string,
   testFolder: string,
+  target: Promise<Locator | undefined> | undefined,
 ): Promise<TestDomSnapshot> {
-  const { html, viewport, scroll } = await takeDomSnapshot(page, {
+  const { html, viewport, scroll, ...marked } = await takeDomSnapshot(page, {
     mask: settings.mask,
+    target: await target,
   });
   if (html === undefined)
     return { when: "failure", tooLarge: true, viewport, scroll };
@@ -125,6 +132,7 @@ async function captureDom(
     path: await save(resultDir, testFolder, "page.html.gz", zipped),
     viewport,
     scroll,
+    ...(marked.target && { target: marked.target }),
   };
 }
 
@@ -137,10 +145,12 @@ export async function captureFailureDom(
   settings: DomSnapshotSettings,
   resultDir: string,
   testFolder: string,
+  target?: Promise<Locator | undefined>,
 ): Promise<TestDomSnapshot | undefined> {
   if (!page || settings.mode === "off") return undefined;
   return within(
-    captureDom(page, settings, resultDir, testFolder),
-    "a DOM snapshot",
+    // Not a use of the page by the test: no step snapshot follows it
+    untracked(() => captureDom(page, settings, resultDir, testFolder, target)),
+    "a DOM snapshot of the failed test",
   );
 }
