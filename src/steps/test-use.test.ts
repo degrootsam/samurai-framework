@@ -239,14 +239,19 @@ describe("a test's own use option", () => {
     const set = applyEdit(before, {
       op: "use",
       test: 0,
-      fixtureOptions: { order: { items: 3, "per page": 1 } },
+      fixtureOptions: {
+        order: { items: 3, "per page": 1, to: { city: "Utrecht" } },
+      },
     });
     assert.equal(
       set,
       one(
-        '{ use: { fixtures: { order: true }, orderOptions: { items: 3, "per page": 1 } } }, ',
+        '{ use: { fixtures: { order: true }, orderOptions: { items: 3, "per page": 1, to: { city: "Utrecht" } } } }, ',
       ),
     );
+    assert.deepEqual(parseSpec(set)[0]?.use?.fixtureOptions, {
+      order: { items: 3, "per page": 1, to: { city: "Utrecht" } },
+    });
     assert.equal(
       applyEdit(set, { op: "use", test: 0, fixtureOptions: { order: null } }),
       before,

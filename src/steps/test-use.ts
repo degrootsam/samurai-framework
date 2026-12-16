@@ -40,7 +40,7 @@ const literalOf = (
 ): string | number | boolean | undefined =>
   stringOf(node) ?? numberOf(node) ?? booleanOf(node);
 
-/** `{ items: 2, paid: true }` of string, number and boolean literals; undefined for anything else */
+/** `{ items: 2, paid: true, address: { city: "Utrecht" } }` of literals and objects of them; undefined for anything else */
 function readOptionValues(
   node: ts.Expression,
 ): FixtureOptionValues | undefined {
@@ -49,7 +49,9 @@ function readOptionValues(
   for (const property of node.properties) {
     if (!ts.isPropertyAssignment(property)) return undefined;
     const key = keyOf(property.name);
-    const value = literalOf(property.initializer);
+    const value = ts.isObjectLiteralExpression(property.initializer)
+      ? readOptionValues(property.initializer)
+      : literalOf(property.initializer);
     if (key === undefined || value === undefined) return undefined;
     read[key] = value;
   }
@@ -228,9 +230,17 @@ export function setTestUse(
   return next;
 }
 
-/** `{ items: 2, paid: true }`, keys quoted where they are not identifiers */
-function optionValuesText(entries: [string, string | number | boolean][]) {
+/** `{ items: 2, paid: true }`, keys quoted where they are not identifiers, nested objects written the same way */
+function optionValuesText(
+  entries: [string, FixtureOptionValues[string]][],
+): string {
   const keyText = (key: string) =>
     /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
-  return `{ ${entries.map(([key, value]) => `${keyText(key)}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`).join(", ")} }`;
+  const valueText = (value: FixtureOptionValues[string]): string =>
+    typeof value === "object"
+      ? optionValuesText(Object.entries(value))
+      : typeof value === "string"
+        ? JSON.stringify(value)
+        : String(value);
+  return `{ ${entries.map(([key, value]) => `${keyText(key)}: ${valueText(value)}`).join(", ")} }`;
 }

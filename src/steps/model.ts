@@ -290,13 +290,16 @@ export interface TestUse {
   fixtures?: Record<string, boolean>;
   /**
    * The option values the test sets for a fixture, by fixture name: `use.orderOptions: { items: 2 }` is
-   * `{ order: { items: 2 } }`. Only an object of string, number and boolean literals is read; another one is passed over
+   * `{ order: { items: 2 } }`. Only an object of string, number and boolean literals (and objects of them) is read;
+   * another one is passed over
    */
   fixtureOptions?: Record<string, FixtureOptionValues>;
 }
 
-/** The values a test sets in a fixture's option fixture (`use.<name>Options`) */
-export type FixtureOptionValues = Record<string, string | number | boolean>;
+/** The values a test sets in a fixture's option fixture (`use.<name>Options`): literals, nested by path */
+export interface FixtureOptionValues {
+  [key: string]: string | number | boolean | FixtureOptionValues;
+}
 
 /** A declared input and the value it gets when nothing supplies one */
 export interface TestInput {
