@@ -70,3 +70,41 @@ export async function storageStateOf(
   }
   return { cookies, origins };
 }
+
+/** Puts a saved session into `context`: its cookies, then each origin's local storage (what `use.storageState` does) */
+export async function restoreStorageState(
+  context: BrowserContext,
+  state: StorageState,
+): Promise<void> {
+  const cookies = cookiesOf(state);
+  if (cookies.length > 0) await context.addCookies(cookies);
+  for (const { origin, localStorage } of state.origins ?? []) {
+    if (localStorage.length === 0) continue;
+    await writeLocalStorage(context, origin, localStorage);
+  }
+}
+
+/**
+ * Local storage belongs to an origin, so the browser has to be on it: a scratch tab opens the origin (the request is
+ * answered here, it never reaches the network), writes the entries and closes again.
+ */
+async function writeLocalStorage(
+  context: BrowserContext,
+  origin: string,
+  entries: { name: string; value: string }[],
+): Promise<void> {
+  const tab = await context.newPage();
+  try {
+    await tab.route(`${origin}/**`, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+    );
+    await tab.navigateTo(`${origin}/`);
+    await tab.evaluate(
+      (items: { name: string; value: string }[]) =>
+        items.forEach(({ name, value }) => localStorage.setItem(name, value)),
+      entries,
+    );
+  } finally {
+    await tab.close();
+  }
+}

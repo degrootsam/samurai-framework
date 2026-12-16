@@ -7,7 +7,7 @@ import { cdpSend, sendRaw } from "./cdp.js";
 import { applyUse, RUNTIME_OPTIONS } from "./use-commands.js";
 import type { RuntimeUseOptions } from "../types/use.js";
 import type Page from "./page.js";
-import { cookiesOf } from "./storage-state.js";
+import { restoreStorageState } from "./storage-state.js";
 import { loadStorageState } from "../config/storage-state-file.js";
 import type { StorageState } from "../types/use.js";
 
@@ -83,7 +83,7 @@ export class UseApplier {
         ),
         userContexts: [context.id],
       });
-    if (this.state) await this.restore(context, this.state);
+    if (this.state) await restoreStorageState(context, this.state);
   }
 
   /**
@@ -129,39 +129,5 @@ export class UseApplier {
           ],
         },
       );
-  }
-
-  private async restore(context: BrowserContext, state: StorageState) {
-    const cookies = cookiesOf(state);
-    if (cookies.length > 0) await context.addCookies(cookies);
-    for (const { origin, localStorage } of state.origins ?? []) {
-      if (localStorage.length === 0) continue;
-      await writeLocalStorage(context, origin, localStorage);
-    }
-  }
-}
-
-/**
- * Local storage belongs to an origin, so the browser has to be on it: a scratch tab opens the origin (the request is
- * answered here, it never reaches the network), writes the entries and closes again.
- */
-async function writeLocalStorage(
-  context: BrowserContext,
-  origin: string,
-  entries: { name: string; value: string }[],
-): Promise<void> {
-  const tab = await context.newPage();
-  try {
-    await tab.route(`${origin}/**`, (route) =>
-      route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
-    );
-    await tab.navigateTo(`${origin}/`);
-    await tab.evaluate(
-      (items: { name: string; value: string }[]) =>
-        items.forEach(({ name, value }) => localStorage.setItem(name, value)),
-      entries,
-    );
-  } finally {
-    await tab.close();
   }
 }
