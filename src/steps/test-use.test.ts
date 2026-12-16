@@ -224,4 +224,39 @@ describe("a test's own use option", () => {
     ])
       assert.deepEqual(parseSpec(one(options)), [], options);
   });
+
+  it("reads and writes a fixture's option values, and passes over an options object it cannot read", () => {
+    const parsed = parseSpec(
+      one(
+        '{ use: { fixtures: { order: true }, orderOptions: { items: 2, paid: true, note: "x" }, cartOptions: base } }, ',
+      ),
+    )[0];
+    assert.deepEqual(parsed?.use, {
+      fixtures: { order: true },
+      fixtureOptions: { order: { items: 2, paid: true, note: "x" } },
+    });
+    const before = one("{ use: { fixtures: { order: true } } }, ");
+    const set = applyEdit(before, {
+      op: "use",
+      test: 0,
+      fixtureOptions: { order: { items: 3, "per page": 1 } },
+    });
+    assert.equal(
+      set,
+      one(
+        '{ use: { fixtures: { order: true }, orderOptions: { items: 3, "per page": 1 } } }, ',
+      ),
+    );
+    assert.equal(
+      applyEdit(set, { op: "use", test: 0, fixtureOptions: { order: null } }),
+      before,
+    );
+    assert.throws(() =>
+      applyEdit(before, {
+        op: "use",
+        test: 0,
+        fixtureOptions: { "Bad-name": { a: 1 } },
+      }),
+    );
+  });
 });

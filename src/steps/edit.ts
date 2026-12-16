@@ -2,7 +2,13 @@ import ts from "typescript";
 import { stepToSource } from "./emit.js";
 import { storedNameProblem, variablesUsed } from "./variables.js";
 import type { TestAnnotation } from "../types/test.js";
-import type { ParsedTest, Step, TestInput, TestLocation } from "./model.js";
+import type {
+  FixtureOptionValues,
+  ParsedTest,
+  Step,
+  TestInput,
+  TestLocation,
+} from "./model.js";
 import type { BrowserPermission } from "../flows/core/permissions.js";
 import { setTestUse } from "./test-use.js";
 import { parseSpec } from "./parse.js";
@@ -50,6 +56,8 @@ export type StepEdit =
       permissions?: BrowserPermission[];
       geolocation?: TestLocation | null;
       fixtures?: Record<string, boolean>;
+      /** `use.<name>Options` per fixture: values replace the object, `null` or `{}` takes it out */
+      fixtureOptions?: Record<string, FixtureOptionValues | null>;
     };
 
 function pickTest(source: string, test: number): ParsedTest {

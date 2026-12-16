@@ -100,7 +100,13 @@ export function readTestOptions(
     } else if (kind === "test" && key === "use") {
       const use = readUse(value);
       if (!use) return undefined;
-      if (use.permissions || use.geolocation || use.fixtures) read.use = use;
+      if (
+        use.permissions ||
+        use.geolocation ||
+        use.fixtures ||
+        use.fixtureOptions
+      )
+        read.use = use;
     } else return undefined;
   }
   return read;

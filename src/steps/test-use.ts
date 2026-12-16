@@ -4,7 +4,12 @@ import {
   isBrowserPermission,
   type BrowserPermission,
 } from "../flows/core/permissions.js";
-import type { ParsedTest, TestLocation, TestUse } from "./model.js";
+import type {
+  FixtureOptionValues,
+  ParsedTest,
+  TestLocation,
+  TestUse,
+} from "./model.js";
 import { keyOf, optionsObject, setKey, setOption } from "./options-object.js";
 import { booleanOf, numberOf, stringOf } from "./parse/literals.js";
 
@@ -21,6 +26,30 @@ function readFixtures(
     if (!ts.isPropertyAssignment(property)) return undefined;
     const key = keyOf(property.name);
     const value = booleanOf(property.initializer);
+    if (key === undefined || value === undefined) return undefined;
+    read[key] = value;
+  }
+  return read;
+}
+
+/** The key of a fixture's option fixture in `use`: `orderOptions` for `order` */
+const OPTIONS_KEY = /^([a-z][A-Za-z0-9]*)Options$/;
+
+const literalOf = (
+  node: ts.Expression,
+): string | number | boolean | undefined =>
+  stringOf(node) ?? numberOf(node) ?? booleanOf(node);
+
+/** `{ items: 2, paid: true }` of string, number and boolean literals; undefined for anything else */
+function readOptionValues(
+  node: ts.Expression,
+): FixtureOptionValues | undefined {
+  if (!ts.isObjectLiteralExpression(node)) return undefined;
+  const read: FixtureOptionValues = {};
+  for (const property of node.properties) {
+    if (!ts.isPropertyAssignment(property)) return undefined;
+    const key = keyOf(property.name);
+    const value = literalOf(property.initializer);
     if (key === undefined || value === undefined) return undefined;
     read[key] = value;
   }
@@ -76,6 +105,12 @@ export function readUse(node: ts.Expression): TestUse | undefined {
       if (!fixtures) return undefined;
       if (Object.keys(fixtures).length > 0) use.fixtures = fixtures;
     } else if (key === undefined) return undefined;
+    else {
+      const fixture = OPTIONS_KEY.exec(key)?.[1];
+      const values = fixture && readOptionValues(property.initializer);
+      if (fixture && values)
+        use.fixtureOptions = { ...use.fixtureOptions, [fixture]: values };
+    }
   }
   return use;
 }
@@ -112,7 +147,7 @@ const locationText = ({ latitude, longitude, accuracy }: TestLocation) =>
 function setUseKey(
   source: string,
   parsed: ParsedTest,
-  key: "permissions" | "geolocation" | "fixtures",
+  key: string,
   text: string | undefined,
 ): string {
   const options = parsed.options && optionsObject(source, parsed.options);
@@ -140,11 +175,15 @@ export function setTestUse(
     permissions?: BrowserPermission[];
     geolocation?: TestLocation | null;
     fixtures?: Record<string, boolean>;
+    fixtureOptions?: Record<string, FixtureOptionValues | null>;
   },
   pick: (source: string, test: number) => ParsedTest,
 ): string {
   check(edit.permissions, edit.geolocation);
-  for (const name of Object.keys(edit.fixtures ?? {}))
+  for (const name of [
+    ...Object.keys(edit.fixtures ?? {}),
+    ...Object.keys(edit.fixtureOptions ?? {}),
+  ])
     if (!FIXTURE_NAME.test(name))
       throw new Error(
         `applyEdit(): fixture name ${JSON.stringify(name)} must match ${FIXTURE_NAME}`,
@@ -177,5 +216,21 @@ export function setTestUse(
         : undefined,
     );
   }
+  for (const [name, values] of Object.entries(edit.fixtureOptions ?? {})) {
+    const entries = Object.entries(values ?? {});
+    next = setUseKey(
+      next,
+      pick(next, test),
+      `${name}Options`,
+      entries.length > 0 ? optionValuesText(entries) : undefined,
+    );
+  }
   return next;
+}
+
+/** `{ items: 2, paid: true }`, keys quoted where they are not identifiers */
+function optionValuesText(entries: [string, string | number | boolean][]) {
+  const keyText = (key: string) =>
+    /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
+  return `{ ${entries.map(([key, value]) => `${keyText(key)}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`).join(", ")} }`;
 }

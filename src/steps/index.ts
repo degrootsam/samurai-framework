@@ -35,6 +35,7 @@ export type {
   TestInput,
   TestLocation,
   TestUse,
+  FixtureOptionValues,
   TextValue,
   UnparsedTest,
 } from "./model.js";

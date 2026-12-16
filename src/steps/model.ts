@@ -288,7 +288,15 @@ export interface TestUse {
   geolocation?: TestLocation;
   /** The fixtures the test attaches (`true`) or turns off (`false`) by name: `use.fixtures` */
   fixtures?: Record<string, boolean>;
+  /**
+   * The option values the test sets for a fixture, by fixture name: `use.orderOptions: { items: 2 }` is
+   * `{ order: { items: 2 } }`. Only an object of string, number and boolean literals is read; another one is passed over
+   */
+  fixtureOptions?: Record<string, FixtureOptionValues>;
 }
+
+/** The values a test sets in a fixture's option fixture (`use.<name>Options`) */
+export type FixtureOptionValues = Record<string, string | number | boolean>;
 
 /** A declared input and the value it gets when nothing supplies one */
 export interface TestInput {
