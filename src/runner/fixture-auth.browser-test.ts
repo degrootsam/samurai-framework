@@ -211,5 +211,7 @@ test(
       result.log.map((line) => line.text),
       ['logged in with "Log in"', "check passed: /account"],
     );
+    assert.equal(result.setup.summary, "Logged in, check passed");
+    assert.equal(result.teardown.summary, "Nothing to clean up");
   },
 );

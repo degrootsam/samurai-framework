@@ -57,6 +57,9 @@ export const test = base.extend({
   broken: async ({}, use) => {
     throw new Error("no stock left");
   },
+  quiet: async ({}, use) => {
+    await use(1);
+  },
   leaky: async ({}, use) => {
     await use(1);
     throw new Error("cleanup failed with s3cr3t-value");
@@ -127,6 +130,8 @@ test(
     assert.equal(result.environment, "staging");
     assert.equal(result.setup.status, "passed");
     assert.equal(result.teardown.status, "passed");
+    assert.equal(result.setup.summary, "POST /orders");
+    assert.equal(result.teardown.summary, "DELETE /orders/o-42");
     assert.deepEqual(result.outputs, { id: "o-42" });
     assert.deepEqual(result.secretOutputs, ["token"]);
     assert.deepEqual(texts(result.log), [
@@ -138,15 +143,17 @@ test(
     assert.deepEqual(deleted, ["/orders/o-42"]);
     assert.deepEqual(
       events.map((event) =>
-        event.type === "phase" ? `${event.phase} ${event.status}` : event.text,
+        event.type === "phase"
+          ? `${event.phase} ${event.status}${event.summary ? `: ${event.summary}` : ""}`
+          : event.text,
       ),
       [
         "setup running",
         "POST /orders → 201",
-        "setup passed",
+        "setup passed: POST /orders",
         "teardown running",
         "DELETE /orders/o-42 → 204",
-        "teardown passed",
+        "teardown passed: DELETE /orders/o-42",
       ],
     );
   },
@@ -162,7 +169,13 @@ test(
     assert.equal(broken.failedIn, "setup");
     // The checked fixture's own error, without its name
     assert.equal(broken.setup.error, "no stock left");
+    assert.equal(broken.setup.summary, undefined);
     assert.deepEqual(broken.teardown, { status: "not-run" });
+
+    const quiet = await check(dir, "quiet", 9862);
+    assert.equal(quiet.status, "passed", JSON.stringify(quiet));
+    assert.equal(quiet.setup.summary, undefined);
+    assert.equal(quiet.teardown.summary, "Nothing to clean up");
 
     const leaky = await check(dir, "leaky", 9862);
     assert.equal(leaky.status, "failed");
@@ -170,6 +183,7 @@ test(
     assert.equal(leaky.setup.status, "passed");
     assert.equal(leaky.teardown.status, "failed");
     assert.match(leaky.teardown.error ?? "", /cleanup failed with ••••/);
+    assert.equal(leaky.teardown.summary, undefined);
     assert.doesNotMatch(leaky.teardown.error ?? "", /s3cr3t/);
   },
 );
@@ -182,6 +196,8 @@ test(
     const result = await check(dir, "shopDown", 9863);
     assert.equal(result.status, "passed", JSON.stringify(result));
     assert.deepEqual(result.network, { fulfilled: 1, aborted: 1, delayed: 0 });
+    assert.equal(result.setup.summary, "2 rules applied");
+    assert.equal(result.teardown.summary, "Rules removed");
     const log = texts(result.log);
     assert.ok(log.includes("open /"), log.join("\n"));
     assert.ok(log.includes("GET /api/pay → 200"), log.join("\n"));
@@ -208,7 +224,14 @@ test(
         passed.err(),
       );
       assert.match(passed.out(), /^✔ order in staging: passed \(\d+\.\ds\)\n/);
-      assert.match(passed.out(), /\n {2}✔ setup passed \(\d+\.\ds\)\n/);
+      assert.match(
+        passed.out(),
+        /\n {2}✔ setup passed \(\d+\.\ds\) POST \/orders\n/,
+      );
+      assert.match(
+        passed.out(),
+        /\n {2}✔ teardown passed \(\d+\.\ds\) DELETE \/orders\/o-42\n/,
+      );
       assert.match(
         passed.out(),
         /\nOutputs:\n {2}id = "o-42"\n {2}token = ••••\n/,

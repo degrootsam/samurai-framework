@@ -4,7 +4,7 @@ import type Page from "../browser/page.js";
 import { peekRunSettings } from "../config/run-settings.js";
 import type { FulfillOptions, Route } from "../network/route.js";
 import type { FixtureDef } from "./fixture-defs.js";
-import { countNetworkRule } from "./fixture-check-sink.js";
+import { countNetworkRule, summarizeFixture } from "./fixture-check-sink.js";
 import { optionsIn, type FixtureFile } from "./fixture-files.js";
 
 /** One mock of a `network` fixture, applied through `page.route` in the order listed */
@@ -121,8 +121,12 @@ export function networkFixture(fixture: FixtureFile): FixtureDef {
     setup: async (args, use) => {
       const page = args.page as Page;
       const environment = peekRunSettings()?.environment ?? "";
-      for (const rule of networkRules(fixture, optionsIn(fixture, environment)))
+      const rules = networkRules(fixture, optionsIn(fixture, environment));
+      for (const rule of rules)
         await page.route(rule.url, (route) => answer(route, rule, dir));
+      summarizeFixture(
+        `${rules.length} ${rules.length === 1 ? "rule" : "rules"} applied`,
+      );
       await use(undefined);
     },
   };

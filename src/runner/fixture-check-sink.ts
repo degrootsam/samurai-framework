@@ -1,5 +1,6 @@
 /*
- * What a fixture tells a check of it while it runs (`checkFixture`): lines of its log, and what its network rules did.
+ * What a fixture tells a check of it while it runs (`checkFixture`): lines of its log, what its network rules did and,
+ * for an app-made fixture, what its setup did in a few words.
  * Outside a check nothing listens, and a fixture behaves exactly as in a run.
  */
 
@@ -10,6 +11,7 @@ export type NetworkRuleAction = "fulfill" | "abort" | "delay";
 interface CheckSink {
   line(text: string): void;
   rule(action: NetworkRuleAction): void;
+  summary(text: string): void;
 }
 
 /** The sink of the check that runs; one at a time, like the project a check runs in */
@@ -32,6 +34,11 @@ export function reportFixture(text: string): void {
 /** A `network` fixture's rule answered a request; counted only while a check runs */
 export function countNetworkRule(action: NetworkRuleAction): void {
   current?.rule(action);
+}
+
+/** What an app-made fixture's setup did, for the check's setup summary ("2 rules applied"); the last one counts */
+export function summarizeFixture(text: string): void {
+  current?.summary(text);
 }
 
 /**

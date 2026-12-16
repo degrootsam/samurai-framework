@@ -8,7 +8,7 @@ import {
 } from "../config/run-settings.js";
 import type { StorageState } from "../types/use.js";
 import { checkSession } from "./fixture-auth-check.js";
-import { reportFixture } from "./fixture-check-sink.js";
+import { reportFixture, summarizeFixture } from "./fixture-check-sink.js";
 import {
   findLoginTest,
   runLoginTest,
@@ -65,6 +65,9 @@ async function sessionFor(
     options.check
       ? checkSession(page, options.check, from.baseURL, timeout)
       : Promise.resolve(undefined);
+  // What the check's setup says: without a check there is none to have passed
+  const done = (how: string) =>
+    summarizeFixture(options.check ? `${how}, check passed` : how);
   const file = sessionFile(projectDir(), environment, name);
   if (options.reuseSession) {
     const saved = readSession(file, options.maxAgeMinutes);
@@ -76,6 +79,7 @@ async function sessionFor(
       }))
     ) {
       reportFixture("restored the saved session");
+      done("Restored session");
       return saved;
     }
   }
@@ -99,6 +103,7 @@ async function sessionFor(
     return page.context().storageState();
   });
   if (options.reuseSession) writeSession(projectDir(), file, state);
+  done("Logged in");
   return state;
 }
 

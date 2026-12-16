@@ -36,6 +36,10 @@ const COUNTED: Record<NetworkRuleAction, keyof NetworkCounts> = {
  */
 export class FixtureCheckLog {
   public readonly lines: FixtureCheckLine[] = [];
+  /** The `request` fixture's requests since the last `takePhase`, as "POST /orders" */
+  private requests: string[] = [];
+  /** What an app-made fixture said its setup did, since the last `takePhase` */
+  private reported: string | undefined;
   public readonly counts: NetworkCounts = {
     fulfilled: 0,
     aborted: 0,
@@ -63,6 +67,7 @@ export class FixtureCheckLog {
     openFixtureCheck({
       line: (text) => this.line(text),
       rule: (action) => this.counts[COUNTED[action]]++,
+      summary: (text) => (this.reported = maskText(text)),
     });
     page.on("response", this.onResponse);
     page.on("requestfailed", this.onFailed);
@@ -72,6 +77,22 @@ export class FixtureCheckLog {
     const line = { at: Date.now(), text: maskText(text) };
     this.lines.push(line);
     this.tell(line);
+  }
+
+  /** A request the `request` fixture made, for the summary of the phase it was made in */
+  public request(method: string, where: string): void {
+    this.requests.push(maskText(`${method} ${where}`));
+  }
+
+  /** What the phase that just ended did: its requests and what the fixture reported; starts the next phase empty */
+  public takePhase(): { requests: string[]; reported?: string } {
+    const phase = {
+      requests: this.requests,
+      ...(this.reported !== undefined && { reported: this.reported }),
+    };
+    this.requests = [];
+    this.reported = undefined;
+    return phase;
   }
 
   /** A `request` fixture whose requests go into this log; they are sent as usual */
@@ -128,6 +149,7 @@ class LoggedRequestFixture extends RequestFixture {
               ? String(given)
               : given.url;
           const where = shortURL(absolute(url, base), base);
+          log.request(method, where);
           try {
             const response = await target.fetch.apply(receiver, args);
             log.line(`${method} ${where} → ${response.status()}`);

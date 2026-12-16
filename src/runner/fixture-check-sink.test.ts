@@ -6,6 +6,7 @@ import {
   openFixtureCheck,
   reportFixture,
   shortURL,
+  summarizeFixture,
 } from "./fixture-check-sink.js";
 
 describe("shortURL", () => {
@@ -39,18 +40,26 @@ describe("shortURL", () => {
 });
 
 describe("the check sink", () => {
-  it("hears lines and rules only while a check is open", () => {
+  it("hears lines, rules and summaries only while a check is open", () => {
     const heard: string[] = [];
     reportFixture("before");
     countNetworkRule("abort");
+    summarizeFixture("too early");
     openFixtureCheck({
       line: (text) => heard.push(text),
       rule: (action) => heard.push(action),
+      summary: (text) => heard.push(`summary: ${text}`),
     });
     reportFixture("logged in");
     countNetworkRule("fulfill");
+    summarizeFixture("Logged in, check passed");
     closeFixtureCheck();
     reportFixture("after");
-    assert.deepEqual(heard, ["logged in", "fulfill"]);
+    summarizeFixture("too late");
+    assert.deepEqual(heard, [
+      "logged in",
+      "fulfill",
+      "summary: Logged in, check passed",
+    ]);
   });
 });

@@ -327,12 +327,12 @@ npx samurai fixtures check <name> [options]   # set one up and tear it down, and
 
 `list` prints each fixture of `config.fixtures` and of the fixtures folder: its name and label, then its kind (`code` for one written in code, else the kind of its file), its scope (`auto` when every test gets it) and its declared outputs, secret ones marked. `--json` prints the array [`listFixtures`](/framework/reference/embedding/#fixtures-from-code) returns.
 
-`check` opens a browser (the config's first, or `--browser`), sets the fixture up as a test that attaches it would get it (its dependencies first, its option values from the config and the environment), then tears it down and closes the browser. A `network` fixture opens the environment's `baseURL` after its setup, so its rules have requests to answer. It prints how setup and teardown went with their times, the outputs (secret ones as `••••`) and a log of what the fixture did: the requests it made, the pages it opened and what an `auth` fixture reports.
+`check` opens a browser (the config's first, or `--browser`), sets the fixture up as a test that attaches it would get it (its dependencies first, its option values from the config and the environment), then tears it down and closes the browser. A `network` fixture opens the environment's `baseURL` after its setup, so its rules have requests to answer. It prints how setup and teardown went with their times and what each did (the requests it made, or for an `auth` or `network` fixture a few words such as `Logged in, check passed` or `2 rules applied`), the outputs (secret ones as `••••`) and a log of what the fixture did: the requests it made, the pages it opened and what an `auth` fixture reports.
 
 ```text
 ✔ order in staging: passed (0.4s)
-  ✔ setup passed (0.3s)
-  ✔ teardown passed (0.1s)
+  ✔ setup passed (0.3s) POST /orders
+  ✔ teardown passed (0.1s) DELETE /orders/o-42
 
 Outputs:
   id = "o-42"

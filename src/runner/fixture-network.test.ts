@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
+import { closeFixtureCheck, openFixtureCheck } from "./fixture-check-sink.js";
 import { parseFixtureFile } from "./fixture-files.js";
 import { networkFixture, networkRules } from "./fixture-network.js";
 
@@ -175,5 +176,32 @@ describe("networkFixture", () => {
     );
     assert.deepEqual(answers[2], [["abort"]]);
     assert.deepEqual(answers[3], [["continue"]]);
+  });
+});
+
+describe("networkFixture in a check", () => {
+  test("tells the check how many rules it applied", async () => {
+    const heard: string[] = [];
+    openFixtureCheck({
+      line: () => undefined,
+      rule: () => undefined,
+      summary: (text) => heard.push(text),
+    });
+    try {
+      for (const rules of [
+        [{ url: "**/pay", action: "abort" }],
+        [
+          { url: "**/pay", action: "abort" },
+          { url: "**/ads", action: "abort" },
+        ],
+      ])
+        await networkFixture(fileWith({ rules })).setup!(
+          { page: fakePage().page },
+          async () => undefined,
+        );
+    } finally {
+      closeFixtureCheck();
+    }
+    assert.deepEqual(heard, ["1 rule applied", "2 rules applied"]);
   });
 });

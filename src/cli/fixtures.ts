@@ -37,8 +37,8 @@ function checkText(result: FixtureCheckResult, color: boolean): string {
         : paint(90, "-");
   const { setup, teardown } = result;
   let text = `${mark(result.status)} ${result.name} in ${result.environment}: ${result.status}${result.failedIn ? ` in ${result.failedIn}` : ""} (${seconds(result.durationMs)})\n`;
-  text += `  ${mark(setup.status)} setup ${setup.status} (${seconds(setup.durationMs)})${setup.error ? `: ${setup.error}` : ""}\n`;
-  text += `  ${mark(teardown.status)} teardown ${teardown.status}${teardown.durationMs === undefined ? "" : ` (${seconds(teardown.durationMs)})`}${teardown.error ? `: ${teardown.error}` : ""}\n`;
+  text += `  ${mark(setup.status)} setup ${setup.status} (${seconds(setup.durationMs)})${setup.summary ? ` ${setup.summary}` : ""}${setup.error ? `: ${setup.error}` : ""}\n`;
+  text += `  ${mark(teardown.status)} teardown ${teardown.status}${teardown.durationMs === undefined ? "" : ` (${seconds(teardown.durationMs)})`}${teardown.summary ? ` ${teardown.summary}` : ""}${teardown.error ? `: ${teardown.error}` : ""}\n`;
   const outputs = [
     ...Object.entries(result.outputs).map(
       ([name, value]) => `${name} = ${JSON.stringify(value)}`,

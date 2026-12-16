@@ -14,6 +14,7 @@ import {
   type FixtureCheckLine,
   type NetworkCounts,
 } from "./fixture-check-log.js";
+import { phaseSummary } from "./fixture-check-summary.js";
 import type { FixtureLayers } from "./fixture-defs.js";
 import { FixtureScope } from "./fixture-scope.js";
 import { FixtureSetupError } from "./fixture-start.js";
@@ -55,6 +56,8 @@ export type FixtureCheckEvent =
       durationMs?: number;
       /** A phase that failed: what went wrong, secrets masked */
       error?: string;
+      /** A phase that passed: what it did, in a few words (see `FixtureCheckResult.setup.summary`) */
+      summary?: string;
     }
   | ({ type: "log" } & FixtureCheckLine);
 
@@ -68,12 +71,24 @@ export interface FixtureCheckResult {
   failedIn?: "setup" | "teardown";
   /** Milliseconds from the start of the setup to the end of the teardown */
   durationMs: number;
-  setup: { status: "passed" | "failed"; durationMs: number; error?: string };
+  setup: {
+    status: "passed" | "failed";
+    durationMs: number;
+    error?: string;
+    /**
+     * When it passed, what it did, secrets masked: the requests the `request` fixture made ("POST /orders, POST
+     * /orders/4812/pay"), or for an `auth` fixture "Logged in, check passed" or "Restored session, check passed",
+     * for a `network` fixture "2 rules applied". Absent when it did nothing
+     */
+    summary?: string;
+  };
   /** `not-run` when the setup failed: nothing was set up */
   teardown: {
     status: "passed" | "failed" | "not-run";
     durationMs?: number;
     error?: string;
+    /** When it passed, what it did: the requests made, "Rules removed" for a `network` fixture, else "Nothing to clean up" */
+    summary?: string;
   };
   /** The declared outputs that are not secret */
   outputs: Record<string, string | number | boolean>;
@@ -231,7 +246,15 @@ async function setUpAndDown(
       environment: settings.environment,
     },
   );
-  const network = activeProjectFixtures()?.files.get(name)?.kind === "network";
+  const kind = activeProjectFixtures()?.files.get(name)?.kind;
+  const network = kind === "network";
+  const summaryOf = (phase: "setup" | "teardown") => {
+    const summary = phaseSummary(phase, {
+      ...log.takePhase(),
+      ...(kind && { kind }),
+    });
+    return summary === undefined ? {} : { summary };
+  };
   const begin = performance.now();
   try {
     tell({ type: "phase", phase: "setup", status: "running" });
@@ -249,13 +272,13 @@ async function setUpAndDown(
       );
     }
     const setupMs = performance.now() - begin;
-    tell({
-      type: "phase",
-      phase: "setup",
+    const setupDone = summaryOf("setup");
+    const setup: FixtureCheckResult["setup"] = {
       status: setupError ? "failed" : "passed",
       durationMs: setupMs,
-      ...(setupError && { error: setupError }),
-    });
+      ...(setupError ? { error: setupError } : setupDone),
+    };
+    tell({ type: "phase", phase: "setup", ...setup });
     const entry = scope.report().find((one) => one.name === name);
     let teardown: FixtureCheckResult["teardown"] = { status: "not-run" };
     if (setupError) {
@@ -267,10 +290,11 @@ async function setUpAndDown(
       tell({ type: "phase", phase: "teardown", status: "running" });
       const start = performance.now();
       const error = await scope.teardown(settings.timeout);
+      const done = summaryOf("teardown");
       teardown = {
         status: error ? "failed" : "passed",
         durationMs: performance.now() - start,
-        ...(error && { error: messageOf(error) }),
+        ...(error ? { error: messageOf(error) } : done),
       };
       tell({
         type: "phase",
@@ -289,11 +313,7 @@ async function setUpAndDown(
       status: failedIn ? "failed" : "passed",
       ...(failedIn && { failedIn }),
       durationMs: performance.now() - begin,
-      setup: {
-        status: setupError ? "failed" : "passed",
-        durationMs: setupMs,
-        ...(setupError && { error: setupError }),
-      },
+      setup,
       teardown,
       outputs: Object.fromEntries(
         Object.entries(entry?.outputs ?? {}).map(([key, value]) => [
