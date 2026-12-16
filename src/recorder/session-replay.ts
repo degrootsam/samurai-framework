@@ -11,6 +11,7 @@ import {
 import type { PreparedRun } from "../runner/prepare-run.js";
 import type { ParsedTest } from "../steps/model.js";
 import type { SupportedBrowser } from "../types/browser.js";
+import type { FixtureEvent } from "../types/test.js";
 import type { Recorder } from "./recorder.js";
 import type { RecordResult } from "./session.js";
 
@@ -44,7 +45,12 @@ export async function recordingFixtures(input: {
   browser: Browser;
   browserName: SupportedBrowser;
   run: PreparedRun;
+  /** Hears each fixture's setup and teardown, its error text masked */
+  onFixture?: (event: FixtureEvent) => void;
+  /** Fixtures left out of this recording */
+  without?: readonly string[];
 }): Promise<PageFixtures | undefined> {
+  const { onFixture } = input;
   try {
     return await setUpPageFixtures({
       file: input.file,
@@ -55,6 +61,15 @@ export async function recordingFixtures(input: {
       browserName: input.browserName,
       run: input.run,
       projectHasFixtures: await projectHasFixtures(),
+      ...(onFixture && {
+        onFixture: (event: FixtureEvent) =>
+          onFixture(
+            event.error === undefined
+              ? event
+              : { ...event, error: maskText(event.error) },
+          ),
+      }),
+      ...(input.without?.length && { omit: new Set(input.without) }),
     });
   } catch (error) {
     throw new ReplayError(
@@ -159,6 +174,7 @@ export function emptyResult(
   file: string,
   test: string,
   folder: { relative: string },
+  use: RecordResult["use"],
 ): RecordResult {
   return {
     file,
@@ -171,5 +187,6 @@ export function emptyResult(
     filesFolder: folder.relative,
     filesIgnored: false,
     firstFiles: false,
+    use,
   };
 }

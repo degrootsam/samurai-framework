@@ -7,6 +7,7 @@ What each release added. A release that changes something you have to act on is 
 
 ## Next
 
+- **Record with fixtures:** `recordSpec` takes `use` (the fixtures to attach, written into the new test), sets them up before the recording starts, reports each setup and teardown with `onFixture`, and can leave one out with `without`. A test's `use.fixtures` is read and written by the step codec (`applyEdit` op `use`). See [Embedding](/framework/reference/embedding/).
 - **Fixtures made in the app:** `fixtures/<name>.fixture.json` files join the fixtures of `config.fixtures`, with values and an on/off switch per environment. The first kind is `network` (mock, block or slow down requests). See [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app).
 - **Tests that must not start:** `runFlowInProject` takes `notStarted`, tests by id with a message; their nodes fail with that message without starting, and the flow stops there as after any failed node. See [Tests that must not start](/framework/run-tests/flows/#tests-that-must-not-start).
 - **Logged-in fixtures:** an `auth` fixture file runs a login test of your project once, keeps the session and starts the tests that use it logged in, logging in again when the session is old or stops working. See [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app).

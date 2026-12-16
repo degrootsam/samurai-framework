@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { ParsedTest } from "../steps/model.js";
 import { parseSpec } from "../steps/parse.js";
+import { setTestUse } from "../steps/test-use.js";
 import { applyRecorderEvent } from "./apply.js";
 import type { RecorderEvent } from "./normalise.js";
 import { PACKAGE_NAME } from "../package-name.js";
@@ -95,6 +96,8 @@ export function prepareSpec(
     at?: number | undefined;
     /** How the option is called in the error: `--at` for the command line */
     atName?: string | undefined;
+    /** The fixtures to write into the test's own `use` (`recordSpec`'s `use`) */
+    use?: { fixtures?: Record<string, boolean> } | undefined;
   },
 ): RecordingSpec {
   let source = existing ?? "";
@@ -106,8 +109,23 @@ export function prepareSpec(
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, source);
   }
-  const tests = parseSpec(source);
+  let tests = parseSpec(source);
   const testIndex = pickTest(tests, options.create ?? options.test);
+  const fixtures = options.use?.fixtures;
+  if (fixtures !== undefined) {
+    const next = setTestUse(source, testIndex, { fixtures }, (text, index) => {
+      const found = parseSpec(text)[index];
+      if (!found)
+        throw new RangeError(`There is no test ${index} in this file`);
+      return found;
+    });
+    if (next !== source) {
+      source = next;
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, source);
+      tests = parseSpec(source);
+    }
+  }
   const test = tests[testIndex]!;
   const at = options.at ?? test.steps.length;
   if (!Number.isInteger(at) || at < 0 || at > test.steps.length) {

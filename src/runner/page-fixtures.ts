@@ -9,7 +9,7 @@ import type { SupportedBrowser } from "../types/browser.js";
 import { BUILT_IN_FIXTURES } from "./fixture-defs.js";
 import { buildTestFixtures } from "./fixtures.js";
 import { effectiveFixtureUse } from "./fixture-use.js";
-import { FixtureScope } from "./fixture-scope.js";
+import { FixtureScope, type ScopeRun } from "./fixture-scope.js";
 import type { PreparedRun } from "./prepare-run.js";
 import { RequestFixture } from "./request-fixture.js";
 import { loadSpecs } from "./select.js";
@@ -32,6 +32,10 @@ export interface PageFixturesInput {
   projectHasFixtures: boolean;
   /** The names the test function destructures, from the parsed spec */
   requested: readonly string[];
+  /** Hears each fixture start and finish its setup and its teardown */
+  onFixture?: ScopeRun["onFixture"];
+  /** Fixtures left out of this setup (a recording without them) */
+  omit?: ReadonlySet<string>;
 }
 
 /** Fixtures set up on a page that is already open; `teardown` finishes them, last first */
@@ -93,7 +97,12 @@ export async function setUpPageFixtures(
       request,
       device: { isMobile: false, hasTouch: false },
     }),
-    { ...(await effectiveFixtureUse(test)), environment: settings.environment },
+    {
+      ...(await effectiveFixtureUse(test)),
+      environment: settings.environment,
+      ...(input.onFixture && { onFixture: input.onFixture }),
+      ...(input.omit && { omit: input.omit }),
+    },
   );
   const teardown = async () => {
     const error = await scope.teardown(settings.timeout);
