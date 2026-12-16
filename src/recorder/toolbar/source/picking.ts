@@ -75,7 +75,7 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     const r = target.getBoundingClientRect();
     const rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     if (ui.pickFor === "login") {
-      ui.login = { id, target, info: null, error: null, rect };
+      ui.login = { id, target, info: null, error: null, rect, label: hoverLabel(target) };
       ui.panel = "login";
       ui.pending = id;
       showOutline(target);

@@ -128,7 +128,11 @@ code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .lqq { font-weight: 500; }
 .login-locator { font-size: 12px; color: #a1a1aa; overflow-wrap: anywhere; }
 .lx { font-size: 12px; color: #a1a1aa; }
-.lerr { font-size: 12px; color: #f87171; }
+.lerr { display: flex; gap: 8px; color: #f87171; }
+.lerr .lico { stroke: #f87171; margin-top: 1px; }
+.panel.login.plain { background: #0a0a0a; }
+.lwait { display: flex; align-items: center; gap: 8px; color: #a1a1aa; }
+.lspin { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid #1d3a66; border-top-color: #60a5fa; animation: samurai-spin 1s linear infinite; }
 .lbtns { display: flex; gap: 8px; }
 .lprimary, .lsecondary { height: 30px; border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; text-align: center; }
 .lprimary { padding: 0 14px; background: #fafafa; color: #0a0a0a; }

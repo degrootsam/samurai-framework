@@ -278,9 +278,46 @@ test(
             LOGIN_TEXT.pick,
         );
 
-        // A click asks; Pick another picks again
+        // The recorder's answers to the view: held back, or turned into a failure, on demand
+        await run(`() => {
+          const hook = ${HOOK};
+          const real = hook.reply;
+          globalThis.held = [];
+          globalThis.mode = null;
+          hook.reply = (id, result) => {
+            if (globalThis.mode === "hold") globalThis.held.push([id, result]);
+            else if (globalThis.mode === "fail") real(id, { ok: false, error: "no locator" });
+            else real(id, result);
+          };
+          globalThis.release = () => { for (const [id, result] of globalThis.held.splice(0)) real(id, result); };
+        }`);
+        const mode = (value: string | null) =>
+          run(`(value) => { globalThis.mode = value; }`, value);
+
+        // No locator found: the error, and picking stays on
+        await mode("fail");
         await press("login-pick");
         await pickButton();
+        seen.notFound = await waitFor(
+          async () => (await text(".lerr")) ?? undefined,
+          "the not-found error",
+        );
+        assert.equal(await run<boolean>(`() => ${HOOK}.picking()`), true);
+        assert.equal(await text(".panel button"), null);
+
+        // While the locator is found; then the question. Pick another picks again
+        await mode("hold");
+        await pickButton();
+        seen.finding = await waitFor(
+          async () => (await text(".lwait")) ?? undefined,
+          "the finding line",
+        );
+        await waitFor(
+          () => run<boolean>(`() => globalThis.held.length === 1`),
+          "the held answer",
+        );
+        await mode(null);
+        await run(`() => globalThis.release()`);
         seen.locator = await waitFor(
           async () => (await text(".login-locator")) ?? undefined,
           "the question's locator",
@@ -308,6 +345,11 @@ test(
     });
     assert.equal(seen.tag, `heading "My account"`);
     assert.equal(seen.locator, LOCATOR);
+    assert.equal(seen.notFound, LOGIN_TEXT.notFound);
+    assert.equal(
+      seen.finding,
+      LOGIN_TEXT.finding[0] + `button "Log out"` + LOGIN_TEXT.finding[1],
+    );
     assert.equal(
       seen.question,
       LOGIN_TEXT.question[0] + `button "Log out"` + LOGIN_TEXT.question[1],

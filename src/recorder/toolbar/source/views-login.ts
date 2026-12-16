@@ -24,6 +24,7 @@ export const VIEWS_LOGIN_JS = String.raw`  // ---- Pick login check ----
   };
   const crosshair = () => lineIcon("lico", ["M22 12h-4M6 12H2M12 6V2M12 22v-4"]);
   const checked = () => lineIcon("lico done", ["m9 12 2 2 4-4"]);
+  const failed = () => lineIcon("lico fail", ["m15 9-6 6", "m9 9 6 6"]);
 
   // How the toolbar names a hovered element: its first locator that finds only it, as the panels label a pick
   const hoverLabel = (el) => {
@@ -79,8 +80,8 @@ export const VIEWS_LOGIN_JS = String.raw`  // ---- Pick login check ----
   const loginPanel = () => {
     const l = ui.login;
     const info = l.info;
-    if (!info) return [h("span", { class: "lx" }, "…")];
-    if (!info.ok) return [h("span", { class: "lerr" }, info.error)];
+    if (!info) return [h("span", { class: "lwait" }, h("span", { class: "lspin" }), LOGIN.finding[0] + l.label + LOGIN.finding[1])];
+    if (!info.ok) return [h("span", { class: "lerr" }, failed(), h("span", null, LOGIN.notFound))];
     return [
       h("span", { class: "lqq" }, LOGIN.question[0] + info.label + LOGIN.question[1]),
       h("code", { class: "login-locator" }, info.locator),

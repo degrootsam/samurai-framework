@@ -57,6 +57,11 @@ export const RECORDER_SIDE_JS = String.raw`  // ---- The recorder's side ----
       if (ok) ui.focus = "storeName";
     } else if (ui.panel === "login" && ui.login && !ui.login.info) {
       ui.login.info = result;
+      // No locator: picking stays on, so the next click picks again
+      if (!ok) {
+        ui.picking = true;
+        ui.pickFor = "login";
+      }
     } else if (ui.panel === "page" && ui.page && !ui.page.info) {
       ui.page.info = result;
       if (ok) {
