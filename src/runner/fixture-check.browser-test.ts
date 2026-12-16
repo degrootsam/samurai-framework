@@ -160,10 +160,8 @@ test(
     const broken = await check(dir, "broken", 9862);
     assert.equal(broken.status, "failed");
     assert.equal(broken.failedIn, "setup");
-    assert.match(
-      broken.setup.error ?? "",
-      /fixture "broken" setup failed: no stock left/,
-    );
+    // The checked fixture's own error, without its name
+    assert.equal(broken.setup.error, "no stock left");
     assert.deepEqual(broken.teardown, { status: "not-run" });
 
     const leaky = await check(dir, "leaky", 9862);

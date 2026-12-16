@@ -2,8 +2,15 @@ import type { FixtureDef } from "./fixture-defs.js";
 
 /** A custom fixture whose setup threw or never called `use` */
 export class FixtureSetupError extends Error {
-  constructor(name: string, cause: unknown) {
-    super(`fixture "${name}" setup failed: ${messageOf(cause)}`);
+  /** What the fixture's own setup threw, without the fixture's name */
+  public readonly reason: string;
+
+  constructor(
+    public readonly fixture: string,
+    cause: unknown,
+  ) {
+    super(`fixture "${fixture}" setup failed: ${messageOf(cause)}`);
+    this.reason = messageOf(cause);
     this.name = "FixtureSetupError";
     if (cause instanceof Error && cause.stack) this.stack = cause.stack;
   }

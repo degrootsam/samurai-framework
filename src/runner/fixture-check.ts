@@ -16,6 +16,7 @@ import {
 } from "./fixture-check-log.js";
 import type { FixtureLayers } from "./fixture-defs.js";
 import { FixtureScope } from "./fixture-scope.js";
+import { FixtureSetupError } from "./fixture-start.js";
 import { effectiveFixtureUse } from "./fixture-use.js";
 import { buildTestFixtures } from "./fixtures.js";
 import {
@@ -240,7 +241,12 @@ async function setUpAndDown(
       if (network)
         await openBase(page, settings.baseURL, log, settings.timeout);
     } catch (error) {
-      setupError = messageOf(error);
+      // The checked fixture's own failure reads as its reason; a dependency's keeps its name
+      setupError = messageOf(
+        error instanceof FixtureSetupError && error.fixture === name
+          ? error.reason
+          : error,
+      );
     }
     const setupMs = performance.now() - begin;
     tell({
