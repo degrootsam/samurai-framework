@@ -95,6 +95,19 @@ export interface TestFixtureEntry {
   outputs?: Record<string, string | number | boolean>;
 }
 
+/** One fixture starting or finishing its setup or its teardown, as a recording reports it while it happens */
+export interface FixtureEvent {
+  name: string;
+  phase: "setup" | "teardown";
+  status: "running" | "passed" | "failed";
+  /** When it finished */
+  durationMs?: number;
+  /** A setup that passed: its declared outputs that are not secret */
+  outputs?: Record<string, string | number | boolean>;
+  /** A phase that failed: what went wrong */
+  error?: string;
+}
+
 /** What `testInfo` and `test.info()` tell about the running test (hooks included) */
 export interface TestInfo {
   /** The test's own title */

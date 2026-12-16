@@ -1,5 +1,9 @@
 import { toTestError } from "./test-error.js";
-import type { TestFixtureEntry, TestFixtures } from "../types/test.js";
+import type {
+  FixtureEvent,
+  TestFixtureEntry,
+  TestFixtures,
+} from "../types/test.js";
 import { requestedBy } from "./fixture-args.js";
 import {
   BUILT_IN_FIXTURES,
@@ -30,6 +34,10 @@ export interface ScopeRun {
   workers?: WorkerFixtures;
   /** The run's environment: a worker fixture is shared only within one environment */
   environment?: string;
+  /** Hears each test-scoped fixture start and finish its setup and its teardown */
+  onFixture?: (event: FixtureEvent) => void;
+  /** Fixtures left out: one that is asked for gets `undefined` and is not set up (a recording without it) */
+  omit?: ReadonlySet<string>;
 }
 
 /** The built-in fixtures whose value tells worker fixtures apart (the rest are the same for every test of a worker) */
@@ -105,7 +113,19 @@ export class FixtureScope {
     let first: Error | undefined;
     for (let one = this.started.pop(); one; one = this.started.pop()) {
       const begin = performance.now();
+      this.run.onFixture?.({
+        name: one.name,
+        phase: "teardown",
+        status: "running",
+      });
       const error = await finishWithin(one, limitMs);
+      this.run.onFixture?.({
+        name: one.name,
+        phase: "teardown",
+        status: error ? "failed" : "passed",
+        durationMs: performance.now() - begin,
+        ...(error && { error: error.message }),
+      });
       const entry = this.entryOf.get(one);
       if (entry)
         entry.teardown = {
@@ -134,6 +154,10 @@ export class FixtureScope {
   private async setUp(name: string, level: number): Promise<void> {
     const def = this.layers.get(name)?.[level];
     if (!def) throw new Error(`extend(): unknown fixture "${name}"`);
+    if (this.run.omit?.has(name)) {
+      this.values.set(`${name}#${level}`, undefined);
+      return;
+    }
     try {
       const args: Record<string, unknown> = {};
       for (const dep of def.deps) {
@@ -176,6 +200,8 @@ export class FixtureScope {
       setup: { status: "passed", durationMs: 0 },
     };
     const begin = performance.now();
+    const tell = def.scope === "test" ? this.run.onFixture : undefined;
+    tell?.({ name: def.name, phase: "setup", status: "running" });
     try {
       let instance: WorkerInstance;
       if (def.scope === "worker") {
@@ -196,6 +222,13 @@ export class FixtureScope {
         this.entryOf.set(instance.started, entry);
       }
       if (instance.outputs) entry.outputs = instance.outputs;
+      tell?.({
+        name: def.name,
+        phase: "setup",
+        status: "passed",
+        durationMs: performance.now() - begin,
+        ...(instance.outputs && { outputs: instance.outputs }),
+      });
       return instance.value;
     } catch (err) {
       entry.setup = {
@@ -203,6 +236,13 @@ export class FixtureScope {
         durationMs: 0,
         error: toTestError(new FixtureSetupError(def.name, err)),
       };
+      tell?.({
+        name: def.name,
+        phase: "setup",
+        status: "failed",
+        durationMs: performance.now() - begin,
+        error: err instanceof Error ? err.message : String(err),
+      });
       throw err;
     } finally {
       if (entry.setup.status !== "skipped")

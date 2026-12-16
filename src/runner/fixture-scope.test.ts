@@ -341,3 +341,65 @@ test("a rest entry sets every custom fixture up", async () => {
   assert.deepEqual(log, ["+a", "+b"]);
   await scope.teardown(1000);
 });
+
+test("onFixture hears each fixture start and finish its setup and its teardown, with its outputs", async () => {
+  const events: unknown[] = [];
+  const scope = new FixtureScope(
+    extendLayers(undefined, {
+      order: [
+        async ({}: any, use: any) => use({ id: 4812, token: "t" }),
+        {
+          outputs: [{ name: "id" }, { name: "token", secret: true }],
+        },
+      ],
+      broken: async () => {
+        throw new Error("POST /orders returned 422");
+      },
+    }),
+    builtIn,
+    { onFixture: (event) => events.push(event) },
+  );
+  await scope.prepare(body(async ({ order }: any) => order));
+  await assert.rejects(scope.prepare(body(async ({ broken }: any) => broken)));
+  await scope.teardown(1000);
+  const plain = events.map(({ durationMs, ...rest }: any) => {
+    assert.equal(
+      durationMs === undefined,
+      rest.status === "running",
+      "a finished phase says how long it took",
+    );
+    return rest;
+  });
+  assert.deepEqual(plain, [
+    { name: "order", phase: "setup", status: "running" },
+    { name: "order", phase: "setup", status: "passed", outputs: { id: 4812 } },
+    { name: "broken", phase: "setup", status: "running" },
+    {
+      name: "broken",
+      phase: "setup",
+      status: "failed",
+      error: "POST /orders returned 422",
+    },
+    { name: "order", phase: "teardown", status: "running" },
+    { name: "order", phase: "teardown", status: "passed" },
+  ]);
+});
+
+test("omit leaves a fixture out: it is not set up and the test gets undefined", async () => {
+  const log: string[] = [];
+  const scope = new FixtureScope(
+    extendLayers(undefined, {
+      order: logged(log, "order"),
+      customer: logged(log, "customer"),
+    }),
+    builtIn,
+    { attach: ["order"], omit: new Set(["order"]) },
+  );
+  await scope.prepareAuto();
+  await scope.prepare(
+    body(async ({ order, customer }: any) => [order, customer]),
+  );
+  assert.deepEqual(log, ["+customer"]);
+  assert.equal((scope.fixtures as any).order, undefined);
+  await scope.teardown(1000);
+});
