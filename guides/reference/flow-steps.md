@@ -3,10 +3,7 @@ title: "Flow steps"
 description: "The built-in steps of a flow, and your own with defineStep"
 ---
 
-A flow step is one node with one way in and one way out. You describe it once with
-`defineStep`: its fields (how the SAMURAI app's inspector looks), and `run` (what it does in a
-flow). Start, End, Test, Group, Condition and Parallel are closed: steps can't replace them or
-branch.
+A flow step is a node with one way in and one way out. Describe it with `defineStep`: its `fields` (the form in the SAMURAI app) and `run` (what it does).
 
 ```ts
 import { defineStep } from "@revektory/samurai-framework";
@@ -41,8 +38,7 @@ export const api = defineStep({
 
 ## Steps of your own
 
-List your steps in `samurai.config.ts` (framework 0.5.0 and later). They run in `samurai flow run`
-and appear in the SAMURAI app's step library, in their `section`, after the built-in steps.
+List your steps in `samurai.config.ts`. They run in `samurai flow run` and show in the app's step library.
 
 ```ts
 // samurai.config.ts
@@ -54,10 +50,8 @@ export default defineConfig({
 });
 ```
 
-- Every `kind` must be unique: a kind a built-in step uses (`wait`, `set-variable`, `api`), a
-  closed kind, or one listed twice is refused, and nothing runs until it is fixed.
-- The app reads the steps again when its window gets focus, so an edited step shows up when you
-  switch back from your editor.
+- Every `kind` must be unique, and can't be a built-in one (`wait`, `set-variable`, `api`, `start`, `end`, `test`, `group`, `condition`, `parallel`).
+- The app picks up an edited step when you switch back to it.
 
 ## Properties
 

@@ -43,7 +43,7 @@ npx samurai run --env staging   # staging
 SAMURAI_ENV=staging npx samurai run
 ```
 
-The chosen environment's name is recorded in `result/report.json`. How the environment is picked, and how timeouts and `baseURL` are combined, is in [Configuration](/framework/reference/configuration/#precedence).
+Which setting wins is in [Configuration](/framework/reference/configuration/#precedence).
 
 ## Variables
 
@@ -57,7 +57,7 @@ test("search", async ({ page, env }) => {
 });
 ```
 
-Reading a name that isn't defined for the environment throws `Variable "x" is not defined in environment "staging"`, so a typo or a missing value fails loudly instead of testing the wrong thing. `env` is frozen.
+A name that isn't defined fails the test, so a typo can't test the wrong thing.
 
 **Never put secrets in `variables`.** They are not masked.
 
@@ -80,21 +80,18 @@ test("admin login", async ({ page, secrets }) => {
 });
 ```
 
-- Names are `UPPER_SNAKE_CASE`. A `SAMURAI_SECRET_` variable with another name is ignored with a warning, and asking for an invalid name throws.
-- An empty value counts as unset.
-- Reading a secret that isn't set fails the test with a `SecretMissingError`: `Secret ADMIN_PASSWORD has no value for staging.` Nothing is checked before the run, so tests that never read it still run. To give it a value, set the environment variable `SAMURAI_SECRET_ADMIN_PASSWORD` or put it in `.env.staging` (an empty value counts as unset).
-- `secrets` is read-only. Printing or serialising it (`console.log(secrets)`, `JSON.stringify(secrets)`) shows `••••` for every value; only reading a property gives the real value.
-- `.env` and `.env.*` are git-ignored; commit only `.env.example`.
+- Names are `UPPER_SNAKE_CASE`. An empty value counts as unset.
+- A secret that isn't set fails only the tests that read it: `Secret ADMIN_PASSWORD has no value for staging.`
+- Printing `secrets` shows `••••`. Only reading a property gives the value.
+- `.env` files are git-ignored. Commit only `.env.example`.
 
 In CI, set the secrets as repository or environment secrets and expose them as `SAMURAI_SECRET_*` environment variables.
 
 ## Masking
 
-When a run starts, **every** secret of the environment is registered for masking, not only the ones a test reads. From then on, wherever the framework writes text it replaces the value with `••••`:
+Every secret of the environment is replaced with `••••` in:
 
-- framework logs (console and `logs/*.log`)
-- `result/report.json`: error messages, stacks, expected and actual values, page log entries
+- the logs;
+- `result/report.json`: errors, expected and actual values, page logs.
 
-Matching also covers the JSON-escaped, `util.inspect`-escaped and URL-encoded spellings of a value, and longer secrets are replaced before shorter ones they contain. A secret shorter than 4 characters only matches as a whole word and gives a warning, because masking `1` would otherwise hide every digit.
-
-Not masked yet: screenshots, videos, traces and anything the page itself displays. A password that is visible on screen appears in a screenshot. See the [known limits](/framework/releases/known-limits/).
+Not masked: screenshots and anything the page shows on screen. See the [known limits](/framework/releases/known-limits/).

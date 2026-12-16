@@ -3,7 +3,7 @@ title: "Network"
 description: "Wait for requests and responses, and mock, block or change network traffic"
 ---
 
-The framework follows every request of a page from the moment it opens (config `network.track`, on by default). That powers waiting for traffic, mocking, and reading responses.
+Wait for requests and responses, read them, and mock, block or change them.
 
 ## Waiting for traffic
 
@@ -22,9 +22,14 @@ const request = await page.waitForRequest(
 );
 ```
 
-`match` is a URL pattern or a function. Patterns: a string without `*` must equal the URL; `*` matches anything except `/`, `**` anything; a `RegExp` is tested on the URL. A function receives the request or response.
+What to match:
 
-On timeout you get `RequestTimeoutError` / `ResponseTimeoutError` naming what you waited for.
+| Pattern          | Matches                                   |
+| ---------------- | ----------------------------------------- |
+| `"https://a/b"`  | Exactly that URL                          |
+| `"**/api/*"`     | `*` is anything but `/`; `**` is anything |
+| `/\.png$/`       | A `RegExp` on the URL                     |
+| `(r) => boolean` | Your own check                            |
 
 ### Events
 
@@ -34,7 +39,8 @@ page.on("response", (r) => console.log(r.status, r.url));
 page.on("requestfailed", (r) => console.log(r.url, r.errorText));
 ```
 
-A request has `id`, `url`, `method`, `headers` (lower-cased names), `resourceType` (`document`, `script`, `image`, …), `navigation`, `redirectedFrom`. A response has `url`, `status`, `statusText`, `headers`, `fromCache`, `request`.
+- A request has `url`, `method`, `headers`, `resourceType` (`document`, `script`, `image`, …) and more.
+- A response has `url`, `status`, `statusText`, `headers`, `fromCache` and its `request`.
 
 ### Response bodies
 
@@ -44,11 +50,13 @@ const text = await response.text();
 const data = await response.json();
 ```
 
-Browsers only keep a body when asked before the request starts. `page.on("response")` and `waitForResponse` ask for you. To read bodies of responses you didn't listen for, set config `network.collectBodies: true` (costs browser memory). Bodies over `network.maxBodySize` (10 MiB by default) are not kept; `body()` then throws `ResponseBodyUnavailableError` with the reason.
+- Bodies are there for responses you waited for or listened to.
+- For any other response, set `network.collectBodies: true` in the config. It uses more memory.
+- Bodies over 10 MiB (`network.maxBodySize`) aren't kept.
 
 ## Mocking, blocking and modifying
 
-`page.route(pattern, handler)` holds matching requests until the handler answers with exactly one of `fulfill`, `continue`, `abort` or `fallback`. **Await the answer**: a handler that returns first lets the request continue.
+`page.route(pattern, handler)` holds matching requests until the handler answers. **Await the answer.**
 
 ```ts
 // Mock an API
@@ -76,20 +84,17 @@ await page.route("**/*", async (route) => {
 });
 ```
 
-| Answer              | Does                                                                                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `fulfill(options)`  | Answers without touching the network. `status` (200), `headers`, `contentType`, `body` (string or Buffer) or `json` (not both)                         |
-| `continue(options)` | Sends the request on, optionally changing `url`, `method`, `headers` (replaces all) or `postData`. Firefox applies a changed `url` to navigations only |
-| `abort()`           | Fails the request                                                                                                                                      |
-| `fallback()`        | Hands it to the next matching route; with none left, it continues                                                                                      |
-
-Rules:
+| Answer              | Does                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `fulfill(options)`  | Answers without the network: `status`, `headers`, `contentType`, and `body` or `json`                                     |
+| `continue(options)` | Sends it on, optionally with another `url`, `method`, `headers` or `postData`. Firefox changes `url` for navigations only |
+| `abort()`           | Fails the request                                                                                                         |
+| `fallback()`        | Hands it to the next matching route; with none left, it continues                                                         |
 
 - Routes added later are asked first.
-- Answering twice throws.
-- A handler that doesn't answer within config `network.routeTimeout` (30 s) lets the request through.
-- An error thrown in a handler fails that request and, in the runner, the test. `page.routeErrors()` lists them.
-- `page.unroute(pattern, handler?)` removes routes for a pattern (only that handler when given); `page.unrouteAll()` removes everything.
+- A handler that doesn't answer in 30 s lets the request through.
+- An error in a handler fails the test.
+- `page.unroute(pattern)` and `page.unrouteAll()` remove routes.
 
 ## Cache
 

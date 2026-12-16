@@ -50,8 +50,17 @@ npx samurai browsers install firefox
 npx samurai run --env staging
 ```
 
-- **Cache the browsers.** Keep `~/.cache/samurai/browsers` between runs, keyed on your lockfile, because a new framework version can need a newer browser. On a Mac the folder is `~/Library/Caches/samurai/browsers`, on Windows `%LOCALAPPDATA%\samurai\browsers`. Or set `SAMURAI_BROWSERS_PATH` to one folder everywhere.
-- **On a minimal Linux image,** install the libraries Firefox needs first, such as `apt-get install -y libgtk-3-0 libasound2 libx11-xcb1 libdbus-glib-1-2`. The download holds the browser only.
+- **Cache the browsers** between runs, keyed on your lockfile:
+
+  | OS      | Folder                              |
+  | ------- | ----------------------------------- |
+  | Linux   | `~/.cache/samurai/browsers`         |
+  | macOS   | `~/Library/Caches/samurai/browsers` |
+  | Windows | `%LOCALAPPDATA%\samurai\browsers`   |
+
+  Or set `SAMURAI_BROWSERS_PATH`.
+
+- **On a minimal Linux image,** install Firefox's libraries first: `apt-get install -y libgtk-3-0 libasound2 libx11-xcb1 libdbus-glib-1-2`.
 - **Secrets** are environment variables that start with `SAMURAI_SECRET_`. See [Environments and secrets](/framework/write-tests/environments/).
 - **A large suite** can be split over several machines with [sharding](/framework/run-tests/parallel/#sharding).
 
@@ -65,20 +74,17 @@ npx samurai run --env staging
 
 ## forbidOnly
 
-`forbidOnly` refuses a run when a spec contains `test.only` or `describe.only`, so a forgotten focus cannot quietly shrink the suite on CI. The default is `true` when the `CI` environment variable is set and `false` otherwise; the config wins either way (`forbidOnly: false` allows `.only` on CI).
-
-The run stops before any test starts and one error lists every focused test, in every spec the run loads (also in tests that `--grep` or `--group` leave out; specs that `--file` does not load are not looked at):
+On CI, a run with `test.only` or `describe.only` in it is refused, so a forgotten focus can't quietly shrink the suite. The error lists every focused test:
 
 ```text
 test.only is not allowed (forbidOnly): tests/checkout.spec.ts: pays
-test.only is not allowed (forbidOnly): tests/login.spec.ts: block > inside
 ```
 
-On the command line that is exit code 2 with the message on stderr; `runTests` rejects with it. `samurai list` is not affected.
+It's on when `CI` is set. Set `forbidOnly: false` in the config to allow `.only`.
 
 ## Flows
 
-The same setup as the tests: install, then run the flows. The step fails the job when a flow fails, and the reports are kept as an artifact.
+The same setup, then check and run the flows. The job fails when a flow fails.
 
 ```yaml
 name: Flows
@@ -117,4 +123,4 @@ jobs:
           if-no-files-found: ignore
 ```
 
-`CI` is set on GitHub Actions, so the browser runs headless. The Firefox preinstalled on the runner is not used: the framework launches the build `samurai browsers install` downloads (see [Which browser runs](/framework/run-tests/browsers/#install-the-browsers)).
+The Firefox preinstalled on the runner isn't used: tests run in the one `samurai browsers install` downloads (see [Install the browsers](/framework/run-tests/browsers/#install-the-browsers)).
