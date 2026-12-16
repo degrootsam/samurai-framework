@@ -44,14 +44,10 @@ describe("parseFixtureFile", () => {
     const cases: [unknown, RegExp][] = [
       [[], /paymentsDown\.fixture\.json: must hold a JSON object/],
       [{ ...valid, kind: undefined }, /needs a "kind"/],
-      [
-        { ...valid, kind: "auth" },
-        /kind "auth" is not supported by this version/,
-      ],
       [{ ...valid, kind: "api-seed" }, /kind "api-seed" is not supported/],
       [
         { ...valid, kind: "browser" },
-        /unknown kind "browser" \(known: network\)/,
+        /unknown kind "browser" \(known: network, auth\)/,
       ],
       [{ ...valid, name: "Payments" }, /"name" must match/],
       [{ ...valid, name: "other" }, /must be named other\.fixture\.json/],

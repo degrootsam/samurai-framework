@@ -87,6 +87,32 @@ describe("projectFixtureCatalog", () => {
       off: ["production"],
     });
   });
+
+  it("lists an auth fixture with what it reads and its username output, unless that is a secret", () => {
+    const login = { test: { file: "auth/login.spec.ts", title: "Log in" } };
+    const dir = projectWith({
+      customer: {
+        kind: "auth",
+        options: { ...login, username: { variable: "customerEmail" } },
+      },
+      admin: {
+        kind: "auth",
+        options: login,
+        environments: { staging: { username: { secret: "ADMIN_USER" } } },
+      },
+    });
+    const byName = new Map(
+      projectFixtureCatalog({}, dir).map((entry) => [entry.name, entry]),
+    );
+    const customer = byName.get("customer")!;
+    assert.deepEqual(customer.made, {
+      kind: "auth",
+      file: "fixtures/customer.fixture.json",
+    });
+    assert.deepEqual(customer.outputs, [{ name: "username" }]);
+    assert.ok(customer.dependencies.includes("secrets"));
+    assert.equal(byName.get("admin")!.outputs, undefined);
+  });
 });
 
 const plainTest = (...use: object[]) =>
@@ -141,10 +167,10 @@ describe("in a run", () => {
   });
 
   it("a broken fixture file refuses the run before any test", async () => {
-    const dir = projectWith({ paymentsDown: { kind: "auth" } });
+    const dir = projectWith({ paymentsDown: { kind: "api-seed" } });
     await assert.rejects(
       withProject({ projectDir: dir, config }, async () => undefined),
-      /paymentsDown\.fixture\.json: kind "auth" is not supported/,
+      /paymentsDown\.fixture\.json: kind "api-seed" is not supported/,
     );
   });
 });

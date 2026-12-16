@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 /** The kinds of fixture the app makes without code, each a `<name>.fixture.json` file */
-const FIXTURE_KINDS = ["network"] as const;
+const FIXTURE_KINDS = ["network", "auth"] as const;
 export type FixtureKind = (typeof FIXTURE_KINDS)[number];
 
 /** Kinds that are planned but that this version cannot run yet */
-const LATER_KINDS = new Set(["auth", "api-seed"]);
+const LATER_KINDS = new Set(["api-seed"]);
 
 /** One app-made fixture, as its file says */
 export interface FixtureFile {

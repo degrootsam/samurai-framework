@@ -2,6 +2,7 @@ import path from "node:path";
 import type { SamuraiTestConfig } from "../types/config.js";
 import type { FixtureDef, FixtureLayers } from "./fixture-defs.js";
 import { readFixtureFiles, type FixtureFile } from "./fixture-files.js";
+import { authFixture } from "./fixture-auth.js";
 import { networkFixture } from "./fixture-network.js";
 import {
   fixtureCatalog,
@@ -25,6 +26,8 @@ function definitionOf(file: FixtureFile): FixtureDef {
   switch (file.kind) {
     case "network":
       return networkFixture(file);
+    case "auth":
+      return authFixture(file);
   }
 }
 
@@ -94,22 +97,27 @@ export function projectFixtureCatalog(
   const { files } = readProjectFixtures(config, projectDir);
   return [
     ...code,
-    ...[...files.values()].map((file): FixtureCatalogEntry => ({
-      name: file.name,
-      label: file.label ?? file.name,
-      ...(file.icon !== undefined && { icon: file.icon }),
-      ...(file.description !== undefined && {
-        description: file.description,
-      }),
-      scope: "test",
-      auto: false,
-      overridesBuiltIn: false,
-      dependencies: ["page"],
-      made: {
-        kind: file.kind,
-        file: path.relative(projectDir, file.file).split(path.sep).join("/"),
-      },
-      ...(file.off.length > 0 && { off: [...file.off] }),
-    })),
+    ...[...files.values()].map((file): FixtureCatalogEntry => {
+      const { deps, outputs = [] } = definitionOf(file);
+      const shown = outputs.filter((output) => !output.secret);
+      return {
+        name: file.name,
+        label: file.label ?? file.name,
+        ...(file.icon !== undefined && { icon: file.icon }),
+        ...(file.description !== undefined && {
+          description: file.description,
+        }),
+        scope: "test",
+        auto: false,
+        overridesBuiltIn: false,
+        dependencies: deps,
+        ...(shown.length > 0 && { outputs: shown }),
+        made: {
+          kind: file.kind,
+          file: path.relative(projectDir, file.file).split(path.sep).join("/"),
+        },
+        ...(file.off.length > 0 && { off: [...file.off] }),
+      };
+    }),
   ];
 }
