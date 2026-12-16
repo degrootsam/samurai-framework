@@ -15,4 +15,5 @@ export {
   type RecordResult,
 } from "./session.js";
 export type { ReplayProgress } from "./session-replay.js";
+export type { RecordUse } from "./spec-source.js";
 export { ReplayError } from "../agent/replay.js";

@@ -11,12 +11,14 @@ import { recordSpec } from "./session.js";
 
 const API = JSON.stringify(path.resolve("src/api.ts"));
 
-/** `order` gives an output, `broken` fails its setup */
+/** `order` gives an output, `broken` fails its setup, `cart` reads its options */
 const FIXTURES = `
 import { test as base } from ${API};
 export const test = base.extend({
   order: [async ({}, use) => { await use({ id: 4812, token: "t" }); }, { outputs: [{ name: "id" }, { name: "token", secret: true }] }],
   broken: async ({}, use) => { throw new Error("POST /orders returned 422"); },
+  cartOptions: [{ items: 1 }, { option: true }],
+  cart: [async ({ cartOptions }, use) => { await use({ items: cartOptions.items }); }, { outputs: [{ name: "items" }] }],
 });
 `;
 
@@ -139,5 +141,63 @@ test(
     });
     // the test keeps the fixture it went without
     assert.deepEqual(result.use, { fixtures: { order: true, broken: true } });
+  },
+);
+
+test(
+  "a restart writes the new fixtures and options into the test, sets them up again and records no step for the reload",
+  OPTIONS,
+  async () => {
+    const { dir, config } = await project();
+    const events: FixtureEvent[] = [];
+    const controller = new AbortController();
+    const result = await recordSpec({
+      projectDir: dir,
+      config,
+      dataDir: path.join(dir, "data"),
+      file: "tests/buy.spec.ts",
+      create: "buys",
+      use: { fixtures: { order: true } },
+      onFixture: (event) => events.push(event),
+      url: PAGE,
+      headless: true,
+      port: 9484,
+      signal: controller.signal,
+      onStarted: async ({ restart }) => {
+        await restart({
+          fixtures: { order: true, cart: true },
+          fixtureOptions: { cart: { items: 3 } },
+        });
+        controller.abort();
+      },
+    });
+    const steps = plain(events).map((e) => `${e.name} ${e.phase} ${e.status}`);
+    assert.deepEqual(steps.slice(0, 8), [
+      "order setup running",
+      "order setup passed",
+      "order teardown running",
+      "order teardown passed",
+      "order setup running",
+      "order setup passed",
+      "cart setup running",
+      "cart setup passed",
+    ]);
+    assert.deepEqual(
+      events.find((e) => e.name === "cart" && e.status === "passed")?.outputs,
+      { items: 3 },
+    );
+    assert.deepEqual(result.use, {
+      fixtures: { order: true, cart: true },
+      fixtureOptions: { cart: { items: 3 } },
+    });
+    // the first goto only: the reload is not a step
+    assert.equal(
+      result.events.filter((e) => JSON.stringify(e).includes('"goto"')).length,
+      1,
+    );
+    assert.match(
+      readFileSync(path.join(dir, "tests/buy.spec.ts"), "utf8"),
+      /use: \{ fixtures: \{ order: true, cart: true \}, cartOptions: \{ items: 3 \} \}/,
+    );
   },
 );

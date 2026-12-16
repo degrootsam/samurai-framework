@@ -93,13 +93,14 @@ export class Recorder {
   }
 
   /**
-   * Ends `replaying`: steps are recorded from index `at` on (the page is where the replayed steps left it), with the
-   * page it is on as a first `goto` when `initialGoto`
+   * Ends `replaying` (or `hold`): steps are recorded from index `at` on (the page is where the replayed steps left
+   * it; after `hold`, `at` is left out and they go on from where they were), with the page it is on as a first `goto`
+   * when `initialGoto`
    */
-  public async startRecording(at: number, initialGoto: boolean): Promise<void> {
+  public async startRecording(at?: number, initialGoto = false): Promise<void> {
     if (!this.replaying) return;
     this.enqueue(async () => {
-      this.normaliser.restart(at);
+      if (at !== undefined) this.normaliser.restart(at);
       if (initialGoto) {
         const url = await this.page.url();
         if (url !== "about:blank") this.emit(this.normaliser.initialGoto(url));
@@ -109,6 +110,17 @@ export class Recorder {
       this.controller?.recordingStarted();
     });
     await this.queue.tail;
+  }
+
+  /**
+   * Records nothing from now on, with `text` on the toolbar, until `startRecording`: a restart with other fixtures,
+   * which reloads the page
+   * @internal
+   */
+  public async hold(text: string): Promise<void> {
+    this.replaying = true;
+    this.controller?.replaying(text);
+    await this.mute();
   }
 
   /** Files stored or reused in the files folder by this recording, project-relative */
@@ -171,7 +183,12 @@ export class Recorder {
       const data = params.data;
       // In order with the page's messages: a picker follows the click that opened it
       this.enqueue(async () => {
-        if (!this.filesRealms.has(realm)) await this.listFilesRealms();
+        if (!this.filesRealms.has(realm))
+          this.filesRealms = await listSandboxRealms(
+            this.connector,
+            this.context,
+            FILES_SANDBOX,
+          );
         if (!this.filesRealms.has(realm)) {
           logger.warn(
             "Recorder ignored a files message from outside the files sandbox",
@@ -189,14 +206,6 @@ export class Recorder {
     if (params.channel !== this.toolbarChannel || !this.toolbar) return;
     this.toolbar.receive(params.source.realm ?? "", params.data);
   };
-
-  private async listFilesRealms(): Promise<void> {
-    this.filesRealms = await listSandboxRealms(
-      this.connector,
-      this.context,
-      FILES_SANDBOX,
-    );
-  }
 
   private readonly onLoad = (params: { context: string; url: string }) => {
     if (params.context === this.context && params.url !== "about:blank")

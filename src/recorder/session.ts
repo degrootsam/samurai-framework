@@ -8,7 +8,8 @@ import { filesFolder, isFolderIgnored } from "../project/index.js";
 import { withProject, type ProjectOptions } from "../runner/project.js";
 import type { SupportedBrowser } from "../types/browser.js";
 import type { FixtureEvent } from "../types/test.js";
-import type { ParsedTest } from "../steps/model.js";
+import type { FixtureOptionValues, ParsedTest } from "../steps/model.js";
+import { parseSpec } from "../steps/parse.js";
 import type { RecorderEvent } from "./normalise.js";
 import {
   missingFileText,
@@ -29,7 +30,13 @@ import {
   type StoredValue,
 } from "./session-replay.js";
 import { resultSecrets, toolbarOptions } from "./session-secrets.js";
-import { prepareSpec, readSpec, SpecWriter } from "./spec-source.js";
+import {
+  prepareSpec,
+  readSpec,
+  SpecWriter,
+  type RecordUse,
+} from "./spec-source.js";
+import { restartRecording } from "./session-restart.js";
 
 export { pickTest } from "./spec-source.js";
 export { resultSecrets, toolbarOptions } from "./session-secrets.js";
@@ -87,17 +94,23 @@ export interface RecordSpecOptions extends ProjectOptions {
   }) => void;
   /** A picked or dropped file wasn't saved (over 50 MB, or unreadable); `text` is the warning to show */
   onMissingFile?: (file: MissingFile, text: string) => void;
-  /** Called once the browser is open and recording */
+  /**
+   * Called once the browser is open and recording. `restart` changes the fixtures mid-recording ("Restart with
+   * changes"): it writes `use` into the test's own `use`, tears the fixtures down, sets them up again and reloads the
+   * page at its URL; the steps recorded so far stay. A setup that fails rejects with a `ReplayError`, and the recording
+   * goes on without fixtures
+   */
   onStarted?: (context: {
     page: Page;
     browser: Browser;
+    restart: (use: RecordUse) => Promise<void>;
   }) => void | Promise<void>;
   /**
    * The fixtures the test attaches (`true`) or turns off (`false`), written into the test's own `use` before the
    * recording starts, so they are set up first (and in every run of the test). @default what the test and its
    * groups already use
    */
-  use?: { fixtures?: Record<string, boolean> };
+  use?: RecordUse;
   /**
    * Called as each fixture of the test starts and finishes its setup (before the recording starts) and its teardown
    * (after it stops). A setup that fails ends the recording before anything is recorded: the error is a `ReplayError`
@@ -110,8 +123,12 @@ export interface RecordSpecOptions extends ProjectOptions {
 type Status = Parameters<NonNullable<RecordSpecOptions["onStatus"]>>[0];
 
 /** The test's own `use` as `RecordResult` gives it */
-const useOf = (test: ParsedTest): RecordResult["use"] =>
-  test.use?.fixtures ? { fixtures: { ...test.use.fixtures } } : {};
+const useOf = (test: ParsedTest): RecordResult["use"] => ({
+  ...(test.use?.fixtures && { fixtures: { ...test.use.fixtures } }),
+  ...(test.use?.fixtureOptions && {
+    fixtureOptions: { ...test.use.fixtureOptions },
+  }),
+});
 
 /** What a recording returns; every field is always present, empty when there is nothing to report. */
 export interface RecordResult {
@@ -133,8 +150,11 @@ export interface RecordResult {
   filesFolder: string;
   /** The files folder was created by this recording */
   firstFiles: boolean;
-  /** The test's own `use` as the spec now has it: the fixtures it attaches or turns off */
-  use: { fixtures?: Record<string, boolean> };
+  /** The test's own `use` as the spec now has it: the fixtures it attaches or turns off, and their option values */
+  use: {
+    fixtures?: Record<string, boolean>;
+    fixtureOptions?: Record<string, FixtureOptionValues>;
+  };
 }
 
 /**
@@ -155,7 +175,10 @@ export async function recordSpec(
     const spec = prepareSpec(file, existing, options);
     const { testIndex, at } = spec;
     const continuing = options.replay === true && options.create === undefined;
-    const withFixtures = continuing || spec.test.use?.fixtures !== undefined;
+    const withFixtures =
+      continuing ||
+      spec.test.use?.fixtures !== undefined ||
+      spec.test.use?.fixtureOptions !== undefined;
     const writer = new SpecWriter(spec.source, file, testIndex);
 
     const use = await recordingUse(
@@ -172,6 +195,8 @@ export async function recordSpec(
     const hadFolder = existsSync(folder.absolute);
     let recorder: Recorder | undefined;
     let fixtures: Awaited<ReturnType<typeof recordingFixtures>> = undefined;
+    // A restart running now: the teardown at the end waits for it
+    let restarting: Promise<unknown> | undefined;
     const addedSecrets = new Set<string>();
     // Statuses that come while `onStarted` runs wait behind the first one, which is always the first
     let waiting: Status[] | undefined = [];
@@ -265,7 +290,28 @@ export async function recordSpec(
         return emptyResult(file, spec.testName, folder, useOf(spec.test));
       if (replaying)
         await recorder.startRecording(from, from === 0 && start !== undefined);
-      await options.onStarted?.({ page, browser });
+      const live = recorder;
+      const restart = async (next: RecordUse) => {
+        await restarting?.catch(() => undefined);
+        const current = fixtures;
+        fixtures = undefined;
+        const running = restartRecording({
+          use: next,
+          writer,
+          testIndex,
+          file,
+          page,
+          browser,
+          browserName,
+          run,
+          recorder: live,
+          fixtures: current,
+          onFixture: options.onFixture,
+        });
+        restarting = running;
+        fixtures = await running;
+      };
+      await options.onStarted?.({ page, browser, restart });
       const queued = waiting ?? [];
       waiting = undefined;
       options.onStatus?.({ state: "recording", toolbar: toolbarLoaded });
@@ -276,6 +322,7 @@ export async function recordSpec(
       // With the window gone there is nothing to ask: what was reported before is in the file
       if (recorder && !windowClosed)
         await recorder.stop().catch(() => undefined);
+      await restarting?.catch(() => undefined);
       await fixtures?.teardown().catch(() => undefined);
       await browser.close().catch(() => undefined);
     }
@@ -299,7 +346,8 @@ export async function recordSpec(
         files.length + missingFiles.length > 0 &&
         (await isFolderIgnored(projectDir(), folder.relative)),
       firstFiles: !hadFolder && files.length > 0,
-      use: useOf(spec.test),
+      // As the spec has it now: a restart may have changed it
+      use: useOf(parseSpec(writer.content)[testIndex] ?? spec.test),
     };
   });
 }

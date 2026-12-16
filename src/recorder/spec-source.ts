@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { ParsedTest } from "../steps/model.js";
+import type { FixtureOptionValues, ParsedTest } from "../steps/model.js";
 import { parseSpec } from "../steps/parse.js";
 import { setTestUse } from "../steps/test-use.js";
 import { applyRecorderEvent } from "./apply.js";
@@ -96,8 +96,8 @@ export function prepareSpec(
     at?: number | undefined;
     /** How the option is called in the error: `--at` for the command line */
     atName?: string | undefined;
-    /** The fixtures to write into the test's own `use` (`recordSpec`'s `use`) */
-    use?: { fixtures?: Record<string, boolean> } | undefined;
+    /** The fixtures and their option values to write into the test's own `use` (`recordSpec`'s `use`) */
+    use?: RecordUse | undefined;
   },
 ): RecordingSpec {
   let source = existing ?? "";
@@ -111,14 +111,8 @@ export function prepareSpec(
   }
   let tests = parseSpec(source);
   const testIndex = pickTest(tests, options.create ?? options.test);
-  const fixtures = options.use?.fixtures;
-  if (fixtures !== undefined) {
-    const next = setTestUse(source, testIndex, { fixtures }, (text, index) => {
-      const found = parseSpec(text)[index];
-      if (!found)
-        throw new RangeError(`There is no test ${index} in this file`);
-      return found;
-    });
+  if (options.use !== undefined) {
+    const next = applyUse(source, testIndex, options.use);
     if (next !== source) {
       source = next;
       mkdirSync(path.dirname(file), { recursive: true });
@@ -137,6 +131,26 @@ export function prepareSpec(
 }
 
 /** Writes each recorded step into the spec file as a minimal edit and keeps the events */
+/** What a recording writes into the test's own `use`: the fixtures it attaches or turns off, and their option values */
+export interface RecordUse {
+  fixtures?: Record<string, boolean>;
+  /** `use.<name>Options` per fixture; `null` or `{}` takes it out */
+  fixtureOptions?: Record<string, FixtureOptionValues | null>;
+}
+
+/** `source` with `use` written into the own `use` of test `testIndex` */
+export function applyUse(
+  source: string,
+  testIndex: number,
+  use: RecordUse,
+): string {
+  return setTestUse(source, testIndex, use, (text, index) => {
+    const found = parseSpec(text)[index];
+    if (!found) throw new RangeError(`There is no test ${index} in this file`);
+    return found;
+  });
+}
+
 export class SpecWriter {
   public readonly events: RecorderEvent[] = [];
 
@@ -145,6 +159,11 @@ export class SpecWriter {
     private readonly file: string,
     private readonly testIndex: number,
   ) {}
+
+  /** The spec's content now */
+  public get content(): string {
+    return this.source;
+  }
 
   /** Changes the source with `change` and writes the file when it differs; returns the new content */
   public rewrite(change: (source: string) => string): string {
