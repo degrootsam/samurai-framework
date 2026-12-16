@@ -311,4 +311,19 @@ describe("step codec", () => {
     assert.equal(tests[0]!.steps.length, 1);
     assert.equal(tests[1]!.steps.length, 0);
   });
+
+  it("reads test.describe, its modifiers and serial or parallel blocks as describe blocks", () => {
+    const source = `test.describe("A", () => {
+  test.describe.skip("B", () => { test("one", async () => {}); });
+  describe.serial("C", () => { test("two", async () => {}); });
+  test.describe.parallel("D", () => { test("three", async () => {}); });
+  test("four", async () => {});
+});`;
+    const tests = parseSpec(source);
+    assert.deepEqual(
+      tests.map((t) => t.name),
+      ["A > B > one", "A > C > two", "A > D > three", "A > four"],
+    );
+    assert.equal(tests[0]!.modifier, "skip");
+  });
 });

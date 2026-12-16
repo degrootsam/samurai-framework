@@ -96,20 +96,34 @@ function callbackBody(node: ts.Expression | undefined): ts.Block | undefined {
     : undefined;
 }
 
-/** `test(...)` or `describe(...)` with its modifier: `test.skip(...)` gives `{ name: "test", modifier: "skip" }` */
+/**
+ * `test(...)` or `describe(...)` with its modifier: `test.skip(...)` gives `{ name: "test", modifier: "skip" }`;
+ * `test.describe(...)`, `describe.serial(...)` and `describe.parallel(...)` are `describe`
+ */
 function calleeOf(
   expression: ts.Expression,
 ): { name: string; modifier?: Modifier } | undefined {
-  if (ts.isIdentifier(expression)) return { name: expression.text };
-  if (
-    ts.isPropertyAccessExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    ["skip", "fixme", "only"].includes(expression.name.text)
-  )
-    return {
-      name: expression.expression.text,
-      modifier: expression.name.text as Modifier,
-    };
+  // `test.describe(…)` is `describe(…)`
+  const base = (node: ts.Expression): string | undefined =>
+    ts.isIdentifier(node)
+      ? node.text
+      : ts.isPropertyAccessExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === "test" &&
+          node.name.text === "describe"
+        ? "describe"
+        : undefined;
+  const name = base(expression);
+  if (name !== undefined) return { name };
+  if (!ts.isPropertyAccessExpression(expression)) return undefined;
+  const of = base(expression.expression);
+  const key = expression.name.text;
+  if (of === undefined) return undefined;
+  if (["skip", "fixme", "only"].includes(key))
+    return { name: of, modifier: key as Modifier };
+  // A serial or parallel block is a describe block to the codec
+  if (of === "describe" && (key === "serial" || key === "parallel"))
+    return { name: of };
   return undefined;
 }
 
