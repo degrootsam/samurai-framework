@@ -7,7 +7,6 @@ import type { RegisteredTestCase, TestFixtures } from "../types/test.js";
 import type { OutputSink } from "../wait/output-sink.js";
 import type { AuthOptions } from "./fixture-auth-options.js";
 import { realPath } from "./groups.js";
-import { registeredTests } from "./registry.js";
 import { createInputsFixture, createOutputsFixture } from "./test-io.js";
 import { realDirs } from "./test-dir.js";
 
@@ -25,6 +24,8 @@ export async function findLoginTest(
   fixture: string,
   ref: AuthOptions["test"],
 ): Promise<RegisteredTestCase> {
+  // The registry imports the fixture code, so it is loaded when a login test is looked up
+  const { registeredTests } = await import("./registry.js");
   const { srcDir } = realDirs((await loadRawConfig()).srcDir);
   const file = realPath(path.resolve(srcDir, ref.file));
   const key = `${file}\n${ref.title}`;
