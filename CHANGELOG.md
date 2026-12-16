@@ -1,3 +1,20 @@
+## 0.25.5 (2026-12-16)
+
+### 🚀 Features
+
+- **framework:** the login check question while it finds a locator, and when it can't
+- **framework:** pick an auth fixture's login check from the recorder toolbar
+- **framework:** a network fixture replays a HAR file
+
+### 🩹 Fixes
+
+- **framework:** the login check's loading and error panels use the question panel's colour
+- **framework:** a HAR file's check says let through and nothing to clean up
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.4 (2026-12-16)
 
 ### 🚀 Features
