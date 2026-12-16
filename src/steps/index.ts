@@ -9,6 +9,7 @@ export {
 } from "./emit.js";
 export { formatSize, humanSize, parseSize, sizeFromSource } from "./files.js";
 export { locatorFromSpec } from "./build.js";
+export { removeFixture, renameFixture } from "./fixture-rename.js";
 export {
   renameVariable,
   storedNameProblem,

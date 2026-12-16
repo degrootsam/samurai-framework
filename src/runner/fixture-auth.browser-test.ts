@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { testBrowser } from "../testing/test-browser.js";
-import { runTests } from "./run.js";
+import { checkFixture, runTests } from "./run.js";
 
 const API = JSON.stringify(path.resolve("src/api.ts"));
 
@@ -190,5 +190,26 @@ test(
         'fixture "customer" setup failed: fixture "customer" has no login test: pick one in its options.test',
       ],
     ]);
+  },
+);
+
+test(
+  "checkFixture of an auth fixture logs what it did: the login, then the check",
+  { timeout: 120000 },
+  async () => {
+    const dir = project();
+    const result = await checkFixture({
+      projectDir: dir,
+      dataDir: path.join(dir, "data"),
+      environment: "staging",
+      name: "customer",
+      port: 9865,
+    });
+    assert.equal(result.status, "passed", JSON.stringify(result));
+    assert.deepEqual(result.outputs, { username: "sam@example.test" });
+    assert.deepEqual(
+      result.log.map((line) => line.text),
+      ['logged in with "Log in"', "check passed: /account"],
+    );
   },
 );

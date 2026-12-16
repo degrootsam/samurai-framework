@@ -15,6 +15,7 @@ npx samurai record                 # open a browser and record what you do into 
 npx samurai plan "sign in"         # let an AI agent write a test plan
 npx samurai generate "sign in"     # let an AI agent write a test
 npx samurai flow checkout          # run a flow
+npx samurai fixtures check order   # set one fixture up and tear it down
 npx samurai init                   # set up a project
 npx samurai install                # download the browsers tests run on
 npx samurai mcp                    # serve the project to an AI client
@@ -316,6 +317,33 @@ npx samurai flow run --all [options]        # run every flow in ./flows, by file
 ```
 
 A flow is an id (`flows/<id>.flow.json`) or a path to a `.flow.json` file. At a terminal `samurai flow` alone asks which one to run (`--no-input`: never). A flow called `list`, `check` or `run` needs `flow run`. `list` takes `--json` (an array of `{ "id", "name", "nodes" }`, or `{ "id", "error" }` for a file that can't be read). `run` takes `--env`, `--headless`/`--no-headless`, `--timeout`, `--expect-timeout`, `--port`, `--workers`, `--retries` and `--json` like `samurai run`, plus `--allow-unsupported` (accepted, but every kind runs now, so it changes nothing). `check` takes `--env`, `--allow-unsupported` and `--json`. `run` checks first and refuses a flow with errors, then runs each flow once per browser its nodes use; every run writes `result/flows/<id>.json`. Exit code: 0 passed, 1 a node failed or the run was cancelled (`check`: errors found), 2 usage, configuration or flow-file error. See [Flows](/framework/run-tests/flows/).
+
+## `samurai fixtures`
+
+```sh
+npx samurai fixtures                          # the project's fixtures (the same as fixtures list)
+npx samurai fixtures check <name> [options]   # set one up and tear it down, and print what happened
+```
+
+`list` prints each fixture of `config.fixtures` and of the fixtures folder: its name and label, then its kind (`code` for one written in code, else the kind of its file), its scope (`auto` when every test gets it) and its declared outputs, secret ones marked. `--json` prints the array [`listFixtures`](/framework/reference/embedding/#fixtures-from-code) returns.
+
+`check` opens a browser (the config's first, or `--browser`), sets the fixture up as a test that attaches it would get it (its dependencies first, its option values from the config and the environment), then tears it down and closes the browser. A `network` fixture opens the environment's `baseURL` after its setup, so its rules have requests to answer. It prints how setup and teardown went with their times, the outputs (secret ones as `••••`) and a log of what the fixture did: the requests it made, the pages it opened and what an `auth` fixture reports.
+
+```text
+✔ order in staging: passed (0.4s)
+  ✔ setup passed (0.3s)
+  ✔ teardown passed (0.1s)
+
+Outputs:
+  id = "o-42"
+  token = ••••
+
+Log:
+  14:02:11  POST /orders → 201
+  14:02:11  DELETE /orders/o-42 → 204
+```
+
+Options: `--env`, `--browser`, `--headless` / `--no-headless` (default: no window), `--port`, `--json` (the result as one JSON object) and `--no-input`. It runs the fixture's setup and teardown for real, so data it makes is made, then removed by its teardown. A fixture the environment turns off, or one the project does not have, is refused before a browser starts. Exit code: 0 passed, 1 the setup or the teardown failed, 2 usage or configuration error.
 
 ## `samurai install`
 

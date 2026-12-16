@@ -6,6 +6,7 @@ import { offerBrowsers } from "./browser-downloads.js";
 import { browsersCommand, installCommand } from "./browsers.js";
 import { readCommandLine, type Invocation } from "./commands.js";
 import { ConsoleReporter } from "./console-reporter.js";
+import { fixturesCommand } from "./fixtures.js";
 import { flowCommand } from "./flow.js";
 import { generateCommand } from "./generate.js";
 import type { Io } from "./io.js";
@@ -56,6 +57,8 @@ async function runCommand(invocation: Invocation, io: Io): Promise<number> {
       return generateCommand(invocation, io);
     case "flow":
       return flowCommand(invocation, io);
+    case "fixtures":
+      return fixturesCommand(invocation, io);
     case "init":
       return initCommand(invocation, io);
     case "install":

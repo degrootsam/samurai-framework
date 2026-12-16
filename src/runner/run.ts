@@ -146,6 +146,15 @@ export async function listFixtures(
 }
 
 export type { FixtureCatalogEntry } from "./fixture-registry.js";
+export {
+  checkFixture,
+  type CheckFixtureOptions,
+  type FixtureCheckEvent,
+  type FixtureCheckLine,
+  type FixtureCheckResult,
+} from "./fixture-check.js";
+export { fixtureUses, type FixtureUses } from "./fixture-uses.js";
+export type { NetworkCounts } from "./fixture-check-log.js";
 export { BROWSER_NAMES } from "../flows/core/browsers.js";
 export { checkBrowserList } from "../config/browsers.js";
 export { parseWorkers } from "../config/workers.js";

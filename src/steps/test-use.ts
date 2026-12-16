@@ -14,7 +14,7 @@ import { keyOf, optionsObject, setKey, setOption } from "./options-object.js";
 import { booleanOf, numberOf, stringOf } from "./parse/literals.js";
 
 /** A fixture name the runner accepts (`config.fixtures`, fixture files) */
-const FIXTURE_NAME = /^[a-z][A-Za-z0-9]*$/;
+export const FIXTURE_NAME = /^[a-z][A-Za-z0-9]*$/;
 
 /** `{ customer: true, audit: false }` of boolean literals; undefined for anything else */
 function readFixtures(

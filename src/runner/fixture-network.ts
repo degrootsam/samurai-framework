@@ -4,6 +4,7 @@ import type Page from "../browser/page.js";
 import { peekRunSettings } from "../config/run-settings.js";
 import type { FulfillOptions, Route } from "../network/route.js";
 import type { FixtureDef } from "./fixture-defs.js";
+import { countNetworkRule } from "./fixture-check-sink.js";
 import { optionsIn, type FixtureFile } from "./fixture-files.js";
 
 /** One mock of a `network` fixture, applied through `page.route` in the order listed */
@@ -83,6 +84,7 @@ async function answer(
   rule: NetworkRule,
   dir: string,
 ): Promise<void> {
+  countNetworkRule(rule.action);
   if (rule.action === "abort") return route.abort();
   if (rule.action === "delay") {
     await new Promise((resolve) => setTimeout(resolve, rule.delayMs ?? 1000));

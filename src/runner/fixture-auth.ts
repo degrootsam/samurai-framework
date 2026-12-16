@@ -8,6 +8,7 @@ import {
 } from "../config/run-settings.js";
 import type { StorageState } from "../types/use.js";
 import { checkSession } from "./fixture-auth-check.js";
+import { reportFixture } from "./fixture-check-sink.js";
 import {
   findLoginTest,
   runLoginTest,
@@ -73,8 +74,10 @@ async function sessionFor(
         await restoreStorageState(page.context(), saved);
         return (await check(page)) === undefined;
       }))
-    )
+    ) {
+      reportFixture("restored the saved session");
       return saved;
+    }
   }
   if (!options.test)
     throw new Error(
@@ -83,6 +86,7 @@ async function sessionFor(
   const test = await findLoginTest(name, options.test);
   const state = await inFreshContext(from.browser, async (page) => {
     await runLoginTest(test, page, from, values);
+    reportFixture(`logged in with "${test.name}"`);
     // A login often ends on the click that submits it: let that navigation and its requests finish first
     await page
       .waitForLoadState("networkidle", { timeout })

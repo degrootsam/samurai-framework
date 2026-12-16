@@ -138,6 +138,22 @@ Exit code: 0 when the agent finished, 1 when it stopped early or failed, 2 for a
 
 Exit code: 0 when it passed, 1 when a node failed, 2 for a usage, configuration or flow-file error.`,
   },
+  fixtures: {
+    summary: "list the project’s fixtures, or check one",
+    usage: "[list] | check <name> [options]",
+    flags: ["env", "browser", "headless", "port", "json", "no-input"],
+    help: {
+      browser: "firefox or chrome (default: the config’s first)",
+      headless: "check without a window, the default (--no-headless: with one)",
+      json: "one JSON value",
+    },
+    notes: `  samurai fixtures                    the fixtures: name, label, kind, scope, outputs
+  samurai fixtures check order -e staging
+                                      set the fixture up and tear it down once, and print
+                                      its outputs (secret ones as ••••) and what it did
+
+Exit code: 0 when the check passed, 1 when it failed, 2 for a usage or configuration error.`,
+  },
   init: {
     summary: "set up a project: config, an example test, .env.example",
     usage: "[folder] [options]",

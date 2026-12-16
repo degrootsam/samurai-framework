@@ -1,5 +1,6 @@
 import type Page from "../browser/page.js";
 import type { AuthCheck } from "./fixture-auth-options.js";
+import { reportFixture } from "./fixture-check-sink.js";
 
 const pathOf = (url: URL) => url.pathname.replace(/\/+$/, "") || "/";
 
@@ -8,6 +9,21 @@ const pathOf = (url: URL) => url.pathname.replace(/\/+$/, "") || "/";
  * element `locator` shows on the site's start page within `timeout`. Returns the reason when it does not.
  */
 export async function checkSession(
+  page: Page,
+  check: AuthCheck,
+  baseURL: string | undefined,
+  timeout: number,
+): Promise<string | undefined> {
+  const failed = await checkOnce(page, check, baseURL, timeout);
+  reportFixture(
+    failed === undefined
+      ? `check passed: ${"url" in check ? check.url : check.locator}`
+      : `check failed: ${failed}`,
+  );
+  return failed;
+}
+
+async function checkOnce(
   page: Page,
   check: AuthCheck,
   baseURL: string | undefined,

@@ -271,6 +271,10 @@ Replaying a recorded HAR file is not supported yet.
 - A login that does not pass the check fails the test: `fixture "customer" setup failed: fixture "customer": the login test "Log in" ran, but the check failed: /account sent the browser to /login`.
 - `method: "api"` (logging in with a request instead of a test) is not supported yet.
 
+### Check a fixture
+
+`samurai fixtures check <name> -e <environment>` sets one fixture up and tears it down again, in a browser of its own, without a test: it shows whether the fixture works in that environment, the outputs it gives and what it did (the requests it made, the pages it opened). A `network` fixture opens the base URL after its setup and counts the requests its rules fulfilled, aborted and delayed. A worker-scoped fixture is set up and torn down the same way. The setup and teardown run for real, so check against an environment where that is fine. See [`samurai fixtures`](/framework/reference/cli/#samurai-fixtures); from code it is `checkFixture` ([Embedding](/framework/reference/embedding/#fixtures-from-code)).
+
 ### Worker scope
 
 `{ scope: "worker" }` sets a fixture up once per worker instead of once per test, for expensive setup that tests only read: a seeded account, a started service.

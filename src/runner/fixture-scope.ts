@@ -89,7 +89,13 @@ export class FixtureScope {
   public async prepare(fn: (...args: never[]) => unknown): Promise<void> {
     const requested = requestedBy(fn);
     if (requested.kind === "opaque") return;
-    const names = requested.rest ? [...this.layers.keys()] : requested.names;
+    await this.prepareNames(
+      requested.rest ? [...this.layers.keys()] : requested.names,
+    );
+  }
+
+  /** Sets up the named custom fixtures, their dependencies first; a name that is neither custom nor built in throws */
+  public async prepareNames(names: readonly string[]): Promise<void> {
     for (const name of names) {
       const defs = this.layers.get(name);
       if (defs) await this.ensure(name, defs.length - 1);
