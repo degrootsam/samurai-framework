@@ -6,6 +6,7 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     ui.output = null;
     ui.store = null;
     ui.page = null;
+    ui.login = null;
     ui.busy = false;
     ui.closeOnUpdate = false;
     ui.pending = 0;
@@ -13,7 +14,8 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
   };
   const stopPicking = () => {
     ui.picking = false;
-    if (ui.panel !== "assert" && ui.panel !== "output" && ui.panel !== "store") hideOutline();
+    hideTag();
+    if (ui.panel !== "assert" && ui.panel !== "output" && ui.panel !== "store" && ui.panel !== "login") hideOutline();
   };
   const usable = () => !paused() && !state.collapsed;
   const openTool = (tool) => {
@@ -55,6 +57,15 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     ui.pickFor = tool;
     render();
   };
+  // Pick login check, Change and Pick another: picking for the login check, whatever was open
+  const startLoginPick = () => {
+    if (!usable() || replaying() || !state.loginCheck) return;
+    stopPicking();
+    closePanel();
+    ui.picking = true;
+    ui.pickFor = "login";
+    render();
+  };
   const pick = (target) => {
     if (!ui.picking || !target || target.nodeType !== 1) return;
     ui.picking = false;
@@ -63,6 +74,14 @@ export const PICKING_JS = String.raw`  // ---- Panels and picking ----
     const candidates = candidatesOf(target);
     const r = target.getBoundingClientRect();
     const rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    if (ui.pickFor === "login") {
+      ui.login = { id, target, info: null, error: null, rect };
+      ui.panel = "login";
+      ui.pending = id;
+      showOutline(target);
+      post({ action: "login-pick", id, target, candidates });
+      return render();
+    }
     if (ui.pickFor === "output") {
       ui.output = { id, target, candidates, info: null, name: "", pattern: "", preview: null, nameError: null, error: null, rect };
     } else if (ui.pickFor === "store") {

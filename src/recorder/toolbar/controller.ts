@@ -7,16 +7,11 @@ import { addInsertableAction, insertAction } from "./actions/insert.js";
 import { withoutSecrets } from "./actions/pick.js";
 import { outputPreview, saveOutputAction } from "./actions/save-output.js";
 import { storeAction } from "./actions/store.js";
-import { fail, PAUSED, UNIDENTIFIABLE } from "./actions/reply.js";
+import { LoginCheckTool } from "./actions/login-check.js";
+import { fail, PAUSED, PICK_AGAIN, UNIDENTIFIABLE } from "./actions/reply.js";
 import { insertablesOf } from "./insertables.js";
 import { LEFT, PageScope } from "./page-scope.js";
-import type {
-  ActionReply,
-  OutputPreview,
-  PageInfo,
-  PickInfo,
-  ToolbarState,
-} from "./protocol.js";
+import type { ActionReply, PageInfo, ToolbarState } from "./protocol.js";
 import type {
   ActionContext,
   ControllerDeps,
@@ -26,6 +21,7 @@ import type {
   Of,
   PickState,
   Replying,
+  Reply,
 } from "./types.js";
 
 /** A wait for time is 0.1–60 s */
@@ -66,6 +62,8 @@ export class ToolbarController {
   private readySinceLoad = false;
   private watchdog: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
+  /** Pick login check, while recording an auth fixture's login test */
+  private readonly login: LoginCheckTool | undefined;
 
   constructor(
     private readonly deps: ControllerDeps,
@@ -94,6 +92,18 @@ export class ToolbarController {
       showToast: (text) => this.showToast(text),
       push: () => this.push(),
     };
+    this.login =
+      options.loginCheck &&
+      new LoginCheckTool(
+        {
+          deps,
+          scope: this.scope,
+          isPaused: () => this.paused,
+          reply: (id, result) => this.reply(id, result),
+          push: () => this.push(),
+        },
+        options.loginCheck.fixtureLabel,
+      );
   }
 
   /** What the action handlers (assert, insert, add) use of this controller */
@@ -109,7 +119,7 @@ export class ToolbarController {
     if (this.status === "paused") return;
     this.status = "replaying";
     this.replayText = text;
-    this.pick = undefined;
+    this.forgetPicks();
     this.push();
   }
 
@@ -137,6 +147,7 @@ export class ToolbarController {
       ...(this.toast && { toast: this.toast }),
       ...(this.savingName !== undefined && { saving: this.savingName }),
       warnings: this.warnings.map((w) => ({ ...w })),
+      ...(this.login && { loginCheck: this.login.state() }),
     };
   }
 
@@ -144,10 +155,7 @@ export class ToolbarController {
     if (!this.disposed) this.deps.push(this.state());
   }
 
-  private reply(
-    id: number,
-    result: PickInfo | PageInfo | ActionReply | OutputPreview,
-  ): void {
+  private reply(id: number, result: Reply): void {
     if (!this.disposed) this.deps.reply(id, result);
   }
 
@@ -198,7 +206,7 @@ export class ToolbarController {
         return this.push();
       case "collapse":
         this.collapsed = message.collapsed === true;
-        this.pick = undefined;
+        this.forgetPicks();
         return this.push();
       case "dismiss":
         this.warnings = this.warnings.filter((w) => w.id !== message.id);
@@ -229,6 +237,14 @@ export class ToolbarController {
         );
       case "store":
         return this.replying(message, () => storeAction(this.actions, message));
+      case "login-pick":
+        return this.login?.picked(message);
+      case "login-check":
+        return this.replying(message, () =>
+          this.login
+            ? this.login.use(message)
+            : Promise.resolve(fail(PICK_AGAIN)),
+        );
       case "output-preview":
         return this.reply(message.id, outputPreview(this.actions, message));
       case "wait":
@@ -258,11 +274,17 @@ export class ToolbarController {
     }
   }
 
+  /** The picked elements are gone: a page load, a pause, a replay or the toolbar collapsed */
+  private forgetPicks(): void {
+    this.pick = undefined;
+    this.login?.forget();
+  }
+
   /** A top-level document finished loading: push state; start the 2 s ready watchdog */
   public loaded(): void {
     if (this.disposed) return;
     this.scope.enter();
-    this.pick = undefined;
+    this.forgetPicks();
     this.toast = undefined;
     this.push();
     // A new document starts with capture on
@@ -331,7 +353,7 @@ export class ToolbarController {
     if (this.paused) return;
     this.status = "paused";
     this.question = undefined;
-    this.pick = undefined;
+    this.forgetPicks();
     this.push();
     this.reportStatus();
     const [, url] = await Promise.all([

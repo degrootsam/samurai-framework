@@ -233,5 +233,5 @@ export const VIEWS_PANELS_JS = String.raw`  const unavailable = (info, matcher) 
     radio("fullPage", "true", ui.shot.fullPage, "Whole page"),
     h("div", { class: "foot" }, h("button", { class: "add", "data-action": "screenshot-add", disabled: ui.busy }, "Add")),
   ];
-  const PANELS = { assert: assertPanel, output: outputPanel, store: storePanel, page: pagePanel, insert: insertPanel, new: newPanel, wait: waitPanel, screenshot: screenshotPanel };
+  const PANELS = { login: loginPanel, assert: assertPanel, output: outputPanel, store: storePanel, page: pagePanel, insert: insertPanel, new: newPanel, wait: waitPanel, screenshot: screenshotPanel };
 `;

@@ -1,7 +1,7 @@
 import type { Expectation } from "../../../steps/model.js";
 import type { ActionReply } from "../protocol.js";
 import type { ActionContext, Of } from "../types.js";
-import { fail, PAUSED } from "./reply.js";
+import { fail, PAUSED, PICK_AGAIN } from "./reply.js";
 
 /** Turns the Assert panel's choice into an `expect` step for the element that was picked */
 export async function assertAction(
@@ -10,7 +10,7 @@ export async function assertAction(
 ): Promise<ActionReply> {
   if (ctx.isPaused()) return fail(PAUSED);
   const pick = ctx.pick();
-  if (!pick || pick.id !== message.id) return fail("Pick the element again");
+  if (!pick || pick.id !== message.id) return fail(PICK_AGAIN);
   let locator = pick.locator;
   let expectation: Expectation;
   const expected = String(message.expected ?? "");

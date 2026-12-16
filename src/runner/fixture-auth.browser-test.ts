@@ -39,6 +39,9 @@ before(async () => {
       });
       return;
     }
+    // The start page a logged-in browser gets, for a check on an element
+    if (req.url === "/" && (req.headers.cookie ?? "").includes("sid=ok"))
+      return html("<h1>Welcome</h1><button>Log out</button>");
     if (req.url === "/account")
       return (req.headers.cookie ?? "").includes("sid=ok")
         ? html("<h1>Welcome</h1>")
@@ -213,5 +216,34 @@ test(
     );
     assert.equal(result.setup.summary, "Logged in, check passed");
     assert.equal(result.teardown.summary, "Nothing to clean up");
+  },
+);
+
+test(
+  "an auth fixture's check takes locator code, as Pick login check writes it",
+  { timeout: 120000 },
+  async () => {
+    const dir = project();
+    const file = path.join(dir, "fixtures/customer.fixture.json");
+    const fixture = JSON.parse(readFileSync(file, "utf8"));
+    fixture.options.check = {
+      locator: `getByRole("button", { name: "Log out" })`,
+    };
+    writeFileSync(file, JSON.stringify(fixture));
+    const result = await checkFixture({
+      projectDir: dir,
+      dataDir: path.join(dir, "data"),
+      environment: "staging",
+      name: "customer",
+      port: 9865,
+    });
+    assert.equal(result.status, "passed", JSON.stringify(result));
+    assert.deepEqual(
+      result.log.map((line) => line.text),
+      [
+        'logged in with "Log in"',
+        `check passed: getByRole("button", { name: "Log out" })`,
+      ],
+    );
   },
 );

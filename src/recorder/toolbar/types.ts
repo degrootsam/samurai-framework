@@ -3,6 +3,7 @@ import type { LocatorCall, LocatorSpec } from "../../steps/model.js";
 import type { Observation } from "../normalise.js";
 import type {
   ActionReply,
+  LoginPick,
   OutputPreview,
   PageInfo,
   PickInfo,
@@ -21,10 +22,7 @@ export interface Inspection {
 export interface ControllerDeps {
   /** Sends the state to every loaded top-level document's toolbar */
   push(state: ToolbarState): void;
-  reply(
-    id: number,
-    result: PickInfo | PageInfo | ActionReply | OutputPreview,
-  ): void;
+  reply(id: number, result: Reply): void;
   currentUrl(): Promise<string>;
   /** The recorded page's URL and title */
   pageInfo(): Promise<{ url: string; title: string }>;
@@ -50,6 +48,8 @@ export interface ControllerDeps {
   /** Store a value recorded a step that read `value` (secrets masked) */
   stored?(name: string, value: string): void;
   observe(observation: Observation): void;
+  /** Use as login check: the element chosen as the auth fixture's login check */
+  loginCheck?(check: LoginCheck): void;
   stop(): void;
   onStatus(status: { state: "recording" | "paused"; toolbar: boolean }): void;
 }
@@ -65,6 +65,22 @@ export interface ControllerOptions {
   inputs?: Record<string, string>;
   /** Screenshot steps already in the test, for the default name */
   screenshots: number;
+  /** Recording the login test of the auth fixture `fixtureLabel` names: the hint bar offers Pick login check */
+  loginCheck?: { fixtureLabel: string };
+}
+
+/** What the toolbar can answer a message with */
+export type Reply =
+  PickInfo | PageInfo | ActionReply | OutputPreview | LoginPick;
+
+/**
+ * The element chosen as an auth fixture's login check: `locator` is its locator as code, without `page.`
+ * (`getByRole("button", { name: "Log out" })`), as a fixture's `check: { locator }` takes it; `label` is how
+ * the toolbar names it (`button "Log out"`)
+ */
+export interface LoginCheck {
+  locator: string;
+  label: string;
 }
 
 export type Message = ToolbarMessage & { target?: ElementHandle };
@@ -87,6 +103,7 @@ export type Replying = Of<
   | "add-insertable"
   | "save-output"
   | "store"
+  | "login-check"
 >;
 
 /** What the action handlers (assert, insert, add a variable, secret or input, save as output) use of the controller */

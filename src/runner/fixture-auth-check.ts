@@ -1,4 +1,6 @@
 import type Page from "../browser/page.js";
+import { locatorFromSpec } from "../steps/build.js";
+import { locatorFromSource } from "../steps/locator-source.js";
 import type { AuthCheck } from "./fixture-auth-options.js";
 import { reportFixture } from "./fixture-check-sink.js";
 
@@ -7,6 +9,8 @@ const pathOf = (url: URL) => url.pathname.replace(/\/+$/, "") || "/";
 /**
  * Whether the session on `page`'s context works: `url` opens without being sent elsewhere (a login page), or the
  * element `locator` shows on the site's start page within `timeout`. Returns the reason when it does not.
+ * `locator` is locator code (`getByRole("button", { name: "Log out" })`, as Pick login check writes it) or a css
+ * or xpath selector.
  */
 export async function checkSession(
   page: Page,
@@ -39,7 +43,11 @@ async function checkOnce(
   }
   await page.goto(baseURL ?? "/");
   try {
-    await page.locator(check.locator).waitFor({ state: "visible", timeout });
+    const spec = locatorFromSource(check.locator);
+    const locator = spec
+      ? locatorFromSpec(page, spec)
+      : page.locator(check.locator);
+    await locator.waitFor({ state: "visible", timeout });
     return undefined;
   } catch {
     return `${check.locator} did not show`;

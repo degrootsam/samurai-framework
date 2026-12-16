@@ -1,5 +1,9 @@
 import type { RecorderEvent } from "./normalise.js";
-import type { ControllerDeps, ControllerOptions } from "./toolbar/types.js";
+import type {
+  ControllerDeps,
+  ControllerOptions,
+  LoginCheck,
+} from "./toolbar/types.js";
 
 /** The toolbar's settings: the recording's environment, and where its variables and secrets are written */
 export type ToolbarOptions = ControllerOptions & {
@@ -14,6 +18,8 @@ export type ToolbarOptions = ControllerOptions & {
   onSecretAdded?: (name: string) => void;
   /** Store a value recorded a step: its name and what it read on the page, through its pattern, secrets masked */
   onStored?: (name: string, value: string) => void;
+  /** With `loginCheck`: Use as login check chose this element as the auth fixture's login check (its step is recorded too) */
+  onLoginCheck?: (check: LoginCheck) => void;
   /**
    * The toolbar's Stop; the caller then stops the recording (`recorder.stop()`), as `recordSpec` does.
    * Without it, Stop runs `recorder.stop()` itself: the toolbar goes away and nothing more is recorded, but

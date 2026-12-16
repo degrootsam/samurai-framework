@@ -55,6 +55,8 @@ export const RECORDER_SIDE_JS = String.raw`  // ---- The recorder's side ----
     } else if (ui.panel === "store" && ui.store && !ui.store.info) {
       ui.store.info = result;
       if (ok) ui.focus = "storeName";
+    } else if (ui.panel === "login" && ui.login && !ui.login.info) {
+      ui.login.info = result;
     } else if (ui.panel === "page" && ui.page && !ui.page.info) {
       ui.page.info = result;
       if (ok) {
@@ -73,6 +75,8 @@ export const RECORDER_SIDE_JS = String.raw`  // ---- The recorder's side ----
       else ui.store.error = result.error;
     } else if (ui.panel === "page" && ui.page) {
       ui.page.error = result.error;
+    } else if (ui.panel === "login" && ui.login) {
+      ui.login.error = result.error;
     } else if (ui.panel === "insert") {
       ui.insert.error = result.error;
     } else if (ui.panel === "new") {

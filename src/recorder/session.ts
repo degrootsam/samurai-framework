@@ -11,6 +11,7 @@ import type { FixtureEvent } from "../types/test.js";
 import type { FixtureOptionValues, ParsedTest } from "../steps/model.js";
 import { parseSpec } from "../steps/parse.js";
 import type { RecorderEvent } from "./normalise.js";
+import type { LoginCheck } from "./toolbar/types.js";
 import {
   missingFileText,
   type MissingFile,
@@ -119,6 +120,18 @@ export interface RecordSpecOptions extends ProjectOptions {
   onFixture?: (event: FixtureEvent) => void;
   /** Fixtures left out of this recording only: the test keeps them ("Record without it") */
   without?: string[];
+  /**
+   * Recording the login test of an auth fixture: the toolbar shows a hint bar that names the fixture
+   * (`fixtureLabel`) and offers Pick login check, which records a `toBeVisible` check on the element picked and
+   * reports it to `onLoginCheck`
+   */
+  loginCheck?: { fixtureLabel: string };
+  /**
+   * With `loginCheck`: the person chose the element that shows they're logged in. `locator` is its locator as code
+   * without `page.` (`getByRole("button", { name: "Log out" })`), which an auth fixture's `check: { locator }` takes;
+   * `label` is how the toolbar names it (`button "Log out"`). Called again when they change it
+   */
+  onLoginCheck?: (check: LoginCheck) => void;
 }
 
 type Status = Parameters<NonNullable<RecordSpecOptions["onStatus"]>>[0];
@@ -256,6 +269,8 @@ export async function recordSpec(
           ...(options.onStatus && { onStatus }),
           onSecretAdded: (name) => addedSecrets.add(name),
           ...(options.onStored && { onStored: options.onStored }),
+          ...(options.loginCheck && { loginCheck: options.loginCheck }),
+          ...(options.onLoginCheck && { onLoginCheck: options.onLoginCheck }),
           onStop: () => stopRequested(),
         },
         files: {

@@ -41,6 +41,11 @@ export interface ToolbarState {
   saving?: string;
   /** Shown until the tester dismisses each (a file that wasn't saved) */
   warnings: { id: number; text: string }[];
+  /**
+   * Recording the login test of an auth fixture: the hint bar names the fixture and offers Pick login check;
+   * `picked` is the label of the element chosen as its login check
+   */
+  loginCheck?: { fixtureLabel: string; picked?: string };
 }
 
 /** Element-carrying messages send the element itself (it arrives as a handle) and its candidates */
@@ -120,6 +125,15 @@ export type ToolbarMessage = { type: "toolbar" } &
         expected: string;
         not: boolean;
       }
+    /** Pick login check: answered with a `LoginPick` */
+    | {
+        action: "login-pick";
+        id: number;
+        target: unknown;
+        candidates: LocatorCall[];
+      }
+    /** Use as login check, for the element picked with the same id */
+    | { action: "login-check"; id: number }
     | { action: "wait"; kind: "idle" }
     | { action: "wait"; kind: "time"; ms: number }
     | { action: "screenshot"; name: string; fullPage: boolean }
@@ -164,6 +178,10 @@ export type OutputPreview = { preview: true; pattern: string } & (
   { ok: true; value: string; secret: boolean } | { ok: false; error: string }
 );
 
-/** The answer to `insert`, `add-insertable`, `assert`, `assert-page`, `save-output` and `store` */
+/** The answer to `login-pick`: the element's label and its locator as code (`getByRole("button", { name: "Log out" })`) */
+export type LoginPick =
+  { ok: true; label: string; locator: string } | { ok: false; error: string };
+
+/** The answer to `insert`, `add-insertable`, `assert`, `assert-page`, `save-output`, `store` and `login-check` */
 export type ActionReply =
   { ok: true } | { ok: false; error: string; field?: "name" };

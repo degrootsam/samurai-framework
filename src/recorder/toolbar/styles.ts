@@ -124,5 +124,28 @@ code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
   text-decoration: underline;
   white-space: nowrap;
 }
+.panel.login { width: 300px; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #1c1c1e; border: 1px solid #3f3f46; border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.6); color: #fafafa; font-size: 13px; }
+.lqq { font-weight: 500; }
+.login-locator { font-size: 12px; color: #a1a1aa; overflow-wrap: anywhere; }
+.lx { font-size: 12px; color: #a1a1aa; }
+.lerr { font-size: 12px; color: #f87171; }
+.lbtns { display: flex; gap: 8px; }
+.lprimary, .lsecondary { height: 30px; border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; text-align: center; }
+.lprimary { padding: 0 14px; background: #fafafa; color: #0a0a0a; }
+.lsecondary { padding: 0 10px; border: 1px solid #27272a; background: #1c1c1e; color: #fafafa; }
+.lprimary:disabled { opacity: .5; }
+
+.hintbar { position: fixed; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; min-height: 40px; max-width: min(640px, calc(100vw - 32px)); padding: 6px 12px; border-radius: 10px; background: #17181c; color: #9a9ca5; box-shadow: 0 6px 20px rgba(0,0,0,.28); font-size: 13px; }
+.hintbar[hidden], .tag[hidden] { display: none; }
+.hl { flex: 1; }
+.hl .now, .hl.now { color: #e9eaee; }
+.hl .dim { color: #9a9ca5; }
+.lico { flex: none; fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lico.done { stroke: #4ade80; }
+.hb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #34363d; background: #2a2c33; color: #e9eaee; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.hb .lico { width: 14px; height: 14px; stroke: #e9eaee; }
+.hb:hover:not(:disabled) { background: #34363d; }
+.hb:disabled { opacity: .38; }
+.tag { position: fixed; z-index: 1; pointer-events: none; height: 20px; padding: 0 6px; border-radius: 4px; background: #2f6fed; color: #fff; font: 11px/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
 .frame { position: fixed; inset: 0; pointer-events: none; visibility: hidden; }
 `;

@@ -113,6 +113,7 @@ export class ToolbarBridge {
       onStop,
       onSecretAdded,
       onStored,
+      onLoginCheck,
     } = toolbar;
     return new ToolbarController(
       {
@@ -146,6 +147,7 @@ export class ToolbarBridge {
         secretAdded: (name) => onSecretAdded?.(name),
         stored: (name, value) => onStored?.(name, value),
         observe: (observation) => this.host.observe(observation),
+        loginCheck: (check) => onLoginCheck?.(check),
         stop: () => {
           if (onStop) onStop();
           else this.host.stop();

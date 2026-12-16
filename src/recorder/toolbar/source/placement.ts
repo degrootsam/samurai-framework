@@ -15,8 +15,9 @@ export const PLACEMENT_JS = String.raw`  // ---- Placement ----
     const v = viewport();
     let x;
     let y;
-    if (ui.panel === "assert" && ui.assert) {
-      const t = ui.assert.rect;
+    const picked = ui.panel === "assert" ? ui.assert : ui.panel === "login" ? ui.login : null;
+    if (picked) {
+      const t = picked.rect;
       // Beside the element; below it (or above) when it is too wide for either side
       if (t.right + 8 + rect.width <= v.w) [x, y] = [t.right + 8, t.top];
       else if (t.left - 8 - rect.width >= 0) [x, y] = [t.left - 8 - rect.width, t.top];

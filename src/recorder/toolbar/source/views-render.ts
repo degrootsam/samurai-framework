@@ -32,9 +32,10 @@ export const VIEWS_RENDER_JS = String.raw`  // Notice nodes live as long as thei
     const kept = active && active.type !== "radio" ? active.getAttribute("data-field") : null;
     let selection = null;
     try { selection = kept ? [active.selectionStart, active.selectionEnd] : null; } catch (err) { selection = null; }
-    const panel = ui.panel && !state.collapsed ? h("div", { class: ui.panel === "new" || ui.panel === "insert" ? "panel wide" : "panel" }, PANELS[ui.panel]()) : null;
+    const panel = ui.panel && !state.collapsed ? h("div", { class: ui.panel === "new" || ui.panel === "insert" ? "panel wide" : ui.panel === "login" ? "panel login" : "panel" }, PANELS[ui.panel]()) : null;
     container.replaceChildren(state.collapsed ? chipView() : railView(), ...(panel ? [panel] : []));
     renderNotices();
+    renderHintBar();
     placeAll();
     const focus = ui.focus || kept;
     ui.focus = null;

@@ -4,7 +4,7 @@ import type { FixtureFile } from "./fixture-files.js";
 /** A value an `auth` fixture reads at setup: the environment's variable, or a secret (never written in the file) */
 export type ValueRef = { variable: string } | { secret: string };
 
-/** How an `auth` fixture tells that a session works: a page that must open without being sent elsewhere, or an element that must show */
+/** How an `auth` fixture tells that a session works: a page that must open without being sent elsewhere, or an element that must show (`locator`: locator code such as `getByRole("button", { name: "Log out" })`, or a css or xpath selector) */
 export type AuthCheck = { url: string } | { locator: string };
 
 /** The options of an `auth` fixture in one environment, checked */

@@ -8,6 +8,7 @@ const REPLYING: readonly Message["action"][] = [
   "add-insertable",
   "save-output",
   "store",
+  "login-check",
 ];
 
 /**

@@ -34,8 +34,13 @@ export const EVENTS_PAGE_JS = String.raw`  // ---- Events on the page (window ca
   }, true);
   listen(window, "pointerover", (event) => {
     if (!ui.picking) return;
-    if (inToolbar(event) || !event.target || event.target.nodeType !== 1) hideOutline();
-    else showOutline(event.target);
+    if (inToolbar(event) || !event.target || event.target.nodeType !== 1) {
+      hideOutline();
+      hideTag();
+    } else {
+      showOutline(event.target);
+      if (ui.pickFor === "login") showTag(event.target);
+    }
   }, true);
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "auxclick", "contextmenu"]) {
     listen(window, type, (event) => {
@@ -62,7 +67,7 @@ export const EVENTS_PAGE_JS = String.raw`  // ---- Events on the page (window ca
   }, true);
   listen(window, "resize", () => render());
   listen(window, "scroll", () => {
-    const picked = ui.panel === "assert" ? ui.assert : ui.panel === "output" ? ui.output : null;
+    const picked = ui.panel === "assert" ? ui.assert : ui.panel === "output" ? ui.output : ui.panel === "login" ? ui.login : null;
     if (picked && !outline.hidden) showOutline(picked.target);
   }, true);
 `;

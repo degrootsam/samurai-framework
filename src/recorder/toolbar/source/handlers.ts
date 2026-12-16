@@ -27,6 +27,17 @@ export const HANDLERS_JS = String.raw`  // Every action is what a click on its c
     wait: () => openTool("wait"),
     screenshot: () => openTool("screenshot"),
     pick: (detail) => pick(detail.target),
+    "login-pick": () => startLoginPick(),
+    "login-another": () => startLoginPick(),
+    "login-use": () => {
+      const l = ui.panel === "login" && ui.login;
+      if (!l || ui.busy || !l.info || !l.info.ok) return;
+      ui.busy = true;
+      ui.pending = l.id;
+      l.error = null;
+      post({ action: "login-check", id: l.id });
+      render();
+    },
     matcher: (detail) => {
       const a = ui.panel === "assert" && ui.assert;
       if (!a || !a.info || !a.info.ok || unavailable(a.info, detail.matcher)) return;

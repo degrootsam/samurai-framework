@@ -3,7 +3,7 @@ import { keptByPattern, storedNameProblem } from "../../../steps/variables.js";
 import { maskSecrets } from "./pick.js";
 import type { ActionReply } from "../protocol.js";
 import type { ActionContext, Of } from "../types.js";
-import { fail, PAUSED } from "./reply.js";
+import { fail, PAUSED, PICK_AGAIN } from "./reply.js";
 
 const STORE_FROM: readonly StoreSource["from"][] = [
   "text",
@@ -24,7 +24,7 @@ export async function storeAction(
 ): Promise<ActionReply> {
   if (ctx.isPaused()) return fail(PAUSED);
   const pick = ctx.pick();
-  if (!pick || pick.id !== message.id) return fail("Pick the element again");
+  if (!pick || pick.id !== message.id) return fail(PICK_AGAIN);
   const name = String(message.name ?? "").trim();
   const problem = storedNameProblem(name);
   if (problem) return fail(problem, "name");

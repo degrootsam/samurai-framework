@@ -2,9 +2,7 @@ import { captured, matchesText } from "../../../assert/text-match.js";
 import type { ActionReply, OutputPreview } from "../protocol.js";
 import type { ActionContext, Of } from "../types.js";
 import { holdsSecret, maskSecrets } from "./pick.js";
-import { fail, nameProblem, PAUSED } from "./reply.js";
-
-const PICK_AGAIN = "Pick the element again";
+import { fail, nameProblem, PAUSED, PICK_AGAIN } from "./reply.js";
 
 /** A pattern as typed, compiled the way the step writes it; undefined when there is none, an error when it isn't valid */
 function compile(pattern: unknown): RegExp | undefined | { error: string } {
