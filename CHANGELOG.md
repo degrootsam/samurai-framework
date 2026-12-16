@@ -1,3 +1,20 @@
+## 0.25.3 (2026-12-16)
+
+### 🚀 Features
+
+- **framework:** an auth fixture without a login test fails at setup, not the run
+- **framework:** the auth kind of fixture files, a logged-in session
+- **framework:** context.storageState() saves a context's session
+- **framework:** runFlowInProject notStarted keeps tests from starting
+
+### 🩹 Fixes
+
+- **framework:** no import loop between the auth fixture and the registry
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.2 (2026-12-16)
 
 ### 🚀 Features
