@@ -22,7 +22,7 @@ const isTest = (test: RegisteredTestCase, file: string, title: string) =>
  */
 export async function findLoginTest(
   fixture: string,
-  ref: AuthOptions["test"],
+  ref: NonNullable<AuthOptions["test"]>,
 ): Promise<RegisteredTestCase> {
   // The registry imports the fixture code, so it is loaded when a login test is looked up
   const { registeredTests } = await import("./registry.js");

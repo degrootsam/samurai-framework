@@ -10,8 +10,8 @@ export type AuthCheck = { url: string } | { locator: string };
 /** The options of an `auth` fixture in one environment, checked */
 export interface AuthOptions {
   method: "steps";
-  /** The login test: its spec file, relative to the test folder, and its title */
-  test: { file: string; title: string };
+  /** The login test: its spec file, relative to the test folder, and its title. A fixture without one fails at setup */
+  test?: { file: string; title: string };
   check?: AuthCheck;
   username?: ValueRef;
   password?: ValueRef;
@@ -55,13 +55,14 @@ export function authOptions(
     fail('options.method "api" is not supported yet: use "steps"');
   if (method !== "steps") fail('options.method must be "steps"');
   if (
-    !isObject(test) ||
-    typeof test.file !== "string" ||
-    test.file === "" ||
-    typeof test.title !== "string" ||
-    test.title === ""
+    test !== undefined &&
+    (!isObject(test) ||
+      typeof test.file !== "string" ||
+      test.file === "" ||
+      typeof test.title !== "string" ||
+      test.title === "")
   )
-    return fail(
+    fail(
       "options.test must name the login test: { file, title }, the file relative to the test folder",
     );
   if (
@@ -85,7 +86,9 @@ export function authOptions(
     fail("options.maxAgeMinutes must be a number of minutes above 0");
   return {
     method: "steps",
-    test: { file: test.file as string, title: test.title as string },
+    ...(isObject(test) && {
+      test: { file: test.file as string, title: test.title as string },
+    }),
     ...(check !== undefined && { check: check as AuthCheck }),
     ...(username !== undefined && { username: username as ValueRef }),
     ...(password !== undefined && { password: password as ValueRef }),

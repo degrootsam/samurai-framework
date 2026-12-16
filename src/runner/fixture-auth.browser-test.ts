@@ -173,3 +173,22 @@ test(
     );
   },
 );
+
+test(
+  "an auth fixture without a login test fails the tests that use it, not the run",
+  { timeout: 180000 },
+  async () => {
+    const dir = project();
+    writeFileSync(
+      path.join(dir, "fixtures/customer.fixture.json"),
+      JSON.stringify({ kind: "auth", name: "customer", options: {} }),
+    );
+    const summary = await run(dir, 9845);
+    assert.deepEqual(statuses(summary), [
+      [
+        "failed",
+        'fixture "customer" setup failed: fixture "customer" has no login test: pick one in its options.test',
+      ],
+    ]);
+  },
+);

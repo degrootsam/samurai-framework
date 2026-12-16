@@ -25,6 +25,14 @@ const file = (options: Record<string, unknown> = {}): FixtureFile => ({
 const login = { test: { file: "auth/login.spec.ts", title: "Log in" } };
 
 describe("authOptions", () => {
+  it("takes a fixture without a login test yet: it fails at setup, not the whole run", () => {
+    assert.deepEqual(authOptions(file(), {}), {
+      method: "steps",
+      reuseSession: true,
+      maxAgeMinutes: 60,
+    });
+  });
+
   it("fills in the defaults: steps, reuse the session, 60 minutes", () => {
     assert.deepEqual(authOptions(file(), login), {
       method: "steps",
@@ -53,7 +61,6 @@ describe("authOptions", () => {
     const cases: [Record<string, unknown>, RegExp][] = [
       [{ ...login, method: "api" }, /"api" is not supported yet/],
       [{ ...login, method: "magic" }, /method must be "steps"/],
-      [{}, /options.test must name the login test/],
       [{ test: { file: "a.spec.ts" } }, /options.test must name/],
       [{ ...login, check: { url: "/a", locator: "#b" } }, /check must be/],
       [{ ...login, password: "hunter2" }, /password must be \{ "variable"/],

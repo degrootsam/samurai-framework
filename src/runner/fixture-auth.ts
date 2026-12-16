@@ -76,6 +76,10 @@ async function sessionFor(
     )
       return saved;
   }
+  if (!options.test)
+    throw new Error(
+      `fixture "${name}" has no login test: pick one in its options.test`,
+    );
   const test = await findLoginTest(name, options.test);
   const state = await inFreshContext(from.browser, async (page) => {
     await runLoginTest(test, page, from, values);
@@ -86,7 +90,7 @@ async function sessionFor(
     const failed = await check(page);
     if (failed)
       throw new Error(
-        `fixture "${name}": the login test "${options.test.title}" ran, but the check failed: ${failed}`,
+        `fixture "${name}": the login test "${options.test?.title}" ran, but the check failed: ${failed}`,
       );
     return page.context().storageState();
   });
