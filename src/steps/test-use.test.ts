@@ -187,4 +187,41 @@ describe("a test's own use option", () => {
       one('{ use: { permissions: ["camera"] }, outputs: ["id"] }, '),
     );
   });
+
+  it("reads and writes the fixtures the test attaches, next to its other use options", () => {
+    const source = one(
+      '{ use: { locale: "nl-NL", fixtures: { customer: true, "audit": false } } }, ',
+    );
+    assert.deepEqual(use(source), {
+      fixtures: { customer: true, audit: false },
+    });
+    const before = one("");
+    const set = applyEdit(before, {
+      op: "use",
+      test: 0,
+      fixtures: { customer: true, order: true },
+    });
+    assert.equal(
+      set,
+      one("{ use: { fixtures: { customer: true, order: true } } }, "),
+    );
+    assert.equal(applyEdit(set, { op: "use", test: 0, fixtures: {} }), before);
+    assert.throws(
+      () =>
+        applyEdit(before, {
+          op: "use",
+          test: 0,
+          fixtures: { "bad-name": true },
+        }),
+      /applyEdit\(\): fixture name "bad-name"/,
+    );
+  });
+
+  it("does not parse a test whose attached fixtures it cannot read", () => {
+    for (const options of [
+      "{ use: { fixtures: attached } }, ",
+      "{ use: { fixtures: { customer: on } } }, ",
+    ])
+      assert.deepEqual(parseSpec(one(options)), [], options);
+  });
 });

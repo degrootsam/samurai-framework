@@ -40,14 +40,16 @@ export type StepEdit =
       annotations?: TestAnnotation[];
     }
   /**
-   * Sets the test's own `use.permissions` and `use.geolocation` (`ParsedTest.use`): a given one replaces that one, one
-   * left out stays. `permissions: []` and `geolocation: null` take them out, so the project's options apply again
+   * Sets the test's own `use.permissions`, `use.geolocation` and `use.fixtures` (`ParsedTest.use`): a given one
+   * replaces that one, one left out stays. `permissions: []`, `geolocation: null` and `fixtures: {}` take them out, so
+   * the project's options apply again
    */
   | {
       op: "use";
       test: number;
       permissions?: BrowserPermission[];
       geolocation?: TestLocation | null;
+      fixtures?: Record<string, boolean>;
     };
 
 function pickTest(source: string, test: number): ParsedTest {

@@ -6,7 +6,26 @@ import {
 } from "../flows/core/permissions.js";
 import type { ParsedTest, TestLocation, TestUse } from "./model.js";
 import { keyOf, optionsObject, setKey, setOption } from "./options-object.js";
-import { numberOf, stringOf } from "./parse/literals.js";
+import { booleanOf, numberOf, stringOf } from "./parse/literals.js";
+
+/** A fixture name the runner accepts (`config.fixtures`, fixture files) */
+const FIXTURE_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+/** `{ customer: true, audit: false }` of boolean literals; undefined for anything else */
+function readFixtures(
+  node: ts.Expression,
+): Record<string, boolean> | undefined {
+  if (!ts.isObjectLiteralExpression(node)) return undefined;
+  const read: Record<string, boolean> = {};
+  for (const property of node.properties) {
+    if (!ts.isPropertyAssignment(property)) return undefined;
+    const key = keyOf(property.name);
+    const value = booleanOf(property.initializer);
+    if (key === undefined || value === undefined) return undefined;
+    read[key] = value;
+  }
+  return read;
+}
 
 /** `["geolocation", …]`; undefined for anything but the names of `BROWSER_PERMISSIONS` as string literals */
 function readPermissions(node: ts.Expression): BrowserPermission[] | undefined {
@@ -35,8 +54,8 @@ function readLocation(node: ts.Expression): TestLocation | undefined {
 }
 
 /**
- * The `permissions` and `geolocation` of a test's own `use` option. Its other options are passed over (and kept when
- * it is written). Undefined when the object, or one of those two, isn't a literal the codec can read
+ * The `permissions`, `geolocation` and `fixtures` of a test's own `use` option. Its other options are passed over (and
+ * kept when it is written). Undefined when the object, or one of those, isn't a literal the codec can read
  */
 export function readUse(node: ts.Expression): TestUse | undefined {
   if (!ts.isObjectLiteralExpression(node)) return undefined;
@@ -52,6 +71,10 @@ export function readUse(node: ts.Expression): TestUse | undefined {
       const location = readLocation(property.initializer);
       if (!location) return undefined;
       use.geolocation = location;
+    } else if (key === "fixtures") {
+      const fixtures = readFixtures(property.initializer);
+      if (!fixtures) return undefined;
+      if (Object.keys(fixtures).length > 0) use.fixtures = fixtures;
     } else if (key === undefined) return undefined;
   }
   return use;
@@ -89,7 +112,7 @@ const locationText = ({ latitude, longitude, accuracy }: TestLocation) =>
 function setUseKey(
   source: string,
   parsed: ParsedTest,
-  key: "permissions" | "geolocation",
+  key: "permissions" | "geolocation" | "fixtures",
   text: string | undefined,
 ): string {
   const options = parsed.options && optionsObject(source, parsed.options);
@@ -116,10 +139,16 @@ export function setTestUse(
   edit: {
     permissions?: BrowserPermission[];
     geolocation?: TestLocation | null;
+    fixtures?: Record<string, boolean>;
   },
   pick: (source: string, test: number) => ParsedTest,
 ): string {
   check(edit.permissions, edit.geolocation);
+  for (const name of Object.keys(edit.fixtures ?? {}))
+    if (!FIXTURE_NAME.test(name))
+      throw new Error(
+        `applyEdit(): fixture name ${JSON.stringify(name)} must match ${FIXTURE_NAME}`,
+      );
   let next = source;
   if (edit.permissions)
     next = setUseKey(
@@ -137,5 +166,16 @@ export function setTestUse(
       "geolocation",
       edit.geolocation === null ? undefined : locationText(edit.geolocation),
     );
+  if (edit.fixtures !== undefined) {
+    const entries = Object.entries(edit.fixtures);
+    next = setUseKey(
+      next,
+      pick(next, test),
+      "fixtures",
+      entries.length > 0
+        ? `{ ${entries.map(([name, on]) => `${name}: ${on}`).join(", ")} }`
+        : undefined,
+    );
+  }
   return next;
 }

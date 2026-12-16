@@ -286,6 +286,8 @@ export interface TestLocation {
 export interface TestUse {
   permissions?: BrowserPermission[];
   geolocation?: TestLocation;
+  /** The fixtures the test attaches (`true`) or turns off (`false`) by name: `use.fixtures` */
+  fixtures?: Record<string, boolean>;
 }
 
 /** A declared input and the value it gets when nothing supplies one */
