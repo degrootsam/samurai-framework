@@ -1,3 +1,28 @@
+## 0.25.4 (2026-12-16)
+
+### 🚀 Features
+
+- **framework:** a fixture check says what each phase did
+- **framework:** check a fixture, see what uses it, rename it in specs
+- **framework:** steps read fixture outputs
+- **framework:** fixture option values nest by path in the codec
+- **framework:** restart a recording with other fixtures
+- **framework:** the step codec reads and writes a test's fixture options
+- **framework:** fixture events name the secret outputs
+- **framework:** record with fixtures
+- **framework:** a fixture scope reports its fixtures' setups and teardowns as they happen
+- **framework:** the step codec reads and writes the fixtures a test attaches
+
+### 🩹 Fixes
+
+- **framework:** a fixture check gives its own setup error without its name
+- **framework:** fixtureUses gives test files relative to the test folder
+- **framework:** the step codec reads test.describe and serial or parallel blocks
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.3 (2026-12-16)
 
 ### 🚀 Features
