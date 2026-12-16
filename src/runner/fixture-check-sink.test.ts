@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   closeFixtureCheck,
+  countHarRequest,
   countNetworkRule,
   openFixtureCheck,
   reportFixture,
@@ -40,18 +41,30 @@ describe("shortURL", () => {
 });
 
 describe("the check sink", () => {
-  it("hears lines, rules and summaries only while a check is open", () => {
+  it("hears lines, rules, replayed requests and summaries only while a check is open", () => {
     const heard: string[] = [];
     reportFixture("before");
     countNetworkRule("abort");
+    countHarRequest(
+      { id: "0", method: "GET", url: "/" },
+      { fromFile: true, status: 200 },
+    );
     summarizeFixture("too early");
     openFixtureCheck({
       line: (text) => heard.push(text),
       rule: (action) => heard.push(action),
+      replay: (request, outcome) =>
+        heard.push(
+          `${request.method} ${request.url} ${JSON.stringify(outcome)}`,
+        ),
       summary: (text) => heard.push(`summary: ${text}`),
     });
     reportFixture("logged in");
     countNetworkRule("fulfill");
+    countHarRequest(
+      { id: "1", method: "GET", url: "/cart" },
+      { fromFile: false, blocked: true },
+    );
     summarizeFixture("Logged in, check passed");
     closeFixtureCheck();
     reportFixture("after");
@@ -59,6 +72,7 @@ describe("the check sink", () => {
     assert.deepEqual(heard, [
       "logged in",
       "fulfill",
+      'GET /cart {"fromFile":false,"blocked":true}',
       "summary: Logged in, check passed",
     ]);
   });

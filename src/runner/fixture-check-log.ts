@@ -7,7 +7,9 @@ import {
   closeFixtureCheck,
   openFixtureCheck,
   shortURL,
+  type HarOutcome,
   type NetworkRuleAction,
+  type ReplayedRequest,
 } from "./fixture-check-sink.js";
 import { RequestFixture } from "./request-fixture.js";
 
@@ -22,6 +24,16 @@ export interface NetworkCounts {
   fulfilled: number;
   aborted: number;
   delayed: number;
+}
+
+/** What a `network` fixture that replays a HAR file did while it was checked */
+export interface HarCounts {
+  /** Requests answered from the file */
+  fromFile: number;
+  /** Requests the file has no answer for */
+  notInFile: number;
+  /** Whether those were blocked (`notFound: "abort"`) rather than sent on */
+  blocked: boolean;
 }
 
 const COUNTED: Record<NetworkRuleAction, keyof NetworkCounts> = {
@@ -45,8 +57,17 @@ export class FixtureCheckLog {
     aborted: 0,
     delayed: 0,
   };
+  /** `blocked` is set by the check from the fixture's options; the replay only counts */
+  public readonly harCounts: HarCounts = {
+    fromFile: 0,
+    notInFile: 0,
+    blocked: true,
+  };
+  /** Requests a HAR replay answered and logged itself */
+  private readonly replayed = new Set<string>();
   private readonly onResponse = (response: Response) => {
     const { request } = response;
+    if (this.replayed.has(request.id)) return;
     const where = shortURL(response.url, this.baseURL);
     this.line(
       request.resourceType === "document" && request.navigation !== null
@@ -54,10 +75,12 @@ export class FixtureCheckLog {
         : `${request.method} ${where} → ${response.status}`,
     );
   };
-  private readonly onFailed = (request: FailedRequest) =>
+  private readonly onFailed = (request: FailedRequest) => {
+    if (this.replayed.has(request.id)) return;
     this.line(
       `${request.method} ${shortURL(request.url, this.baseURL)} → failed (${request.errorText})`,
     );
+  };
 
   constructor(
     private readonly page: Page,
@@ -67,6 +90,7 @@ export class FixtureCheckLog {
     openFixtureCheck({
       line: (text) => this.line(text),
       rule: (action) => this.counts[COUNTED[action]]++,
+      replay: (request, outcome) => this.replay(request, outcome),
       summary: (text) => (this.reported = maskText(text)),
     });
     page.on("response", this.onResponse);
@@ -77,6 +101,19 @@ export class FixtureCheckLog {
     const line = { at: Date.now(), text: maskText(text) };
     this.lines.push(line);
     this.tell(line);
+  }
+
+  /** A request a HAR replay answered: "GET /api/cart → from file 200", "GET https://x.test/v3 → not in file, blocked" */
+  private replay(request: ReplayedRequest, outcome: HarOutcome): void {
+    this.replayed.add(request.id);
+    if (outcome.fromFile) this.harCounts.fromFile++;
+    else this.harCounts.notInFile++;
+    const what = outcome.fromFile
+      ? `from file ${outcome.status}`
+      : `not in file, ${outcome.blocked ? "blocked" : "sent"}`;
+    this.line(
+      `${request.method} ${shortURL(request.url, this.baseURL)} → ${what}`,
+    );
   }
 
   /** A request the `request` fixture made, for the summary of the phase it was made in */

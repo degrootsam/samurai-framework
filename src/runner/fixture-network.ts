@@ -6,6 +6,7 @@ import type { FulfillOptions, Route } from "../network/route.js";
 import type { FixtureDef } from "./fixture-defs.js";
 import { countNetworkRule, summarizeFixture } from "./fixture-check-sink.js";
 import { optionsIn, type FixtureFile } from "./fixture-files.js";
+import { replayHar } from "./fixture-har.js";
 
 /** One mock of a `network` fixture, applied through `page.route` in the order listed */
 interface NetworkRule {
@@ -34,19 +35,51 @@ const RULE_KEYS = new Set([
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The rules of a `network` fixture's options; throws `<name>.fixture.json: options.rules[i] ...` */
-export function networkRules(
+/** A `network` fixture that replays a HAR file instead of rules */
+export interface HarReplay {
+  /** The HAR file, relative to the fixture file's folder */
+  har: string;
+  /** What a request that is not in the file gets. @default "abort" */
+  notFound: "abort" | "continue";
+}
+
+/** What a `network` fixture does: its rules, or the HAR file it replays */
+export type NetworkOptions = { rules: NetworkRule[] } | HarReplay;
+
+const OPTION_KEYS = new Set(["rules", "har", "notFound"]);
+
+/** A `network` fixture's options; throws `<name>.fixture.json: options...` for options it cannot apply */
+export function networkOptions(
   fixture: FixtureFile,
   options: Record<string, unknown>,
-): NetworkRule[] {
+): NetworkOptions {
   const fail = (problem: string): never => {
     throw new Error(`${path.basename(fixture.file)}: ${problem}`);
   };
   for (const key of Object.keys(options))
-    if (key === "har")
-      fail("options.har: replaying a HAR file is not supported yet");
-    else if (key !== "rules") fail(`options: unknown key "${key}"`);
-  const rules = options.rules ?? [];
+    if (!OPTION_KEYS.has(key)) fail(`options: unknown key "${key}"`);
+  if (options.har === undefined) {
+    if (options.notFound !== undefined)
+      fail("options.notFound only goes with options.har");
+    return { rules: networkRules(options.rules, fail) };
+  }
+  if (options.rules !== undefined) fail("options: give rules or har, not both");
+  if (typeof options.har !== "string" || options.har === "")
+    fail("options.har must be the path of a HAR file");
+  const notFound = options.notFound ?? "abort";
+  if (notFound !== "abort" && notFound !== "continue")
+    fail('options.notFound must be "abort" or "continue"');
+  return {
+    har: options.har as string,
+    notFound: notFound as HarReplay["notFound"],
+  };
+}
+
+/** The rules of a `network` fixture's options, checked */
+function networkRules(
+  rules: unknown = [],
+  fail: (problem: string) => never,
+): NetworkRule[] {
   if (!Array.isArray(rules)) return fail("options.rules must be a list");
   return rules.map((rule: unknown, index): NetworkRule => {
     const at = `options.rules[${index}]`;
@@ -100,12 +133,12 @@ async function answer(
   return route.fulfill(options);
 }
 
-/** A `network` fixture: its rules mock the page's requests from before the first navigation until the test ends */
+/** A `network` fixture: its rules, or the HAR file it replays, mock the page's requests from before the first navigation until the test ends */
 export function networkFixture(fixture: FixtureFile): FixtureDef {
   // Checked now for every environment, so a broken rule refuses the run instead of one test
-  networkRules(fixture, fixture.options);
+  networkOptions(fixture, fixture.options);
   for (const environment of Object.keys(fixture.environments))
-    networkRules(fixture, optionsIn(fixture, environment));
+    networkOptions(fixture, optionsIn(fixture, environment));
   const dir = path.dirname(fixture.file);
   return {
     name: fixture.name,
@@ -121,7 +154,12 @@ export function networkFixture(fixture: FixtureFile): FixtureDef {
     setup: async (args, use) => {
       const page = args.page as Page;
       const environment = peekRunSettings()?.environment ?? "";
-      const rules = networkRules(fixture, optionsIn(fixture, environment));
+      const options = networkOptions(fixture, optionsIn(fixture, environment));
+      if ("har" in options) {
+        await replayHar(page, fixture, options);
+        return use(undefined);
+      }
+      const { rules } = options;
       for (const rule of rules)
         await page.route(rule.url, (route) => answer(route, rule, dir));
       summarizeFixture(

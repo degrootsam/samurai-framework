@@ -16,10 +16,14 @@ const API = JSON.stringify(path.resolve("src/api.ts"));
 let server: Server;
 let base: string;
 const deleted: string[] = [];
+/** The paths the shop's server was asked for */
+const hits: string[] = [];
 
 before(async () => {
   // A shop: orders are made and removed over its API; its start page asks two API endpoints
   server = createServer((req, res) => {
+    hits.push(req.url ?? "");
+    if (req.url === "/api/live") return res.end("live");
     if (req.method === "POST" && req.url === "/orders")
       return res
         .writeHead(201, { "content-type": "application/json" })
@@ -96,6 +100,55 @@ export default {
           { url: "**/api/stock", action: "abort" },
         ],
       },
+    }),
+  );
+  // The shop as a HAR file: its start page asks the cart, which is in the file, and a live endpoint, which is not
+  mkdirSync(path.join(dir, "fixtures/har"));
+  const answered = (url: string, mimeType: string, text: string) => ({
+    request: { method: "GET", url, headers: [] },
+    response: {
+      status: 200,
+      headers: [{ name: "Content-Type", value: mimeType }],
+      content: { mimeType, text },
+    },
+  });
+  writeFileSync(
+    path.join(dir, "fixtures/har/shop.har"),
+    JSON.stringify({
+      log: {
+        version: "1.2",
+        entries: [
+          answered(
+            `${base}/`,
+            "text/html",
+            `<!doctype html><link rel="icon" href="data:,"><h1>Shop from the file</h1><script>fetch("/api/cart").catch(() => {}); fetch("/api/live").catch(() => {});</script>`,
+          ),
+          answered(`${base}/api/cart`, "application/json", '{"items":2}'),
+        ],
+      },
+    }),
+  );
+  for (const [name, notFound] of [
+    ["shopFromFile", "abort"],
+    ["shopFromFileLive", "continue"],
+  ])
+    writeFileSync(
+      path.join(dir, `fixtures/${name}.fixture.json`),
+      JSON.stringify({
+        kind: "network",
+        name,
+        options: {
+          har: "har/shop.har",
+          ...(notFound === "continue" && { notFound }),
+        },
+      }),
+    );
+  writeFileSync(
+    path.join(dir, "fixtures/shopGone.fixture.json"),
+    JSON.stringify({
+      kind: "network",
+      name: "shopGone",
+      options: { har: "har/gone.har" },
     }),
   );
   return dir;
@@ -209,6 +262,47 @@ test(
 );
 
 test(
+  "checkFixture replays a HAR fixture: answers from the file, blocks or sends on what is not in it, and counts both",
+  { timeout: 120000 },
+  async () => {
+    const dir = project();
+    hits.length = 0;
+    const blocked = await check(dir, "shopFromFile", 9866);
+    assert.equal(blocked.status, "passed", JSON.stringify(blocked));
+    assert.deepEqual(blocked.har, { fromFile: 2, notInFile: 1, blocked: true });
+    assert.equal(blocked.network, undefined);
+    assert.equal(blocked.setup.summary, "2 requests in the file");
+    let log = texts(blocked.log);
+    assert.ok(log.includes("GET / → from file 200"), log.join("\n"));
+    assert.ok(log.includes("GET /api/cart → from file 200"), log.join("\n"));
+    assert.ok(
+      log.includes("GET /api/live → not in file, blocked"),
+      log.join("\n"),
+    );
+    // Each request is logged once, by the replay
+    assert.equal(log.filter((line) => line.includes("/api/live")).length, 1);
+    assert.deepEqual(hits, [], "the server was never asked");
+
+    const sent = await check(dir, "shopFromFileLive", 9866);
+    assert.equal(sent.status, "passed", JSON.stringify(sent));
+    assert.deepEqual(sent.har, { fromFile: 2, notInFile: 1, blocked: false });
+    log = texts(sent.log);
+    assert.ok(
+      log.includes("GET /api/live → not in file, sent"),
+      log.join("\n"),
+    );
+    assert.deepEqual(hits, ["/api/live"]);
+
+    const gone = await check(dir, "shopGone", 9866);
+    assert.equal(gone.status, "failed");
+    assert.equal(
+      gone.setup.error,
+      "shopGone.fixture.json: options.har: har/gone.har isn't in the project",
+    );
+  },
+);
+
+test(
   "samurai fixtures check prints the phases, the outputs with secret ones hidden and the log, and exits 1 on a failure",
   { timeout: 120000 },
   async () => {
@@ -247,6 +341,23 @@ test(
       );
       assert.match(failed.out(), /✖ broken in staging: failed in setup/);
       assert.match(failed.out(), /- teardown not-run\n/);
+      const replayed = io();
+      assert.equal(
+        await main(
+          ["fixtures", "check", "shopFromFile", ...env],
+          replayed.target,
+        ),
+        0,
+        replayed.err(),
+      );
+      assert.match(
+        replayed.out(),
+        /\n {2}✔ setup passed \(\d+\.\ds\) 2 requests in the file\n/,
+      );
+      assert.match(
+        replayed.out(),
+        /\nNetwork: 2 from the file, 1 not in the file \(blocked\)\n/,
+      );
     } finally {
       process.chdir(previous);
     }

@@ -12,10 +12,13 @@ import { beginOutputs, endOutputs } from "../wait/output-sink.js";
 import {
   FixtureCheckLog,
   type FixtureCheckLine,
+  type HarCounts,
   type NetworkCounts,
 } from "./fixture-check-log.js";
 import { phaseSummary } from "./fixture-check-summary.js";
 import type { FixtureLayers } from "./fixture-defs.js";
+import { optionsIn } from "./fixture-files.js";
+import { networkOptions } from "./fixture-network.js";
 import { FixtureScope } from "./fixture-scope.js";
 import { FixtureSetupError } from "./fixture-start.js";
 import { effectiveFixtureUse } from "./fixture-use.js";
@@ -78,7 +81,7 @@ export interface FixtureCheckResult {
     /**
      * When it passed, what it did, secrets masked: the requests the `request` fixture made ("POST /orders, POST
      * /orders/4812/pay"), or for an `auth` fixture "Logged in, check passed" or "Restored session, check passed",
-     * for a `network` fixture "2 rules applied". Absent when it did nothing
+     * for a `network` fixture "2 rules applied" or, replaying a HAR file, "34 requests in the file". Absent when it did nothing
      */
     summary?: string;
   };
@@ -96,8 +99,10 @@ export interface FixtureCheckResult {
   secretOutputs: string[];
   /** What the fixture did, one line each, secrets masked */
   log: FixtureCheckLine[];
-  /** A `network` fixture: what its rules did while the check opened the base URL */
+  /** A `network` fixture with rules: what its rules did while the check opened the base URL */
   network?: NetworkCounts;
+  /** A `network` fixture that replays a HAR file: the requests it answered from the file and the ones it had no answer for */
+  har?: HarCounts;
 }
 
 const messageOf = (error: unknown) =>
@@ -246,8 +251,15 @@ async function setUpAndDown(
       environment: settings.environment,
     },
   );
-  const kind = activeProjectFixtures()?.files.get(name)?.kind;
+  const file = activeProjectFixtures()?.files.get(name);
+  const kind = file?.kind;
   const network = kind === "network";
+  const replay =
+    file && network
+      ? networkOptions(file, optionsIn(file, settings.environment))
+      : undefined;
+  if (replay && "har" in replay)
+    log.harCounts.blocked = replay.notFound === "abort";
   const summaryOf = (phase: "setup" | "teardown") => {
     const summary = phaseSummary(phase, {
       ...log.takePhase(),
@@ -323,7 +335,10 @@ async function setUpAndDown(
       ),
       secretOutputs: prepared.secretOutputs,
       log: [...log.lines],
-      ...(network && { network: { ...log.counts } }),
+      ...(replay &&
+        ("har" in replay
+          ? { har: { ...log.harCounts } }
+          : { network: { ...log.counts } })),
     };
   } finally {
     log.close();

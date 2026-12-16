@@ -11,7 +11,7 @@ What the framework does not do yet. The recorder has [limits of its own](/framew
 - **Tags.** Tests can be selected by file and by name, but not by tag.
 - **Failure artefacts.** A failed test keeps a [DOM snapshot](/framework/run-tests/reports/#dom-snapshots) of its page; no automatic screenshot, video or trace. The snapshot is of the moment the test failed (and, with `retain-on-failure` or `each-step`, after each step), and leaves out iframes of other origins, closed shadow roots, images from other origins and fonts. The page as the failing step found it (`"when": "before"`) is kept only with `retain-on-failure` or `each-step`. A step that never uses the page has no time and no snapshot of its own in the result.
 - **Config loading.** `samurai.config.ts` is read from the working directory only; no `--config` flag.
-- **Fixtures made in the app.** The `network` and `auth` kinds run; `api-seed`, replaying a HAR file and `auth` with `method: "api"` do not yet. The login test of an `auth` fixture gets the built-in fixtures only, and its hooks do not run.
+- **Fixtures made in the app.** The `network` and `auth` kinds run; `api-seed` and `auth` with `method: "api"` do not yet. The login test of an `auth` fixture gets the built-in fixtures only, and its hooks do not run. A `network` fixture that replays a HAR file matches requests by method and URL only, not by their body: two POSTs to the same URL get the file's answers in turn.
 
 ## Pages, elements and browsers
 

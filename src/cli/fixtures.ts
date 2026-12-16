@@ -51,6 +51,10 @@ function checkText(result: FixtureCheckResult, color: boolean): string {
     const { fulfilled, aborted, delayed } = result.network;
     text += `\nNetwork: ${fulfilled} fulfilled, ${aborted} aborted, ${delayed} delayed\n`;
   }
+  if (result.har) {
+    const { fromFile, notInFile, blocked } = result.har;
+    text += `\nNetwork: ${fromFile} from the file, ${notInFile} not in the file (${blocked ? "blocked" : "sent"})\n`;
+  }
   if (result.log.length > 0)
     text += `\nLog:\n${result.log.map(({ at, text: line }) => `  ${clock(at)}  ${line}\n`).join("")}`;
   return text;

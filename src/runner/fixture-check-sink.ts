@@ -7,10 +7,23 @@
 /** What a `network` fixture's rule did with a request */
 export type NetworkRuleAction = "fulfill" | "abort" | "delay";
 
+/** What a `network` fixture that replays a HAR file did with a request: answered it from the file, or not */
+export type HarOutcome =
+  { fromFile: true; status: number } | { fromFile: false; blocked: boolean };
+
+/** The request a HAR replay answered, as the check's log names it */
+export interface ReplayedRequest {
+  /** The browser's id, so the check does not log the request a second time */
+  id: string;
+  method: string;
+  url: string;
+}
+
 /** Where a running check collects what its fixture tells */
 interface CheckSink {
   line(text: string): void;
   rule(action: NetworkRuleAction): void;
+  replay(request: ReplayedRequest, outcome: HarOutcome): void;
   summary(text: string): void;
 }
 
@@ -34,6 +47,14 @@ export function reportFixture(text: string): void {
 /** A `network` fixture's rule answered a request; counted only while a check runs */
 export function countNetworkRule(action: NetworkRuleAction): void {
   current?.rule(action);
+}
+
+/** A `network` fixture's HAR replay answered a request; logged and counted only while a check runs */
+export function countHarRequest(
+  request: ReplayedRequest,
+  outcome: HarOutcome,
+): void {
+  current?.replay(request, outcome);
 }
 
 /** What an app-made fixture's setup did, for the check's setup summary ("2 rules applied"); the last one counts */

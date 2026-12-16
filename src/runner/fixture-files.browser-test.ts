@@ -8,8 +8,15 @@ import { runTests } from "./run.js";
 
 const API = JSON.stringify(path.resolve("src/api.ts"));
 
+const SPEC = `import { test, expect } from ${API};
+test("the shop is mocked", async ({ page }) => {
+  await page.goto("http://shop.example.test/");
+  await expect(page.getByRole("heading")).toHaveText("Shop is down");
+});
+`;
+
 /** A project without code fixtures, with one network fixture file that the config attaches to every test */
-function project(fixture: object) {
+function project(fixture: object, spec = SPEC) {
   const dir = mkdtempSync(path.join(tmpdir(), "samurai-fixture-files-"));
   writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
   writeFileSync(
@@ -29,15 +36,7 @@ function project(fixture: object) {
   writeFileSync(path.join(dir, "fixtures/down.html"), "<h1>Shop is down</h1>");
   mkdirSync(path.join(dir, "specs"));
   // the plain test: the fixture reaches it through the config's use.fixtures
-  writeFileSync(
-    path.join(dir, "specs/shop.spec.ts"),
-    `import { test, expect } from ${API};
-test("the shop is mocked", async ({ page }) => {
-  await page.goto("http://shop.example.test/");
-  await expect(page.getByRole("heading")).toHaveText("Shop is down");
-});
-`,
-  );
+  writeFileSync(path.join(dir, "specs/shop.spec.ts"), spec);
   return dir;
 }
 
@@ -92,6 +91,68 @@ test(
     assert.deepEqual(
       summary.tests.map((t) => [t.status, "reason" in t && t.reason]),
       [["skipped", "Fixture shopDown is turned off in production"]],
+    );
+  },
+);
+
+test(
+  "a network fixture file replays a HAR file to the page of a test: the file's answers, nothing else",
+  { timeout: 180000 },
+  async () => {
+    const dir = project(
+      { options: { har: "har/shop.har" } },
+      `import { test, expect } from ${API};
+test("the shop comes from the file", async ({ page }) => {
+  await page.goto("http://shop.example.test/");
+  await expect(page.getByRole("heading")).toHaveText("Shop from the file");
+  await expect(page.locator("#cart")).toHaveText("2 items");
+  await expect(page.locator("#live")).toHaveText("blocked");
+});
+`,
+    );
+    const entry = (url: string, mimeType: string, text: string) => ({
+      request: { method: "GET", url, headers: [] },
+      response: {
+        status: 200,
+        headers: [
+          { name: "Content-Type", value: mimeType },
+          { name: "Content-Length", value: "1" },
+        ],
+        content: {
+          mimeType,
+          text: Buffer.from(text).toString("base64"),
+          encoding: "base64",
+        },
+      },
+    });
+    mkdirSync(path.join(dir, "fixtures/har"));
+    writeFileSync(
+      path.join(dir, "fixtures/har/shop.har"),
+      JSON.stringify({
+        log: {
+          entries: [
+            entry(
+              "http://shop.example.test/",
+              "text/html",
+              `<!doctype html><link rel="icon" href="data:,"><h1>Shop from the file</h1><p id="cart"></p><p id="live"></p>
+<script>
+fetch("/api/cart?b=2&a=1").then((r) => r.json()).then((cart) => { document.getElementById("cart").textContent = cart.items + " items"; });
+fetch("/api/live").then(() => "sent", () => "blocked").then((what) => { document.getElementById("live").textContent = what; });
+</script>`,
+            ),
+            entry(
+              "http://shop.example.test/api/cart?a=1&b=2",
+              "application/json",
+              '{"items":2}',
+            ),
+          ],
+        },
+      }),
+    );
+    const staging = await run(dir, 9834, "staging");
+    assert.deepEqual(
+      staging.tests.map((t) => [t.status, "error" in t ? t.error : undefined]),
+      [["success", undefined]],
     );
   },
 );

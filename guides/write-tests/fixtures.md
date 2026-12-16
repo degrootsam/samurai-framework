@@ -240,7 +240,17 @@ A broken file stops the run before any test, with a message that starts with the
 | `abort`   | Fails the request, as a network error                                                                                     |
 | `delay`   | Holds the request for `delayMs` milliseconds (default 1000), then sends it on                                             |
 
-Replaying a recorded HAR file is not supported yet.
+Or, instead of `rules`, `options.har` replays a HAR file (the file a browser's developer tools save with Network › Save all as HAR), relative to the fixture file's folder like `bodyFile`:
+
+```json
+{
+  "kind": "network",
+  "name": "shopFromFile",
+  "options": { "har": "har/shop.har", "notFound": "abort" }
+}
+```
+
+Every request of the page is looked up in the file by its method and URL (the order of the query parameters does not matter). A request the file has gets the file's status, headers and body; one the file has more than once gets each answer in turn, then the last one again. A request the file does not have is failed as a network error (`notFound: "abort"`, the default) or sent on (`"continue"`). Requests the browser never got an answer for are left out of the file's answers. A fixture has `rules` or `har`, not both: to add rules on top of a HAR file, make a second `network` fixture. A HAR file that is missing or is not a HAR file fails the setup of the tests that use the fixture (`options.har: har/shop.har isn't in the project`).
 
 **`auth`** starts the test logged in. It runs a login test of your project once, keeps the session it leaves (cookies and local storage) and gives that to every test that uses the fixture, until the session is too old or stops working.
 
@@ -273,7 +283,7 @@ Replaying a recorded HAR file is not supported yet.
 
 ### Check a fixture
 
-`samurai fixtures check <name> -e <environment>` sets one fixture up and tears it down again, in a browser of its own, without a test: it shows whether the fixture works in that environment, the outputs it gives and what it did (the requests it made, the pages it opened). A `network` fixture opens the base URL after its setup and counts the requests its rules fulfilled, aborted and delayed. A worker-scoped fixture is set up and torn down the same way. The setup and teardown run for real, so check against an environment where that is fine. See [`samurai fixtures`](/framework/reference/cli/#samurai-fixtures); from code it is `checkFixture` ([Embedding](/framework/reference/embedding/#fixtures-from-code)).
+`samurai fixtures check <name> -e <environment>` sets one fixture up and tears it down again, in a browser of its own, without a test: it shows whether the fixture works in that environment, the outputs it gives and what it did (the requests it made, the pages it opened). A `network` fixture opens the base URL after its setup and counts the requests its rules fulfilled, aborted and delayed, or, replaying a HAR file, the requests answered from the file and the ones not in it (`GET /api/cart → from file 200`, `GET https://js.example.com/v3 → not in file, blocked`). A worker-scoped fixture is set up and torn down the same way. The setup and teardown run for real, so check against an environment where that is fine. See [`samurai fixtures`](/framework/reference/cli/#samurai-fixtures); from code it is `checkFixture` ([Embedding](/framework/reference/embedding/#fixtures-from-code)).
 
 ### Worker scope
 
