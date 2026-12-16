@@ -1,3 +1,13 @@
+## 0.25.2 (2026-12-16)
+
+### 🚀 Features
+
+- **framework:** opt-in Chrome proxy and top-level navigation check for hosted runners
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.1 (2026-12-15)
 
 ### 🚀 Features
