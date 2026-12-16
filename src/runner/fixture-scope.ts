@@ -201,6 +201,9 @@ export class FixtureScope {
     };
     const begin = performance.now();
     const tell = def.scope === "test" ? this.run.onFixture : undefined;
+    const secretOutputs = (def.outputs ?? [])
+      .filter((output) => output.secret)
+      .map((output) => output.name);
     tell?.({ name: def.name, phase: "setup", status: "running" });
     try {
       let instance: WorkerInstance;
@@ -228,6 +231,7 @@ export class FixtureScope {
         status: "passed",
         durationMs: performance.now() - begin,
         ...(instance.outputs && { outputs: instance.outputs }),
+        ...(secretOutputs.length > 0 && { secretOutputs }),
       });
       return instance.value;
     } catch (err) {

@@ -74,6 +74,7 @@ test(
         phase: "setup",
         status: "passed",
         outputs: { id: 4812 },
+        secretOutputs: ["token"],
       },
       { name: "order", phase: "teardown", status: "running" },
       { name: "order", phase: "teardown", status: "passed" },

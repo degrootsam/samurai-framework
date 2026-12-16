@@ -104,6 +104,8 @@ export interface FixtureEvent {
   durationMs?: number;
   /** A setup that passed: its declared outputs that are not secret */
   outputs?: Record<string, string | number | boolean>;
+  /** A setup that passed: the names of its secret outputs, whose values are never told */
+  secretOutputs?: string[];
   /** A phase that failed: what went wrong */
   error?: string;
 }

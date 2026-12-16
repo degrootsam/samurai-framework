@@ -372,7 +372,13 @@ test("onFixture hears each fixture start and finish its setup and its teardown, 
   });
   assert.deepEqual(plain, [
     { name: "order", phase: "setup", status: "running" },
-    { name: "order", phase: "setup", status: "passed", outputs: { id: 4812 } },
+    {
+      name: "order",
+      phase: "setup",
+      status: "passed",
+      outputs: { id: 4812 },
+      secretOutputs: ["token"],
+    },
     { name: "broken", phase: "setup", status: "running" },
     {
       name: "broken",
