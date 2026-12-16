@@ -110,7 +110,7 @@ export class FixtureCheckLog {
     else this.harCounts.notInFile++;
     const what = outcome.fromFile
       ? `from file ${outcome.status}`
-      : `not in file, ${outcome.blocked ? "blocked" : "sent"}`;
+      : `not in file, ${outcome.blocked ? "blocked" : "let through"}`;
     this.line(
       `${request.method} ${shortURL(request.url, this.baseURL)} → ${what}`,
     );

@@ -90,7 +90,7 @@ export interface FixtureCheckResult {
     status: "passed" | "failed" | "not-run";
     durationMs?: number;
     error?: string;
-    /** When it passed, what it did: the requests made, "Rules removed" for a `network` fixture, else "Nothing to clean up" */
+    /** When it passed, what it did: the requests made, "Rules removed" for a `network` fixture's rules, else "Nothing to clean up" */
     summary?: string;
   };
   /** The declared outputs that are not secret */
@@ -264,6 +264,7 @@ async function setUpAndDown(
     const summary = phaseSummary(phase, {
       ...log.takePhase(),
       ...(kind && { kind }),
+      ...(replay && "har" in replay && { har: true }),
     });
     return summary === undefined ? {} : { summary };
   };

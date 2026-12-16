@@ -272,6 +272,7 @@ test(
     assert.deepEqual(blocked.har, { fromFile: 2, notInFile: 1, blocked: true });
     assert.equal(blocked.network, undefined);
     assert.equal(blocked.setup.summary, "2 requests in the file");
+    assert.equal(blocked.teardown.summary, "Nothing to clean up");
     let log = texts(blocked.log);
     assert.ok(log.includes("GET / → from file 200"), log.join("\n"));
     assert.ok(log.includes("GET /api/cart → from file 200"), log.join("\n"));
@@ -288,7 +289,7 @@ test(
     assert.deepEqual(sent.har, { fromFile: 2, notInFile: 1, blocked: false });
     log = texts(sent.log);
     assert.ok(
-      log.includes("GET /api/live → not in file, sent"),
+      log.includes("GET /api/live → not in file, let through"),
       log.join("\n"),
     );
     assert.deepEqual(hits, ["/api/live"]);

@@ -52,6 +52,11 @@ describe("phaseSummary", () => {
       phaseSummary("teardown", { kind: "network", requests: [] }),
       "Rules removed",
     );
+    // A HAR file's replay has no rules to remove
+    assert.equal(
+      phaseSummary("teardown", { kind: "network", requests: [], har: true }),
+      "Nothing to clean up",
+    );
     assert.equal(
       phaseSummary("teardown", { kind: "auth", requests: [] }),
       "Nothing to clean up",
