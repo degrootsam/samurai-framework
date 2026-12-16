@@ -19,6 +19,8 @@ export interface ReplayContext {
   secret(name: string): string | undefined;
   /** The test's declared inputs with their defaults, by name */
   inputs: Readonly<Record<string, string>>;
+  /** The values of the custom fixtures set up for the test, by name: steps read their outputs (`order.id`) */
+  fixtures?: Readonly<Record<string, unknown>>;
   /** Called before each step that is replayed, with its 1-based number, the total and its statement */
   onStep?(n: number, total: number, text: string): void;
   /** Called with what each `store` step stored (secrets masked) */
@@ -71,7 +73,25 @@ function textOf(value: TextValue, ctx: ReplayContext, stored: Stored): string {
         throw new Error(`inputs.${value.name} is not declared by the test`);
       return found;
     }
+    case "fixture":
+      return fixtureOutput(value, ctx);
   }
+}
+
+/** The output `order.id` of a fixture set up for the test, as text */
+function fixtureOutput(
+  { fixture, path }: { fixture: string; path: string },
+  ctx: ReplayContext,
+): string {
+  let found: unknown = ctx.fixtures?.[fixture];
+  for (const key of path.split("."))
+    found =
+      typeof found === "object" && found !== null
+        ? (found as Record<string, unknown>)[key]
+        : undefined;
+  if (found === undefined || found === null)
+    throw new Error(`${fixture}.${path} has no value: is ${fixture} set up?`);
+  return String(found);
 }
 
 function filesOf(files: readonly FileEntry[]) {
@@ -139,7 +159,9 @@ async function perform(
                         ctx,
                         stored,
                       )
-                    : textOf({ kind: "env", name: part.env }, ctx, stored),
+                    : "fixture" in part
+                      ? fixtureOutput(part, ctx)
+                      : textOf({ kind: "env", name: part.env }, ctx, stored),
               )
               .join(""),
       );

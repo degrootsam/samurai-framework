@@ -90,6 +90,7 @@ async function replayBefore(input: {
   run: PreparedRun;
   onStep?: ReplayProgress | undefined;
   onStored?: StoredValue | undefined;
+  fixtures?: Readonly<Record<string, unknown>> | undefined;
 }): Promise<void> {
   const { test, run } = input;
   const inputs = Object.fromEntries(
@@ -104,6 +105,7 @@ async function replayBefore(input: {
       variables: run.settings.variables,
       secret: (name) => run.secrets.get(name),
       inputs,
+      ...(input.fixtures && { fixtures: input.fixtures }),
       ...(input.onStep && { onStep: input.onStep }),
       ...(input.onStored && { onStored: input.onStored }),
     },
@@ -124,6 +126,8 @@ interface ReplayIntoInput {
   onStep?: ReplayProgress | undefined;
   onStored?: StoredValue | undefined;
   onFailed?: ((error: ReplayError) => Promise<void>) | undefined;
+  /** The values of the fixtures set up for the test: replayed steps read their outputs */
+  fixtures?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { BUILT_IN_FIXTURES } from "../flows/core/built-in-fixtures.js";
 import { requestedBy } from "./fixture-args.js";
 import {
   checkedOptions,
@@ -22,24 +23,6 @@ export interface FixtureDef extends FixtureMeta {
 
 /** Every custom fixture by name; the last definition of a name wins, the ones before it are what it may depend on by its own name */
 export type FixtureLayers = ReadonlyMap<string, readonly FixtureDef[]>;
-
-/** The fixtures the runner builds for every test: a custom fixture of the same name overrides it */
-export const BUILT_IN_FIXTURES: ReadonlySet<string> = new Set([
-  "page",
-  "browser",
-  "browserName",
-  "workerIndex",
-  "env",
-  "secrets",
-  "inputs",
-  "outputs",
-  "context",
-  "baseURL",
-  "request",
-  "testInfo",
-  "isMobile",
-  "hasTouch",
-]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) return false;

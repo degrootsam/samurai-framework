@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { ReplayError } from "../agent/replay.js";
-import { OPTIONS, PAGE } from "../testing/session-setup.js";
+import { OPTIONS, PAGE, pause } from "../testing/session-setup.js";
 import { browserConfig } from "../testing/test-browser.js";
 import type { FixtureEvent } from "../types/test.js";
 import { recordSpec } from "./session.js";
@@ -199,5 +201,54 @@ test(
       readFileSync(path.join(dir, "tests/buy.spec.ts"), "utf8"),
       /use: \{ fixtures: \{ order: true, cart: true \}, cartOptions: \{ items: 3 \} \}/,
     );
+  },
+);
+
+test(
+  "a typed value or a URL that holds a fixture's output is written as the output, and the test destructures the fixture",
+  OPTIONS,
+  async () => {
+    const { dir, config } = await project();
+    const server = createServer((_request, response) => {
+      response.setHeader("content-type", "text/html");
+      response.end('<label>Order <input name="order"></label>');
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const { port } = server.address() as AddressInfo;
+    const controller = new AbortController();
+    try {
+      await recordSpec({
+        projectDir: dir,
+        config,
+        dataDir: path.join(dir, "data"),
+        file: "tests/buy.spec.ts",
+        create: "buys",
+        use: { fixtures: { order: true } },
+        url: `http://127.0.0.1:${port}/orders/4812?ref=4812`,
+        headless: true,
+        port: 9485,
+        signal: controller.signal,
+        onStarted: async ({ page }) => {
+          await page.getByLabel("Order").fill("4812");
+          await pause(600);
+          controller.abort();
+        },
+      });
+    } finally {
+      server.close();
+    }
+    const source = readFileSync(path.join(dir, "tests/buy.spec.ts"), "utf8");
+    assert.match(source, /async \(\{ page, order \}\) =>/);
+    assert.ok(
+      source.includes(
+        `await page.goto(\`http://127.0.0.1:${port}/orders/\${order.id}?ref=\${order.id}\`);`,
+      ),
+      source,
+    );
+    assert.match(source, /\.fill\(order\.id\);/);
+    // the secret output is never written
+    assert.ok(!source.includes("order.token"), source);
   },
 );

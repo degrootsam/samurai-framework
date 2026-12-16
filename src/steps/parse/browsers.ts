@@ -2,6 +2,7 @@ import ts from "typescript";
 import { BROWSER_NAMES } from "../../flows/core/browsers.js";
 import type { SupportedBrowser } from "../../types/browser.js";
 import type { Step } from "../model.js";
+import { NO_NAMES, type StepNames } from "./names.js";
 import { readStep } from "./step.js";
 
 const isBrowserName = (node: ts.Node | undefined) =>
@@ -53,7 +54,7 @@ function browsersOf(condition: ts.Expression): SupportedBrowser[] | undefined {
 export function readBrowserStep(
   statement: ts.Statement,
   source: string,
-  variables: ReadonlySet<string> = new Set(),
+  names: StepNames = NO_NAMES,
 ): Step | undefined {
   if (
     !ts.isIfStatement(statement) ||
@@ -67,7 +68,7 @@ export function readBrowserStep(
   const inside = source.slice(block.getStart() + 1, block.end - 1);
   if (inside.trim() !== inner.getText()) return undefined;
   const browsers = browsersOf(statement.expression);
-  const step = browsers && readStep(inner, variables);
+  const step = browsers && readStep(inner, names);
   // A `store` declares its variable for the steps after it: inside the block nothing after it could read it
   return step && step.kind !== "custom" && step.kind !== "store"
     ? { ...step, browsers }

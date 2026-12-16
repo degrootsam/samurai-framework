@@ -78,7 +78,7 @@ interface TestExtras {
   inputs?: Record<string, string>;
   outputs?: string[];
   annotations?: TestAnnotation[];
-  use?: UseOptions;
+  use?: UseOptions & FixtureUse;
   /** Registered with `test.fail("title", fn)` */
   expectedFail?: { description?: string };
 }
@@ -134,7 +134,7 @@ function bodyAndOptions<F>(
   inputs?: Record<string, string>;
   outputs?: string[];
   annotations?: TestAnnotation[];
-  use?: UseOptions;
+  use?: UseOptions & FixtureUse;
 } {
   const [options, fn] =
     typeof second === "function"
@@ -157,9 +157,12 @@ function bodyAndOptions<F>(
   };
 }
 
-/** The `use` of a test's options: checked as `test.use()` checks its options */
-function ownUse(options: UseOptions, extension?: FixtureLayers): UseOptions {
-  const checked = validateUseOptions(options);
+/** The `use` of a test's options: checked as `test.use()` checks its options (its fixture keys are kept) */
+function ownUse(
+  options: UseOptions & FixtureUse,
+  extension?: FixtureLayers,
+): UseOptions & FixtureUse {
+  const checked = validateUseOptions(options) as UseOptions & FixtureUse;
   checkTestFixtureUse(checked, extension);
   return checked;
 }

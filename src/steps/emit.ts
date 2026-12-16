@@ -2,6 +2,7 @@ import { formatSize, sizeFromSource } from "./files.js";
 import { patternGroup } from "./pattern.js";
 import type {
   ExpectedText,
+  FixtureOutputRef,
   Expectation,
   FileEntry,
   LocatorCall,
@@ -127,6 +128,7 @@ export function locatorToSource({
 export function valueToSource(value: TextValue): string {
   if (value.kind === "literal") return str(value.value);
   if (value.kind === "variable") return value.name;
+  if (value.kind === "fixture") return fixtureRefToSource(value);
   const object =
     value.kind === "env"
       ? "env"
@@ -158,11 +160,17 @@ function matcherToSource(expected: TextMatcher): string {
     : regexToSource(expected.regex);
 }
 
-/** A text check's expected text: a variable as its name, else as `matcherToSource` */
+/** A fixture's output as the test reads it, `order.id` */
+const fixtureRefToSource = ({ fixture, path }: FixtureOutputRef) =>
+  `${fixture}.${path}`;
+
+/** A text check's expected text: a variable as its name, a fixture's output as `order.id`, else as `matcherToSource` */
 function expectedToSource(expected: ExpectedText): string {
-  return typeof expected === "object" && "variable" in expected
-    ? expected.variable
-    : matcherToSource(expected);
+  if (typeof expected === "object" && "variable" in expected)
+    return expected.variable;
+  if (typeof expected === "object" && "fixture" in expected)
+    return fixtureRefToSource(expected);
+  return matcherToSource(expected);
 }
 
 /** A URL as a string, or with stored values as a template literal */
@@ -174,7 +182,9 @@ function urlToSource(url: string | UrlTemplate): string {
         ? part.replace(/[\\`]|\$\{/g, (m) => `\\${m}`)
         : "variable" in part
           ? `\${${part.variable}}`
-          : `\${env.${part.env}}`,
+          : "fixture" in part
+            ? `\${${fixtureRefToSource(part)}}`
+            : `\${env.${part.env}}`,
     )
     .join("");
   return `\`${text}\``;

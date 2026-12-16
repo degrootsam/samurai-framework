@@ -37,6 +37,7 @@ import {
   type RecordUse,
 } from "./spec-source.js";
 import { restartRecording } from "./session-restart.js";
+import { writeWithReferences } from "./output-references.js";
 
 export { pickTest } from "./spec-source.js";
 export { resultSecrets, toolbarOptions } from "./session-secrets.js";
@@ -266,8 +267,12 @@ export async function recordSpec(
               missingFileText(file, folder.relative),
             ),
         },
-        onEvent: (event) => {
-          const text = writer.write(event);
+        onEvent: (recorded) => {
+          const { event, text } = writeWithReferences(
+            writer,
+            recorded,
+            fixtures?.outputs,
+          );
           options.onEvent?.(event, text);
         },
       });
@@ -283,6 +288,7 @@ export async function recordSpec(
             onStep: options.onReplay,
             onStored: options.onStored,
             onFailed: options.onReplayFailed,
+            fixtures: fixtures?.values,
           })
         : at;
       // Stopped during the replay (or after a step failed): nothing was recorded

@@ -1,16 +1,17 @@
 import type Page from "../browser/page.js";
-import { loadRawConfig, projectDir } from "../config/config.js";
+import { projectDir } from "../config/config.js";
 import { maskDeep, maskText } from "../config/mask.js";
 import {
   launchRecordingBrowser,
   prepareRecordingBrowser,
   recordingUse,
 } from "../recorder/session-browser.js";
-import { projectFixtureCatalog } from "../runner/project-fixtures.js";
 import { withProject } from "../runner/project.js";
 import { runSamurai, type RunSamurai } from "../runner/samurai-process.js";
 import { LiveView } from "./live-view.js";
 import { loadInstructions } from "./instructions.js";
+import { fixturesOf, loadAi } from "./run-load.js";
+import { setUpFixtures } from "./prompt.js";
 import { resolveLimits } from "./limits.js";
 import { runLoop, type RunTally } from "./loop.js";
 import { assertModelObject } from "./model.js";
@@ -47,29 +48,6 @@ export interface RunDeps {
 }
 
 const NO_PAGE_OPENING = "No page is open yet: start with navigate.";
-
-async function loadAi(deps: RunDeps): Promise<AiModule> {
-  try {
-    return await (deps.importAi ?? (() => import("ai")))();
-  } catch (error) {
-    const missing = (error as { code?: string }).code;
-    throw new Error(
-      missing === "ERR_MODULE_NOT_FOUND" || deps.importAi
-        ? 'agent(): the "ai" package is not installed. Install it, and a provider package for your model, with: npm install ai zod @ai-sdk/anthropic'
-        : `agent(): could not load the "ai" package: ${(error as Error).message}`,
-    );
-  }
-}
-
-/** The fixtures of the project's config, for the prompt; the agent works without them */
-async function fixturesOf(options: BaseAgentOptions) {
-  try {
-    const config = options.config ?? (await loadRawConfig());
-    return projectFixtureCatalog(config, projectDir());
-  } catch {
-    return [];
-  }
-}
 
 /** The http(s) URLs among `urls`, relative ones against `base`: the sites replayed steps opened */
 function webOrigins(urls: readonly string[], base: string | undefined) {
@@ -226,6 +204,7 @@ export function startAgent<
             browserName: prepared,
             variables: settings.variables,
             secret: (name) => run.secrets.get(name),
+            ...(fixtures?.values && { fixtures: fixtures.values }),
             emit: (event) => controller.emit(event),
           }),
         ).catch(inReplay);
@@ -287,6 +266,7 @@ export function startAgent<
           page,
           variables: settings.variables,
           secret: (name) => run.secrets.get(name),
+          ...(fixtures?.values && { fixtures: fixtures.values }),
           run: deps.runSamurai ?? runSamurai,
           again: fixtures?.again,
           ...asks,
@@ -299,6 +279,9 @@ export function startAgent<
           {
             instructions: instructions.text,
             fixtures: catalog,
+            ...(fixtures?.names?.length && {
+              setUp: setUpFixtures(fixtures, catalog),
+            }),
             secrets: options.secrets ?? [],
             variables: Object.keys(settings.variables),
             origins: origins.list(),

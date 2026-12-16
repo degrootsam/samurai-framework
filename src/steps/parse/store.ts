@@ -1,5 +1,6 @@
 import ts from "typescript";
 import type { Pattern, Step, StoreSource, UrlTemplate } from "../model.js";
+import { readFixtureRef, type StepNames } from "./names.js";
 import { readLocator } from "./call.js";
 import { readRegex } from "./expectation.js";
 import { stringOf } from "./literals.js";
@@ -120,20 +121,22 @@ export function storedNames(statements: readonly ts.Statement[]): Set<string> {
 }
 
 /**
- * `` `text ${name} text` `` with only stored values and `env.NAME` in it, and at least one stored value or variable;
- * a template literal without any is a plain string
+ * `` `text ${name} text` `` with only stored values, `env.NAME` and fixture outputs (`order.id`) in it, and at least
+ * one of them; a template literal without any is a plain string
  */
 export function readUrlTemplate(
   node: ts.Expression | undefined,
-  variables: ReadonlySet<string>,
+  names: StepNames,
 ): UrlTemplate | undefined {
   if (!node || !ts.isTemplateExpression(node)) return undefined;
   const parts: UrlTemplate["parts"] = [];
   if (node.head.text) parts.push(node.head.text);
   for (const span of node.templateSpans) {
     const { expression } = span;
-    if (ts.isIdentifier(expression) && variables.has(expression.text))
+    const fixture = readFixtureRef(expression, names.fixtures);
+    if (ts.isIdentifier(expression) && names.variables.has(expression.text))
       parts.push({ variable: expression.text });
+    else if (fixture) parts.push(fixture);
     else if (
       ts.isPropertyAccessExpression(expression) &&
       ts.isIdentifier(expression.expression) &&

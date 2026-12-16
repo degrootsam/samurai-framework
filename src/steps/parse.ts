@@ -5,20 +5,21 @@ import { stringOf } from "./parse/literals.js";
 import { readBrowserStep } from "./parse/browsers.js";
 import { readStep } from "./parse/step.js";
 import { storedNames } from "./parse/store.js";
+import { stepNames, type StepNames } from "./parse/names.js";
 import { readTestOptions, type TestOptionsRead } from "./test-options.js";
 
 function parseStatement(
   source: string,
   statement: ts.Statement,
   sourceFile: ts.SourceFile,
-  variables: ReadonlySet<string>,
+  names: StepNames,
 ): ParsedStep {
   const start = statement.getStart(sourceFile);
   const end = statement.end;
   const comments = ts.getLeadingCommentRanges(source, statement.getFullStart());
   return {
-    step: readStep(statement, variables) ??
-      readBrowserStep(statement, source, variables) ?? {
+    step: readStep(statement, names) ??
+      readBrowserStep(statement, source, names) ?? {
         kind: "custom",
         code: source.slice(start, end),
       },
@@ -28,15 +29,35 @@ function parseStatement(
   };
 }
 
-/** The steps of a test body; a value may use a variable that any `store` step of the body declares */
+/**
+ * The steps of a test body; a value may use a variable that any `store` step of the body declares, or an output of a
+ * fixture the callback destructures
+ */
 function parseBody(
   source: string,
   body: ts.Block,
   sourceFile: ts.SourceFile,
+  callback: ts.ArrowFunction | ts.FunctionExpression,
 ): ParsedStep[] {
-  const variables = storedNames(body.statements);
+  const names = stepNames(
+    storedNames(body.statements),
+    destructuredNames(callback),
+  );
   return body.statements.map((statement) =>
-    parseStatement(source, statement, sourceFile, variables),
+    parseStatement(source, statement, sourceFile, names),
+  );
+}
+
+/** The fixtures the callback destructures under their own name (`{ order }`, not `{ order: o }`) */
+function destructuredNames(
+  callback: ts.ArrowFunction | ts.FunctionExpression,
+): string[] {
+  const pattern = callback.parameters[0]?.name;
+  if (!pattern || !ts.isObjectBindingPattern(pattern)) return [];
+  return pattern.elements.flatMap(({ propertyName, name, dotDotDotToken }) =>
+    !propertyName && !dotDotDotToken && ts.isIdentifier(name)
+      ? [name.text]
+      : [],
   );
 }
 
@@ -235,7 +256,12 @@ export function parseSpecFile(source: string): {
         tests.push({
           titlePath,
           name: titlePath.join(" > "),
-          steps: parseBody(source, body, sourceFile),
+          steps: parseBody(
+            source,
+            body,
+            sourceFile,
+            callback as ts.ArrowFunction | ts.FunctionExpression,
+          ),
           bodyStart: body.getStart(sourceFile) + 1,
           bodyEnd: body.end - 1,
           ...wholeRange(node),

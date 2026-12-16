@@ -1,10 +1,7 @@
 import type { FixtureField, FixtureOutput } from "../types/extend.js";
 import type { FixtureKind } from "./fixture-files.js";
-import {
-  BUILT_IN_FIXTURES,
-  type FixtureDef,
-  type FixtureLayers,
-} from "./fixture-defs.js";
+import { BUILT_IN_FIXTURES } from "../flows/core/built-in-fixtures.js";
+import type { FixtureDef, FixtureLayers } from "./fixture-defs.js";
 
 /** The fixtures each `test.extend()` result carries; the test function itself holds nothing a config could read */
 const layersByTest = new WeakMap<object, FixtureLayers>();
@@ -40,6 +37,8 @@ export interface FixtureCatalogEntry {
   };
   /** The declared keys of its value, without the secret ones */
   outputs?: FixtureOutput[];
+  /** The names of its secret outputs; their values are never told */
+  secretOutputs?: string[];
   /** Made in the app: its kind, and its file relative to the project folder; absent for a code fixture */
   made?: { kind: FixtureKind; file: string };
   /** The environments its file turns it off in (app-made fixtures; a code fixture's is in the config) */
@@ -103,6 +102,9 @@ export function fixtureCatalog(
     .map((def): FixtureCatalogEntry => {
       const option = defs.get(`${def.name}Options`);
       const outputs = def.outputs?.filter((output) => !output.secret);
+      const secretOutputs = (def.outputs ?? [])
+        .filter((output) => output.secret)
+        .map((output) => output.name);
       return {
         name: def.name,
         label: def.label ?? def.name,
@@ -120,6 +122,7 @@ export function fixtureCatalog(
           },
         }),
         ...(outputs && outputs.length > 0 && { outputs }),
+        ...(secretOutputs.length > 0 && { secretOutputs }),
       };
     });
 }

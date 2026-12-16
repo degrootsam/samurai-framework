@@ -64,13 +64,28 @@ export type TextValue =
   /** One of the test's declared `inputs`, `inputs.name` */
   | { kind: "input"; name: string }
   /** A variable an earlier step of the test stored, `const name = await …` */
-  | { kind: "variable"; name: string };
+  | { kind: "variable"; name: string }
+  /** An output of a fixture the test destructures, `order.id` */
+  | { kind: "fixture"; fixture: string; path: string };
+
+/**
+ * An output of a fixture the test destructures, `order.id`: the fixture's name and the dotted key in its value
+ * (`"id"`, `"address.city"`). Each key is a plain identifier
+ */
+export interface FixtureOutputRef {
+  fixture: string;
+  path: string;
+}
 
 /** What an assertion expects of text: a string or a regular expression */
 export type TextMatcher = string | { regex: { source: string; flags: string } };
 
-/** What a text check expects: a text, a regular expression, or a variable an earlier step of the test stored */
-export type ExpectedText = TextMatcher | { variable: string };
+/**
+ * What a text check expects: a text, a regular expression, a variable an earlier step of the test stored, or an
+ * output of a fixture the test destructures
+ */
+export type ExpectedText =
+  TextMatcher | { variable: string } | FixtureOutputRef;
 
 export type Expectation =
   | {
@@ -139,11 +154,11 @@ export interface Pattern {
 }
 
 /**
- * A URL with stored values or environment variables in it, `` `/orders/${orderId}?as=${env.customerEmail}` ``: its
- * text and the values, in order
+ * A URL with stored values, environment variables or fixture outputs in it,
+ * `` `/orders/${orderId}?as=${env.customerEmail}&id=${order.id}` ``: its text and the values, in order
  */
 export interface UrlTemplate {
-  parts: (string | { variable: string } | { env: string })[];
+  parts: (string | { variable: string } | { env: string } | FixtureOutputRef)[];
 }
 
 export type StoreSource =

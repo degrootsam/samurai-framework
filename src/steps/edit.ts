@@ -1,6 +1,6 @@
 import ts from "typescript";
-import { stepToSource } from "./emit.js";
-import { storedNameProblem, variablesUsed } from "./variables.js";
+import { IDENTIFIER, stepToSource } from "./emit.js";
+import { fixturesUsed, storedNameProblem, variablesUsed } from "./variables.js";
 import type { TestAnnotation } from "../types/test.js";
 import type {
   FixtureOptionValues,
@@ -16,6 +16,7 @@ import { OUTPUT_MATCHERS } from "./parse/expectation.js";
 import { declareList } from "./test-options.js";
 import { indentLines, indentOf, lineEnd, lineStart, splice } from "./text.js";
 import { BROWSER_NAMES } from "../flows/core/browsers.js";
+import { BUILT_IN_FIXTURES } from "../flows/core/built-in-fixtures.js";
 import { OLD_PACKAGE_NAME, PACKAGE_NAME } from "../package-name.js";
 
 const FRAMEWORK_NAMES = [PACKAGE_NAME, OLD_PACKAGE_NAME];
@@ -130,18 +131,22 @@ function fixturesOf(step: Step): string[] {
   if (step.kind === "custom") return [];
   const names = step.browsers?.length ? ["browserName"] : [];
   if (step.kind === "saveOutput") return [...names, "outputs"];
-  if (step.kind === "goto")
-    return typeof step.url !== "string" &&
-      step.url.parts.some((part) => typeof part !== "string" && "env" in part)
-      ? [...names, "env"]
-      : names;
   if (
-    step.kind !== "fill" ||
-    step.value.kind === "literal" ||
-    step.value.kind === "variable"
+    step.kind === "goto" &&
+    typeof step.url !== "string" &&
+    step.url.parts.some((part) => typeof part !== "string" && "env" in part)
   )
-    return names;
-  return [...names, VALUE_FIXTURES[step.value.kind]];
+    names.push("env");
+  if (
+    step.kind === "fill" &&
+    (step.value.kind === "env" ||
+      step.value.kind === "secret" ||
+      step.value.kind === "input")
+  )
+    names.push(VALUE_FIXTURES[step.value.kind]);
+  for (const { fixture } of fixturesUsed(step))
+    if (!names.includes(fixture)) names.push(fixture);
+  return names;
 }
 
 /** Refuses a browser the framework does not support, or one listed twice */
@@ -200,6 +205,39 @@ function checkVariables(parsed: ParsedTest, step: Step) {
       throw new Error(`applyEdit(): no step stores variable "${name}"`);
 }
 
+/**
+ * Refuses a fixture output the statement could not read back as one: on a built-in fixture or a stored variable, a
+ * key that isn't a plain name, or a test whose callback can't destructure the fixture
+ */
+function checkFixtureRefs(parsed: ParsedTest, step: Step) {
+  for (const { fixture, path } of fixturesUsed(step)) {
+    const ref = `${fixture}.${path}`;
+    if (
+      !IDENTIFIER.test(fixture) ||
+      !path.split(".").every((key) => IDENTIFIER.test(key))
+    )
+      throw new Error(
+        `applyEdit(): "${ref}" is not a fixture output a step can read`,
+      );
+    if (BUILT_IN_FIXTURES.has(fixture))
+      throw new Error(
+        `applyEdit(): "${fixture}" is a built-in fixture, not one with outputs`,
+      );
+    if (
+      parsed.steps.some(
+        ({ step: other }) => other.kind === "store" && other.name === fixture,
+      )
+    )
+      throw new Error(
+        `applyEdit(): "${fixture}" is the name of a stored variable`,
+      );
+    if (!parsed.fixtures)
+      throw new Error(
+        `applyEdit(): the test’s callback can’t take fixture "${fixture}"`,
+      );
+  }
+}
+
 /** Refuses an output the runtime can't save: from a negated check, or from a matcher that doesn't take one */
 function checkOutput(step: Step) {
   if (step.kind !== "expect" || step.output === undefined) return;
@@ -232,6 +270,7 @@ function withStep(
   checkInputs(parsed, step);
   checkOutput(step);
   checkVariables(parsed, step);
+  checkFixtureRefs(parsed, step);
   checkBrowsers(step);
   const next = withOutput(
     withFixtures(place(source, stepToSource(step)), parsed, step),
@@ -301,7 +340,8 @@ function withGeneratedFileImport(source: string): string {
 
 /**
  * Applies one edit and returns the new source. Only the touched statement changes, plus the test's parameters
- * when the step reads a fixture (`env`, `secrets`, `inputs`, `outputs`) they don't have yet, and its `outputs`
+ * when the step reads a fixture (`env`, `secrets`, `inputs`, `outputs`, or a custom one's output such as `order.id`)
+ * they don't have yet, and its `outputs`
  * when the step saves one not declared yet: everything else, formatting and comments included, stays byte for
  * byte. A step that reads an undeclared input is refused: `declare` it, with its default, first.
  */

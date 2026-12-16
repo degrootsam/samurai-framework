@@ -1,4 +1,4 @@
-import type { ExpectedText, Step } from "./model.js";
+import type { ExpectedText, FixtureOutputRef, Step } from "./model.js";
 
 export { keptByPattern, patternGroup } from "./pattern.js";
 
@@ -42,6 +42,22 @@ export function variablesUsed(step: Step): string[] {
   const expected = expectedOf(step);
   return typeof expected === "object" && "variable" in expected
     ? [expected.variable]
+    : [];
+}
+
+/** The fixture outputs a step reads (`order.id`): in its URL, its value or its expected text */
+export function fixturesUsed(step: Step): FixtureOutputRef[] {
+  if (step.kind === "goto")
+    return typeof step.url === "string"
+      ? []
+      : step.url.parts.flatMap((part) =>
+          typeof part !== "string" && "fixture" in part ? [part] : [],
+        );
+  if (step.kind === "fill")
+    return step.value.kind === "fixture" ? [step.value] : [];
+  const expected = expectedOf(step);
+  return typeof expected === "object" && "fixture" in expected
+    ? [expected]
     : [];
 }
 

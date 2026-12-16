@@ -62,6 +62,8 @@ interface ReplayInput {
   variables: Readonly<Record<string, string | number | boolean>>;
   /** The value of a secret in the run's environment; read locally, never shown */
   secret(name: string): string | undefined;
+  /** The values of the custom fixtures set up for the test, by name: steps read their outputs (`order.id`) */
+  fixtures?: Readonly<Record<string, unknown>>;
   emit(event: AgentEvent): void;
 }
 
@@ -83,6 +85,12 @@ interface VerifyInput extends Omit<ReplayInput, "emit"> {
 /** What setting up the test on the page gives */
 export interface PageSetup {
   teardown(): Promise<Error | undefined>;
+  /** The custom fixtures set up, in order; absent when the test itself brought the page here */
+  names?: string[];
+  /** Their non-secret declared outputs, by fixture name */
+  outputs?: Record<string, Record<string, string | number | boolean>>;
+  /** Their values, by name */
+  values?: Record<string, unknown>;
   /** Set when the test itself brought the page to where the run continues: brings it to where the sink is now, again */
   again?: () => Promise<void>;
 }

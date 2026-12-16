@@ -11,6 +11,7 @@ import {
 import { readFiles } from "./file-entry.js";
 import { integerOf, readObject, readProps, stringOf } from "./literals.js";
 import { readStore, readUrlTemplate } from "./store.js";
+import { NO_NAMES, type StepNames } from "./names.js";
 
 /**
  * The name in a trailing `{ output: "name" }`: undefined without one, null when the argument is there but
@@ -48,7 +49,7 @@ function readLocatorExpect(
   negated: boolean,
   matcher: string,
   args: readonly ts.Expression[],
-  variables: ReadonlySet<string>,
+  names: StepNames,
 ): Step | undefined {
   const locator = readLocator(subject);
   if (!locator) return undefined;
@@ -62,7 +63,7 @@ function readLocatorExpect(
   const expectation = readExpectation(
     matcher,
     takesOutput ? args.slice(0, -1) : args,
-    variables,
+    names,
   );
   return expectation
     ? {
@@ -95,12 +96,13 @@ function readSelectChoice(node: ts.Expression): SelectChoice | undefined {
 }
 
 /**
- * The step a statement stands for, or undefined when it is outside the recorder's set. `variables` are the names
- * the test's `store` steps declare: a value or an expected text may be one of them
+ * The step a statement stands for, or undefined when it is outside the recorder's set. `names` are the variables
+ * the test's `store` steps declare and the fixtures its callback destructures: a value, a URL or an expected text
+ * may read them
  */
 export function readStep(
   statement: ts.Statement,
-  variables: ReadonlySet<string> = new Set(),
+  names: StepNames = NO_NAMES,
 ): Step | undefined {
   const store = readStore(statement);
   if (store) return store;
@@ -121,7 +123,7 @@ export function readStep(
   if (ts.isIdentifier(target) && target.text === "page") {
     if (name.text === "goto" && args.length === 1) {
       const url = stringOf(args[0]);
-      const template = url ?? readUrlTemplate(args[0], variables);
+      const template = url ?? readUrlTemplate(args[0], names);
       return template === undefined
         ? undefined
         : { kind: "goto", url: template };
@@ -167,12 +169,12 @@ export function readStep(
   ) {
     const arg = subject.arguments[0]!;
     if (ts.isIdentifier(arg) && arg.text === "page") {
-      const expectation = readPageExpectation(name.text, args, variables);
+      const expectation = readPageExpectation(name.text, args, names);
       return expectation
         ? { kind: "expectPage", not: negated, expectation }
         : undefined;
     }
-    return readLocatorExpect(arg, negated, name.text, args, variables);
+    return readLocatorExpect(arg, negated, name.text, args, names);
   }
 
   if (ts.isIdentifier(target) && target.text === "outputs")
@@ -195,7 +197,7 @@ export function readStep(
     return key === undefined ? undefined : { kind: "press", locator, key };
   }
   if (name.text === "fill" && (args.length === 1 || args.length === 2)) {
-    const value = readValue(args[0], variables);
+    const value = readValue(args[0], names);
     const output = outputOf(args[1]);
     return value && output !== null
       ? {

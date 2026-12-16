@@ -4,6 +4,7 @@ import { readBrowserStep } from "./parse/browsers.js";
 import { stringOf } from "./parse/literals.js";
 import { readStep } from "./parse/step.js";
 import { storedNames } from "./parse/store.js";
+import { stepNames } from "./parse/names.js";
 import { parseSpec } from "./parse.js";
 
 /** One step of a test as the run detail numbers it: through `test.step` groups, from 1 */
@@ -126,6 +127,8 @@ export function planSteps(source: string, name: string): StepPlan | undefined {
     steps.push(planned);
     return planned;
   };
+  // The fixtures the callback destructures; a stored variable of the same name hides one
+  const destructured = test.fixtures?.names ?? [];
   const inGroup = (
     statements: readonly ts.Statement[],
     variables: ReadonlySet<string>,
@@ -134,9 +137,10 @@ export function planSteps(source: string, name: string): StepPlan | undefined {
       const start = statement.getStart(sourceFile);
       const group = groupOf(statement);
       if (group) return planGroup(group, start, statement.end, variables);
+      const names = stepNames(variables, destructured);
       return add(
-        readStep(statement, variables) ??
-          readBrowserStep(statement, source, variables) ?? {
+        readStep(statement, names) ??
+          readBrowserStep(statement, source, names) ?? {
             kind: "custom",
             code: source.slice(start, statement.end),
           },

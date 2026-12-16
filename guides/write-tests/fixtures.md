@@ -118,7 +118,25 @@ import { test as shop } from "./fixtures/shop";
 export default defineConfig({ fixtures: [shop] });
 ```
 
-`listFixtures({ projectDir })` (from `@revektory/samurai-framework/runner`) returns, for each fixture, its `name`, `label`, `icon`, `description`, `scope`, `auto`, the fixtures it destructures (`dependencies`), its option fixture (below) and its non-secret `outputs`. The run is refused before any test starts when two listed tests define a fixture of the same name (the message names both places), when a name does not match `/^[a-z][A-Za-z0-9]*$/`, or when the list holds something that is not an extended `test`. A fixture named like a built-in one (`page`, `baseURL`, ...) is listed with `overridesBuiltIn: true`.
+`listFixtures({ projectDir })` (from `@revektory/samurai-framework/runner`) returns, for each fixture, its `name`, `label`, `icon`, `description`, `scope`, `auto`, the fixtures it destructures (`dependencies`), its option fixture (below), its non-secret `outputs` and the names of its secret ones (`secretOutputs`, never their values). The run is refused before any test starts when two listed tests define a fixture of the same name (the message names both places), when a name does not match `/^[a-z][A-Za-z0-9]*$/`, or when the list holds something that is not an extended `test`. A fixture named like a built-in one (`page`, `baseURL`, ...) is listed with `overridesBuiltIn: true`.
+
+### Use a fixture's outputs in steps
+
+Destructure the fixture in the test and read its outputs where a step takes a value: a URL, a text to type, a text to check.
+
+```ts
+test(
+  "opens the order",
+  { use: { fixtures: { order: true } } },
+  async ({ page, order }) => {
+    await page.goto(`/orders/${order.id}`);
+    await page.getByLabel("Order").fill(order.id);
+    await expect(page.getByRole("heading")).toHaveText(order.id);
+  },
+);
+```
+
+The step editor reads `order.id` (also `order.address.city`) as a reference to the output, as it reads `env.NAME` and stored values, and keeps it when it writes the step; a step that reads an output adds the fixture to the test's parameters when it is missing. Only a fixture destructured under its own name counts (`{ order }`, not `{ order: o }`), never a built-in one (`page`, `request`, ...). The recorder writes a value you type, a URL you go to or a text you check as the output when it equals an output's value (see [Recording](/framework/reference/embedding/#recording)). A secret output can be read the same way (`order.token`); the recorder never writes one, since it never sees its value.
 
 ### Option fixtures
 

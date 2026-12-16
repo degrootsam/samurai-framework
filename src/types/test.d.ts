@@ -4,7 +4,7 @@ import type { BrowserContext } from "../browser/browser-context.js";
 import type Locator from "../locator/locator.js";
 import type { APIRequestContext } from "../request/api-request-context.js";
 import type { SupportedBrowser } from "./browser.js";
-import type { UseOptions } from "./use.js";
+import type { FixtureUse, UseOptions } from "./use.js";
 import type { Step } from "../steps/model.js";
 
 /** What a test function receives */
@@ -218,8 +218,9 @@ export interface TestOptions extends TestDetails {
    * the file keep theirs. Checked like `test.use()`
    * @example
    *  test("shows the nearest shop", { use: { permissions: ["geolocation"], geolocation: { latitude: 52.37, longitude: 4.9 } } }, async ({ page }) => {});
+   *  test("pays an order", { use: { fixtures: { order: true }, orderOptions: { items: 2 } } }, async ({ page }) => {});
    */
-  use?: UseOptions;
+  use?: UseOptions & FixtureUse;
 }
 
 /** Runs before or after each test of a suite, in the test's browser, with the test's fixtures */
@@ -278,7 +279,7 @@ export interface RegisteredTestCase extends TestCaseBase {
   /** The annotations the test declared; every run of the test starts with them */
   annotations?: TestAnnotation[];
   /** The test's own `use` options (`test(title, { use }, fn)`), applied after its `test.use()` layers */
-  use?: UseOptions;
+  use?: UseOptions & FixtureUse;
   /** Registered with `test.fail("title", fn)`: expected to fail; `description` is the `{ reason }` given */
   expectedFail?: { description?: string };
   /** The custom fixtures of the `test` it was written with (`test.extend()`); absent for the plain `test` */

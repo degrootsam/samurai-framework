@@ -50,11 +50,14 @@ describe("fixtureCatalog", () => {
     assert.deepEqual(order.options?.defaults, { items: 1, paid: true });
     assert.equal(order.options?.name, "orderOptions");
     assert.equal(order.options?.fields[0]?.path, "items");
-    // a secret output is never listed
+    // a secret output is never listed with the others; only its name is, apart
     assert.deepEqual(order.outputs, [{ name: "id", label: "Order id" }]);
+    assert.deepEqual(order.secretOutputs, ["token"]);
+    assert.ok(!JSON.stringify(order).includes('"t"'));
     const customer = catalog.find((entry) => entry.name === "customer")!;
     assert.equal(customer.label, "customer");
     assert.equal(customer.options, undefined);
+    assert.equal(customer.secretOutputs, undefined);
   });
 
   test("a test extended from another lists the shared fixtures once", () => {

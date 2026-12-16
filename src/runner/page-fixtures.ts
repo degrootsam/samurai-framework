@@ -6,7 +6,7 @@ import type { Browser } from "../browser/browser.js";
 import type Page from "../browser/page.js";
 import logger from "../logger/index.js";
 import type { SupportedBrowser } from "../types/browser.js";
-import { BUILT_IN_FIXTURES } from "./fixture-defs.js";
+import { BUILT_IN_FIXTURES } from "../flows/core/built-in-fixtures.js";
 import { buildTestFixtures } from "./fixtures.js";
 import { effectiveFixtureUse } from "./fixture-use.js";
 import { FixtureScope, type ScopeRun } from "./fixture-scope.js";
@@ -42,6 +42,10 @@ export interface PageFixturesInput {
 export interface PageFixtures {
   /** The custom fixtures that were set up, in the order they were */
   names: string[];
+  /** The non-secret declared outputs of each fixture that has some, by name, in the order they were set up */
+  outputs: Record<string, Record<string, string | number | boolean>>;
+  /** The value of each custom fixture set up, by name: what a step that reads an output (`order.id`) gets */
+  values: Record<string, unknown>;
   /** Returns the first error of a cleanup that failed; never throws */
   teardown(): Promise<Error | undefined>;
 }
@@ -123,8 +127,16 @@ export async function setUpPageFixtures(
       ? new Error(`${error.message}, so its fixtures cannot be set up`)
       : error;
   }
+  const report = scope.report();
+  const fixtures = scope.fixtures as unknown as Record<string, unknown>;
   return {
-    names: scope.report().map((entry) => entry.name),
+    names: report.map((entry) => entry.name),
+    outputs: Object.fromEntries(
+      report.flatMap(({ name, outputs }) => (outputs ? [[name, outputs]] : [])),
+    ),
+    values: Object.fromEntries(
+      report.map(({ name }) => [name, fixtures[name]]),
+    ),
     teardown,
   };
 }

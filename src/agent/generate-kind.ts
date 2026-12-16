@@ -158,7 +158,10 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
       );
     }
   },
-  replay: async (steps, { page, browserName, variables, secret, emit }) => {
+  replay: async (
+    steps,
+    { page, browserName, variables, secret, fixtures, emit },
+  ) => {
     if (!steps.continuing) return [];
     const inputs = Object.fromEntries(
       steps.inputs.map(({ name, default: value }) => [name, value]),
@@ -171,6 +174,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
         variables,
         secret,
         inputs,
+        ...(fixtures && { fixtures }),
         onStep: (n, total, text) => emit({ type: "replay", n, total, text }),
       }).catch((error: unknown) => {
         if (!startReplayFix(steps, error, replayed.length, emit))
@@ -270,6 +274,7 @@ export const generateKind: RunKind<AgentOptions, StepRecorder> = {
           inputs: Object.fromEntries(
             steps.inputs.map(({ name, default: value }) => [name, value]),
           ),
+          ...(input.fixtures && { fixtures: input.fixtures }),
           ...(onStep && { onStep }),
         });
       },

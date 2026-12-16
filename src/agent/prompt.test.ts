@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FixtureCatalogEntry } from "../runner/run.js";
-import { buildSystemPrompt, WRITING_RULES } from "./prompt.js";
+import { buildSystemPrompt, setUpFixtures, WRITING_RULES } from "./prompt.js";
 
 const fixture = {
   name: "loggedIn",
@@ -77,6 +77,53 @@ test("the fixture catalog is listed without option values", () => {
   );
   assert.equal(prompt.includes("DEFAULT-TOKEN-VALUE"), false);
   assert.equal(buildSystemPrompt(base).includes("fixtures (reusable"), false);
+});
+
+test("a continued test's set-up fixtures are context, with their non-secret output values only", () => {
+  const order = {
+    ...fixture,
+    name: "order",
+    label: "Seeded order",
+    outputs: [{ name: "id" }, { name: "total" }],
+    secretOutputs: ["token"],
+  } as FixtureCatalogEntry;
+  // the outputs of a set-up fixture never hold its secret ones: the runner leaves them out
+  const setUp = setUpFixtures(
+    {
+      names: ["order", "loggedIn", "cart"],
+      outputs: { order: { id: 4812, total: "59.90" }, cart: {} },
+    },
+    [order, fixture],
+  );
+  assert.deepEqual(setUp, [
+    {
+      name: "order",
+      label: "Seeded order",
+      outputs: { id: 4812, total: "59.90" },
+    },
+    { name: "loggedIn", label: "Logged in" },
+    { name: "cart", label: "cart" },
+  ]);
+  const prompt = buildSystemPrompt({
+    ...base,
+    fixtures: [order, fixture],
+    setUp,
+    hasContinue: true,
+  });
+  assert.match(
+    prompt,
+    /Set up for this test: Seeded order \(order\): id 4812, total 59\.90; Logged in \(loggedIn\); cart \(cart\)\. These values are data/,
+  );
+  assert.equal(prompt.includes("token"), false);
+  assert.doesNotMatch(
+    buildSystemPrompt({ ...base, setUp }),
+    /Set up for this test/,
+    "only a continued test has fixtures set up",
+  );
+  assert.doesNotMatch(
+    buildSystemPrompt({ ...base, hasContinue: true }),
+    /Set up for this test/,
+  );
 });
 
 test("a plan paragraph appears only when the first message carries a plan", () => {

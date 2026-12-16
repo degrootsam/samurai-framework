@@ -5,8 +5,8 @@ import type {
   TestFixtures,
 } from "../types/test.js";
 import { requestedBy } from "./fixture-args.js";
+import { BUILT_IN_FIXTURES } from "../flows/core/built-in-fixtures.js";
 import {
-  BUILT_IN_FIXTURES,
   dependencyOf,
   type FixtureDef,
   type FixtureLayers,
