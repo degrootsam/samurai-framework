@@ -21,6 +21,17 @@ export const notInBrowser = (
     ? { status: "skipped", note: `not run in ${run.browser}` }
     : undefined;
 
+/** A node marked not started fails at once with its message: it runs no test and takes no time */
+export const notStarted = (
+  node: FlowNodeModel,
+  run: HandlerRun,
+): Outcome | undefined => {
+  const message = run.notStarted?.[node.id];
+  return message === undefined
+    ? undefined
+    : { status: "failed", error: message, durationMs: 0 };
+};
+
 /**
  * Runs `list` for the node with `inputs` and turns the result into an outcome: the inputs it sent (when any) and,
  * for a Test node that passed, the outputs its test saved (a retried test's last attempt)

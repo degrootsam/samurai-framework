@@ -24,6 +24,14 @@ export interface RunFlowInProjectOptions extends ProjectOptions {
   environment?: string;
   signal?: AbortSignal;
   onEvent?: (event: FlowEvent) => void;
+  /**
+   * Tests that must not start, by test id (the `ref.testId` of a Test node, `<file relative to srcDir>::<full name>`),
+   * each with a message. A Test node of such a test, and a Group node whose group has one (the message of its first
+   * one), runs no test: it fails at once with the message as its `error` and a `durationMs` of 0, and the flow goes
+   * on or stops by the node's `onFailure`, as for any failed node. A node skipped in a browser stays skipped there.
+   * An id that no node runs is ignored
+   */
+  notStarted?: Record<string, string>;
   /** `"fail"` (default): a flow with a node that can't run is refused. `"skip"`: those nodes are skipped. */
   unsupported?: "fail" | "skip";
   port?: number;

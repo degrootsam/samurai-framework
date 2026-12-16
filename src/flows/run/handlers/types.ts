@@ -25,6 +25,8 @@ export interface HandlerRun {
   /** The browsers each node runs in; a node not listed runs in every one */
   nodeBrowsers?: Record<string, SupportedBrowser[]>;
   signal: AbortSignal;
+  /** The Test and Group nodes that fail without starting, by node id, with their error (see `RunFlowOptions.notStarted`) */
+  notStarted?: Record<string, string>;
   /** Runs a node's tests in `browser`, with values for their inputs */
   runTests: (
     nodeId: string,
@@ -39,8 +41,9 @@ export interface HandlerRun {
   log: (nodeId: string, level: "info" | "warn" | "error", text: string) => void;
 }
 
-/** What a handler decides; the walker adds timing */
-export type Outcome = Omit<NodeResult, "durationMs"> | "cancelled";
+/** What a handler decides; the walker adds timing, unless the handler gives `durationMs` (0 for a node that never started) */
+export type Outcome =
+  (Omit<NodeResult, "durationMs"> & { durationMs?: number }) | "cancelled";
 
 /** Runs one kind of node. A `branches` node names the branch it takes in `branch` */
 export type Handler = (

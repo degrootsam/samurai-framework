@@ -71,6 +71,8 @@ export const CAPABILITIES = {
    * results list `skippedSteps`, and the agent's `act` and `expect` take `browsers`.
    */
   stepBrowsers: true,
+  /** `runFlowInProject`'s `notStarted`: Test and Group nodes of the listed tests fail with a message without starting. */
+  flowNotStarted: true,
 } as const;
 
 /** The shape of {@link CAPABILITIES}. */

@@ -41,6 +41,12 @@ export interface RunFlowOptions {
    * is sent
    */
   facts?: FlowFacts;
+  /**
+   * Test and Group nodes that must not start, by node id, each with its message: such a node runs no test and
+   * fails at once with the message as its `error` and a `durationMs` of 0, so `onFailure` applies as for any failed
+   * node. A node skipped in this browser stays skipped. Ids of no such node are ignored
+   */
+  notStarted?: Record<string, string>;
   /** @default "manual" */
   trigger?: "manual";
   /** @default now */
@@ -107,6 +113,7 @@ export async function runFlow(options: RunFlowOptions): Promise<FlowSummary> {
     outputsById,
     ...(options.facts && { facts: options.facts }),
     nodeTests: options.nodeTests,
+    ...(options.notStarted && { notStarted: options.notStarted }),
     browser,
     ...(options.nodeBrowsers && { nodeBrowsers: options.nodeBrowsers }),
     signal,

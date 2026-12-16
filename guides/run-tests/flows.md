@@ -218,6 +218,22 @@ Every run writes `result/flows/<id>.json`, also when the flow failed or was canc
 
 `status` is `passed`, `failed` or `cancelled`, over all browsers: `cancelled` when the run was stopped, else `failed` when any browser's run failed. `runs` has one entry per browser run, in the order they ran (a run that never started because the flow was stopped is left out). Each `summary` has its own `status`, `nodes` with a result for every node (`passed`, `failed`, `skipped`, `not-run`, with `error`, `note`, `branch`, `wrote`, `inputs`, `outputs`), `vars`, and `error` when the graph could not be walked at all. `tests` holds the runner's result for every test the Test and Group nodes ran in every run (error, page logs), tagged with the node: one entry per test and browser, each with its `browser`. Secrets are masked as in [`report.json`](/framework/run-tests/reports/). Before 0.21.0 `nodes`, `vars` and `error` were at the top level.
 
+### Tests that must not start
+
+An app that runs a flow can keep some of its tests from starting, for example when a value a test needs could not be found. `runFlowInProject` takes `notStarted`, an object from test id (`<file relative to srcDir>::<full name>`, as in a Test node's `ref.testId`) to a message:
+
+```ts
+await runFlowInProject({
+  projectDir,
+  flowId: "checkout",
+  notStarted: {
+    "login.spec.ts::signs in": "Didn't start: the password is missing.",
+  },
+});
+```
+
+A Test node of such a test, and a Group node whose group has one, runs no test and starts no browser. It fails at once, with the message as its `error` and a `durationMs` of 0, and the flow then goes on or stops by the node's `onFailure`, as after any failed node. The node's events (`node-start`, `node-end`), its result in each browser's summary and the report all show it that way; the report's `tests` has nothing for it. A Group node takes the message of its first such test. A node that doesn't run in a browser is still skipped there with `not run in <browser>`. A test id that no node runs is ignored.
+
 ## From code
 
 `runFlowInProject` and `checkFlowInProject` from `@revektory/samurai-framework/flows/run` do what the command does; see [Embedding in your own app](/framework/reference/embedding/).

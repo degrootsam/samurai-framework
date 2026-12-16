@@ -13,7 +13,7 @@ import {
   type OutputsById,
 } from "./branch-context.js";
 import type { NodeResult } from "./events.js";
-import type { Handler, HandlerRun } from "./handlers/index.js";
+import type { Handler, HandlerRun, Outcome } from "./handlers/index.js";
 import { definitionOf, dynamicBranches, shapeError } from "./prepare-flow.js";
 
 /** A node's event as the walker sends it; `runFlow` adds the run's browser */
@@ -140,14 +140,17 @@ export class FlowWalker {
     onEvent({ type: "node-start", nodeId: node.id });
     const began = Date.now();
     const handler = handlers[node.kind];
-    const outcome = handler
+    const outcome: Outcome = handler
       ? await handler(node, handlerRun)
-      : ({ status: "skipped", note: "Not supported yet" } as const);
+      : { status: "skipped", note: "Not supported yet" };
     if (outcome === "cancelled" || signal.aborted) {
       this.stopped = "cancelled";
       return undefined;
     }
-    const result: NodeResult = { ...outcome, durationMs: Date.now() - began };
+    const result: NodeResult = {
+      ...outcome,
+      durationMs: outcome.durationMs ?? Date.now() - began,
+    };
     this.record(node, result);
     // A node with a dynamic list of branches ends after them: walk() reports it then
     if (dynamicBranches(def)) return result;

@@ -30,6 +30,7 @@ import type { FlowRunResult, NodeTest } from "./events.js";
 import { readFlow } from "./files.js";
 import { flowFacts } from "./project-facts.js";
 import { nodeRunner } from "./node-runner.js";
+import { notStartedNodes } from "./not-started.js";
 import { flowBrowsers, runPerBrowser } from "./per-browser.js";
 import {
   FlowCheckError,
@@ -320,11 +321,13 @@ async function walkFlowInProject(
           },
         })
       : undefined;
+  const notStarted = notStartedNodes(flow, groups, options.notStarted);
   const walk = (browser: SupportedBrowser) =>
     runFlow({
       flow,
       browser,
       nodeTests,
+      notStarted,
       nodeBrowsers,
       environment,
       facts,

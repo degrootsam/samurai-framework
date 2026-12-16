@@ -31,6 +31,7 @@ describe("capabilities", () => {
       recorderActionSteps: true,
       aiAgent: true,
       stepBrowsers: true,
+      flowNotStarted: true,
     });
   });
 
