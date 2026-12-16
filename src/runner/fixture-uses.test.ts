@@ -93,7 +93,7 @@ describe("cart", () => {
       "coupon",
       "down",
     ]);
-    const file = path.join(dir, "tests", "checkout/pay.spec.ts");
+    const file = "checkout/pay.spec.ts";
     assert.deepEqual(uses.order, {
       tests: [
         { id: "checkout/pay.spec.ts::attaches", file, name: "attaches" },

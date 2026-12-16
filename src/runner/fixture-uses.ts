@@ -13,6 +13,7 @@ import { projectFixtureCatalog } from "./project-fixtures.js";
 /** What uses one fixture */
 export interface FixtureUses {
   /** The tests that get it: their own `use.fixtures` attaches it, their function destructures it or a group attaches it */
+  /** `file` is relative to `srcDir`, with `/` separators, as `FoundTest.relativeFile` */
   tests: { id: string; file: string; name: string }[];
   /** The groups whose `use.fixtures` attaches it */
   groups: string[];
@@ -116,9 +117,9 @@ async function fixtureUsesOf(
     const groupTests = (group: string) =>
       groups.find((one) => one.name === group)?.testIds ?? [];
     uses[name] = {
-      tests: using.map(({ id, file, name: title }) => ({
+      tests: using.map(({ id, relativeFile, name: title }) => ({
         id,
-        file,
+        file: relativeFile,
         name: title,
       })),
       groups: attaching.map((group) => group.name),
