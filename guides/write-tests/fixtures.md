@@ -207,7 +207,7 @@ The app makes fixtures without code, one JSON file each in the project's fixture
 }
 ```
 
-- `kind` says what the fixture does. This version runs `network`; `auth` (a logged-in session) and `api-seed` (data made through the API and removed afterwards) are planned, and a file with one of those stops the run with a message that says so.
+- `kind` says what the fixture does. This version runs `network` and `auth`; `api-seed` (data made through the API and removed afterwards) is planned, and a file with it stops the run with a message that says so.
 - `name` matches `/^[a-z][A-Za-z0-9]*$/`, and the file is named after it. `label`, `icon` and `description` are for the catalog, as for a [code fixture](#describing-a-fixture-for-the-catalog).
 - `options` are the kind's settings. `environments` changes them per environment, key by key: above, `dev` mocks nothing.
 - `off` lists the environments the fixture is turned off in, as an environment's `use.fixtures: { name: false }` does: a test that needs it is skipped there.
@@ -223,6 +223,35 @@ A broken file stops the run before any test, with a message that starts with the
 | `delay`   | Holds the request for `delayMs` milliseconds (default 1000), then sends it on                                             |
 
 Replaying a recorded HAR file is not supported yet.
+
+**`auth`** starts the test logged in. It runs a login test of your project once, keeps the session it leaves (cookies and local storage) and gives that to every test that uses the fixture, until the session is too old or stops working.
+
+```json
+{
+  "kind": "auth",
+  "name": "customer",
+  "label": "Logged-in customer",
+  "options": {
+    "test": { "file": "auth/login.spec.ts", "title": "Log in" },
+    "check": { "url": "/account" },
+    "maxAgeMinutes": 60
+  },
+  "environments": {
+    "staging": {
+      "username": { "variable": "customerEmail" },
+      "password": { "secret": "CUSTOMER_PW" }
+    }
+  }
+}
+```
+
+- `test` names the login test: its spec file, relative to the test folder, and its title. It runs in a browser context of its own, with the built-in fixtures (`page`, `env`, `secrets`, `inputs`, …) and without its hooks, and it must be written with the plain `test`. Its `inputs.username` and `inputs.password` are the fixture's `username` and `password`, so declare them: `test("Log in", { inputs: { username: "", password: "" } }, async ({ page, inputs }) => { … })`.
+- `username` and `password` point at an environment variable (`{ "variable": NAME }`) or a [secret](/framework/write-tests/environments/#secrets) (`{ "secret": NAME }`), usually per environment. They are read when the fixture sets up; a secret's value is never written to the file or the session.
+- `check` says how to tell that a session works: `{ "url": "/account" }` must open without being sent elsewhere, or `{ "locator": "#logout" }` must show on the base URL. Without a check, a saved session young enough is used as it is.
+- `reuseSession` (default `true`) keeps the session in `.samurai/sessions/<environment>/<name>.json`, which only its owner can read; the folder ignores itself in git. `maxAgeMinutes` (default 60) is how old a saved session may be. An old session, or one that fails the check, logs in again and is saved anew. With `reuseSession: false` every test logs in.
+- Before the test starts, the session goes into its browser context the way [`use.storageState`](/framework/write-tests/pages/#settings-use-and-pageuse) does. The test gets `{ username }`: `async ({ page, customer }) => customer.username`.
+- A login that does not pass the check fails the test: `fixture "customer" setup failed: fixture "customer": the login test "Log in" ran, but the check failed: /account sent the browser to /login`.
+- `method: "api"` (logging in with a request instead of a test) is not supported yet.
 
 ### Worker scope
 
