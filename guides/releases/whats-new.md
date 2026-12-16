@@ -9,6 +9,8 @@ What each release added. A release that changes something you have to act on is 
 
 - **Fixtures made in the app:** `fixtures/<name>.fixture.json` files join the fixtures of `config.fixtures`, with values and an on/off switch per environment. The first kind is `network` (mock, block or slow down requests). See [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app).
 - **Tests that must not start:** `runFlowInProject` takes `notStarted`, tests by id with a message; their nodes fail with that message without starting, and the flow stops there as after any failed node. See [Tests that must not start](/framework/run-tests/flows/#tests-that-must-not-start).
+
+- **Save a session:** `context.storageState()` gives a context's cookies and local storage in the shape `use.storageState` takes. See [Pages](/framework/write-tests/pages/).
 - **Fixtures reach every test:** a fixture of the project that a group, an environment or the config attaches is set up for tests written with the plain `test` too, and they can destructure it by name.
 
 ## 0.24

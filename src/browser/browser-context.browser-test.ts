@@ -8,6 +8,7 @@ import { Browser } from "./browser.js";
 import type { BrowserContext } from "./browser-context.js";
 import type Page from "./page.js";
 import { testBrowser } from "../testing/test-browser.js";
+import { cookiesOf } from "./storage-state.js";
 
 let browser: Browser;
 let server: Server;
@@ -302,5 +303,51 @@ test(
     const forgotten = await context();
     await forgotten.newPage();
     assert.ok(browser.contexts().includes(forgotten));
+  },
+);
+
+test(
+  "storageState gives the context's cookies and the local storage of the origins its pages are on",
+  OPTIONS,
+  async () => {
+    const shopper = await context();
+    const page = await shopper.newPage();
+    await page.navigateTo(`${base}/account`);
+    await evaluate(
+      page,
+      `() => { document.cookie = "sid=abc123; path=/"; localStorage.setItem("token", "t-1"); }`,
+    );
+    const state = await shopper.storageState();
+    assert.deepEqual(
+      state.cookies?.map(({ name, value, domain, path, expires }) => ({
+        name,
+        value,
+        domain,
+        path,
+        expires,
+      })),
+      [
+        {
+          name: "sid",
+          value: "abc123",
+          domain: "127.0.0.1",
+          path: "/",
+          expires: -1,
+        },
+      ],
+    );
+    assert.deepEqual(state.origins, [
+      { origin: base, localStorage: [{ name: "token", value: "t-1" }] },
+    ]);
+
+    // What it gives is what use.storageState takes: another context starts with the same cookies
+    const again = await context();
+    await again.addCookies(cookiesOf(state));
+    assert.deepEqual(
+      (await again.cookies()).map(({ name, value }) => [name, value]),
+      [["sid", "abc123"]],
+    );
+    await shopper.close();
+    await again.close();
   },
 );

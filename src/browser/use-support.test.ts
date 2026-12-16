@@ -89,6 +89,33 @@ describe("storage state", () => {
     assert.equal(loadStorageState(state, dir), state);
   });
 
+  it("leaves SameSite to the browser for a None cookie that is not Secure, which a browser would drop", () => {
+    assert.deepEqual(
+      cookiesOf({
+        cookies: [
+          {
+            name: "sid",
+            value: "1",
+            domain: "h",
+            sameSite: "None",
+            secure: false,
+          },
+          {
+            name: "x",
+            value: "2",
+            domain: "h",
+            sameSite: "None",
+            secure: true,
+          },
+        ],
+      }),
+      [
+        { name: "sid", value: "1", domain: "h", secure: false },
+        { name: "x", value: "2", domain: "h", secure: true, sameSite: "none" },
+      ],
+    );
+  });
+
   it("turns Playwright cookies into context cookies", () => {
     assert.deepEqual(
       cookiesOf({

@@ -280,10 +280,13 @@ await context.addCookies([
 ]);
 const cookies = await context.cookies({ name: "session" });
 await context.clearCookies();
+const session = await context.storageState(); // cookies and local storage, for use.storageState
 await context.use({ timezone: "Asia/Tokyo" }); // every page, including later ones
 await context.setPermission("geolocation", "granted", "https://example.com");
 context.pages();
 await context.close(); // the default context can't be closed
 ```
+
+`context.storageState()` gives the context's cookies and the local storage of the origins its open pages are on, in the shape `use.storageState` takes: save it to a file after logging in, and start later tests from it.
 
 `browser.contexts()` lists the default context and the open ones. `page.context()` gives a page's context.

@@ -13,8 +13,9 @@ import {
   type RequestContextOptions,
 } from "../request/api-request-context.js";
 import { ContextCookieStore } from "./context-cookie-store.js";
+import { storageStateOf } from "./storage-state.js";
 import { applyUse } from "./use-commands.js";
-import type { RuntimeUseOptions } from "../types/use.js";
+import type { RuntimeUseOptions, StorageState } from "../types/use.js";
 import type Page from "./page.js";
 
 /** A cookie as `context.cookies()` returns it */
@@ -148,6 +149,18 @@ export class BrowserContext {
       partition: this.partition(),
     });
     return cookies.map(toCookie);
+  }
+
+  /**
+   * The context's session, to save and give back later through `use.storageState`: its cookies, and the local
+   * storage of the origins its open pages are on
+   * @example
+   *  const state = await context.storageState();
+   *  await writeFile("session.json", JSON.stringify(state));
+   */
+  public async storageState(): Promise<StorageState> {
+    this.assertOpen();
+    return storageStateOf(this);
   }
 
   /** Deletes all cookies of this context, or those matching `filter` */
