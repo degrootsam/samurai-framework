@@ -315,6 +315,25 @@ describe("startWebServers", () => {
     });
   });
 
+  it("never reuses a server with SAMURAI_WEB_SERVER_REUSE=off, whatever reuseExistingServer says", async () => {
+    const existing = http.createServer((_req, res) => res.end("ok"));
+    await new Promise<void>((resolve) => existing.listen(0, resolve));
+    const port = (existing.address() as { port: number }).port;
+    try {
+      await assert.rejects(
+        startWebServers(
+          [{ command: "exit 1", port, reuseExistingServer: true }],
+          { projectDir: dir, env: { SAMURAI_WEB_SERVER_REUSE: "off" } },
+        ),
+        new RegExp(
+          `^Error: webServer\\(\\): localhost:${port} is already in use by a program this run didn't start; on a runner the run starts its own server$`,
+        ),
+      );
+    } finally {
+      await new Promise((resolve) => existing.close(resolve));
+    }
+  });
+
   it("starts nothing when SAMURAI_WEB_SERVER_OFF says why", async () => {
     const port = await freePort();
     const marker = path.join(dir, `off-${port}`);

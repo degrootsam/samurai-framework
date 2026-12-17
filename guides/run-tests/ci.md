@@ -62,6 +62,7 @@ npx samurai run --env staging
 
 - **On a minimal Linux image,** install Firefox's libraries first: `apt-get install -y libgtk-3-0 libasound2 libx11-xcb1 libdbus-glib-1-2`.
 - **Secrets** are environment variables that start with `SAMURAI_SECRET_`. See [Environments and secrets](/framework/write-tests/environments/).
+- **Trusted branches only.** A SAMURAI token in CI (to publish a version or start a cloud run) and your secrets belong to pipelines of your own branches. Never give them to merge requests or pull requests from forks: their code runs on your runners with your app's secrets.
 - **A large suite** can be split over several machines with [sharding](/framework/run-tests/parallel/#sharding).
 
 ## Exit codes

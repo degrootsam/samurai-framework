@@ -185,7 +185,7 @@ class StartedServer {
 interface StartContext {
   projectDir: string;
   signal?: AbortSignal | undefined;
-  /** Where `SAMURAI_WEB_SERVER_REPORT` and `SAMURAI_WEB_SERVER_OFF` are read (tests); `process.env` by default */
+  /** Where `SAMURAI_WEB_SERVER_REPORT`, `SAMURAI_WEB_SERVER_OFF` and `SAMURAI_WEB_SERVER_REUSE` are read (tests); `process.env` by default */
   env?: Readonly<Record<string, string | undefined>> | undefined;
 }
 
@@ -199,6 +199,11 @@ async function startOne(
   const off = env.SAMURAI_WEB_SERVER_OFF?.trim();
   if (off) fail(off);
   if (await answers(target)) {
+    // a cloud runner never tests a server it didn't start: it may be another job's, or not the app at all
+    if (env.SAMURAI_WEB_SERVER_REUSE === "off")
+      fail(
+        `${name} is already in use by a program this run didn't start; on a runner the run starts its own server`,
+      );
     if (server.reuseExistingServer) {
       reportServer(env, {
         port: portOf(server),
@@ -259,6 +264,7 @@ async function startOne(
  * Starts the servers one after the other and waits for each. A server that fails to start stops the ones already
  * started and throws `webServer(): what is wrong`, with the last lines of its output. With `SAMURAI_WEB_SERVER_OFF`
  * set (a cloud runner that may not start servers), no server starts: the run fails with `webServer(): <its text>`.
+ * With `SAMURAI_WEB_SERVER_REUSE=off` (a cloud runner) a busy address fails the run even with `reuseExistingServer`.
  */
 export async function startWebServers(
   servers: readonly WebServerConfig[],

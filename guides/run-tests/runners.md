@@ -65,3 +65,14 @@ Some setups change the list:
   A managed identity or instance role signs in through the cloud machine's own metadata address, which needs no rule.
 
 Behind a company proxy, set `HTTPS_PROXY` (and `NO_PROXY` for addresses that skip it) before you start the runner. The runner, npm and the tests all use it. `doctor` tells you whether the server answers.
+
+## What a job can reach
+
+A job runs your project's code on the runner's machine: the tests, and the `webServer` command that starts your app. Plan the machine with that in mind.
+
+- **The environment is cleaned.** The tests and the `webServer` command get the path, home, locale, proxy and browser settings, and your project's secrets. The runner's token and the job's token never reach them.
+- **Every process of the job ends with it.** After the tests the runner ends what the job started, also a server that detached from its parent. On Linux and macOS it finds them by a mark in their environment; a program that starts another one with an emptied environment drops that mark. Windows can only end the process tree.
+- **A server the job didn't start is never used.** When something already listens on a `webServer` address, the run fails, even with `reuseExistingServer: true`. It may be another job's server, or not your app at all.
+- **On Linux, isolate jobs** (`--isolation user`, see the runner's README): each job runs as its own user, and its clean-up ends every process of that user and removes its files.
+- **macOS and Windows have no per-job user.** The job runs as the runner's own user, so its code can read what that user can, the runner's pairing file and token included. Use a dedicated user or machine for the runner, and run only projects you trust on it.
+- **Several runners on one machine** share the user they run as. A job can then see, and stop, another runner's processes. Give each runner its own user, or isolate jobs on Linux.
