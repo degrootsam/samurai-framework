@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { FLAGS, type FlagName } from "./flags.js";
+import { refuseUnknownOption } from "./cloud-args.js";
 import type { Io } from "./io.js";
 import {
   commandValues,
@@ -198,6 +199,36 @@ Exit code: 0 when the check passed, 1 when it failed, 2 for a usage or configura
     notes:
       "It talks over stdin and stdout and never asks a question. Set ai.secrets, ai.secretSites and ai.origins in the config instead of typing them.",
   },
+  cloud: {
+    summary:
+      "publish the tests to the SAMURAI cloud and run them there, from CI",
+    usage: "publish | run --env <name> [options]",
+    flags: [
+      "env",
+      "group",
+      "browser",
+      "runs-on",
+      "publish",
+      "wait",
+      "commit",
+      "ref",
+      "ci-url",
+    ],
+    help: {
+      env: "the environment to run on (required for run)",
+      group: "only the tests of this group",
+      browser: "chrome or firefox (default chrome); repeatable",
+    },
+    notes: `  samurai cloud publish                         publish the tests from this folder
+  samurai cloud run --env staging --publish --wait
+                                                publish, run on staging and wait for the result
+
+Set SAMURAI_TOKEN to a project API token (Settings › API tokens) and SAMURAI_SERVER to the cloud’s
+address (default https://app.samuraitesting.com). The commit, branch and job link of GitLab CI and
+GitHub Actions are sent by themselves.
+
+Exit codes: 0 passed (or queued, without --wait) · 1 a test failed · 2 a mistake: nothing ran · 3 the run didn’t finish.`,
+  },
   migrate: {
     summary:
       "move a project from @itmetsam/samurai-framework to @revektory/samurai-framework",
@@ -300,6 +331,8 @@ export function readCommandLine(
   let invocation: Invocation | undefined;
   const root = program(io, (read) => (invocation = { ...read, argv: typed }));
   refuseMissingValues(typed);
+  if (typed[0] === "cloud")
+    refuseUnknownOption(typed.slice(1), flagsOf("cloud"));
   root.parse(typed, { from: "user" });
   return invocation;
 }
