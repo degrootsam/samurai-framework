@@ -247,7 +247,12 @@ describe("startWebServers", () => {
           .split("\n")
           .map((line) => JSON.parse(line) as Record<string, unknown>);
         assert.equal(lines.length, 2);
-        assert.deepEqual(lines[1], { port: reused, reused: true });
+        assert.deepEqual(lines[1], {
+          port: reused,
+          reused: true,
+          command: "exit 1",
+        });
+        assert.equal(lines[0]!.command, serve(started));
         assert.equal(lines[0]!.port, started);
         assert.equal(lines[0]!.reused, false);
         const pid = lines[0]!.pid as number;
@@ -284,6 +289,7 @@ describe("startWebServers", () => {
       assert.deepEqual(JSON.parse(readFileSync(report, "utf8")), {
         port,
         reused: true,
+        command: "exit 1",
       });
     } finally {
       await new Promise((resolve) => existing.close(resolve));

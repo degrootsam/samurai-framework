@@ -51,9 +51,9 @@ function portOf(server: WebServerConfig): number {
 
 /**
  * `SAMURAI_WEB_SERVER_REPORT` names a file that gets one JSON line per server of the run, as it is ready:
- * `{"port":3000,"pid":1234,"reused":false}`. `pid` is the started command's process, the leader of its process
- * group (absent for a server that was already running and is reused). A server that failed to start gets
- * `{"port":3000,"reused":false,"failed":true,"command":"npm run dev"}`. A program that runs `samurai run` (a cloud
+ * `{"port":3000,"pid":1234,"reused":false,"command":"npm run dev"}`. `pid` is the started command's process, the
+ * leader of its process group (absent for a server that was already running and is reused). A server that failed
+ * to start gets `"failed":true`. A program that runs `samurai run` (a cloud
  * runner) learns from it which local ports belong to the run's own servers, and what failed.
  */
 function reportServer(
@@ -200,7 +200,11 @@ async function startOne(
   if (off) fail(off);
   if (await answers(target)) {
     if (server.reuseExistingServer) {
-      reportServer(env, { port: portOf(server), reused: true });
+      reportServer(env, {
+        port: portOf(server),
+        reused: true,
+        command: server.command,
+      });
       return undefined;
     }
     fail(
@@ -223,7 +227,12 @@ async function startOne(
     stopped: () => started.hasExited(),
   });
   if (verdict === "ready") {
-    reportServer(env, { port: portOf(server), pid: child.pid, reused: false });
+    reportServer(env, {
+      port: portOf(server),
+      pid: child.pid,
+      reused: false,
+      command: server.command,
+    });
     return started;
   }
 
