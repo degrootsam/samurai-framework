@@ -7,6 +7,7 @@ What each release added. Changes you have to act on are also in [Upgrade notes](
 
 ## 0.25
 
+- **Run in the SAMURAI cloud from CI:** `samurai cloud publish` and `samurai cloud run --env staging --publish --wait`, with a project API token. See [Run in the SAMURAI cloud](/framework/run-tests/ci/#run-in-the-samurai-cloud).
 - **Fixtures made in the app:** `fixtures/<name>.fixture.json` files, on or off per environment. See [Fixtures made in the app](/framework/write-tests/fixtures/#fixtures-made-in-the-app).
   - `network` mocks, blocks or slows down requests, or replays a HAR file.
   - `auth` starts tests logged in, from a login test you recorded. Pick its login check while you record.

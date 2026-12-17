@@ -183,6 +183,36 @@ export const FLAGS = {
     kind: "switch",
     help: "install everything and run the example, without asking",
   },
+  "runs-on": {
+    usage: "--runs-on <hosted|company>",
+    kind: "value",
+    help: "the company’s runners (the default) or SAMURAI’s hosted runners",
+  },
+  publish: {
+    usage: "--publish",
+    kind: "switch",
+    help: "publish the tests from this folder first, then run that version",
+  },
+  wait: {
+    usage: "--wait",
+    kind: "switch",
+    help: "follow the run until it ends, and exit with its result",
+  },
+  commit: {
+    usage: "--commit <sha>",
+    kind: "value",
+    help: "the commit to show with it (default: the CI’s own)",
+  },
+  ref: {
+    usage: "--ref <name>",
+    kind: "value",
+    help: "the branch or tag to show with it (default: the CI’s own)",
+  },
+  "ci-url": {
+    usage: "--ci-url <url>",
+    kind: "value",
+    help: "the CI job’s page to link to (default: the CI’s own)",
+  },
   json: { usage: "--json", kind: "switch", help: "machine-readable output" },
   "no-input": {
     usage: "--no-input",

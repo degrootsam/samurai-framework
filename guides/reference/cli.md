@@ -17,6 +17,7 @@ npx samurai fixtures check order   # set one fixture up and tear it down
 npx samurai init                   # set up a project
 npx samurai install                # download the browsers tests run on
 npx samurai mcp                    # serve the project to an AI client
+npx samurai cloud run --env staging --publish --wait   # run in the SAMURAI cloud, from CI
 npx samurai migrate                # move a project to the framework's new npm name
 ```
 
@@ -328,6 +329,32 @@ npx samurai browsers uninstall --unused
 | 0    | Done                                                                    |
 | 1    | Unknown browser (`Unknown browser "x". Choose firefox, chrome or all.`) |
 | 2    | Usage error, such as `uninstall` without a name                         |
+
+## `samurai cloud`
+
+Publishes the tests to the SAMURAI cloud and runs them there, from CI. See [Run in the SAMURAI cloud](/framework/run-tests/ci/#run-in-the-samurai-cloud).
+
+```sh
+npx samurai cloud publish                               # publish the tests from this folder
+npx samurai cloud run --env staging                     # run the latest published version
+npx samurai cloud run --env staging --publish --wait    # publish, run and wait for the result
+```
+
+| Option                        | Meaning                                                          |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `-e`, `--env <name>`          | The environment to run on. Required for `run`                    |
+| `--group <name>`              | Only the tests of this group                                     |
+| `-b`, `--browser <name>`      | `chrome` or `firefox`; repeatable                                |
+| `--runs-on <hosted\|company>` | The company's runners (the default), or SAMURAI's hosted runners |
+| `--publish`                   | Publish first, then run that version                             |
+| `--wait`                      | Follow the run until it ends                                     |
+| `--commit <sha>`              | The commit to show, instead of the CI's own                      |
+| `--ref <name>`                | The branch or tag to show, instead of the CI's own               |
+| `--ci-url <url>`              | The CI job to link to, instead of the CI's own                   |
+
+`SAMURAI_TOKEN` is the project API token (required). `SAMURAI_SERVER` is the cloud's address (default `https://app.samuraitesting.com`).
+
+Exit codes: 0 passed (or queued, without `--wait`) · 1 a test failed · 2 a mistake: nothing ran · 3 the run didn't finish.
 
 ## `samurai init [folder]`
 

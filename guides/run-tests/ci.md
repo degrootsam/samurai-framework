@@ -1,6 +1,6 @@
 ---
 title: "In CI"
-description: "GitHub Actions and other CI: the commands, caching the browsers, secrets and exit codes"
+description: "GitHub Actions and other CI: the commands, caching the browsers, secrets, exit codes and runs in the SAMURAI cloud"
 ---
 
 Run your tests on every change. A pipeline needs three things: the dependencies, the browser, and the secrets your tests read.
@@ -71,6 +71,101 @@ npx samurai run --env staging
 | 0    | Every test passed                         |
 | 1    | A test failed                             |
 | 2    | A mistake in the command or configuration |
+
+## Run in the SAMURAI cloud
+
+Your CI can publish the tests from your repository to SAMURAI and start a run there, on the company's runners or SAMURAI's. It needs a project API token: an Owner or Admin makes one in the project's Settings › API tokens. The token works only for its project, and only for what was ticked: Publish, Run, or both.
+
+### With GitLab CI
+
+Add the token in GitLab under Settings › CI/CD › Variables as `SAMURAI_TOKEN`, masked and protected. Then add this job to `.gitlab-ci.yml`:
+
+```yaml title=".gitlab-ci.yml"
+samurai:
+  stage: test
+  image: node:24
+  variables:
+    SAMURAI_SERVER: https://app.samuraitesting.com
+  script:
+    - npx samurai cloud run --env staging --publish --wait
+```
+
+Runs the tests on staging after publishing them, and fails the pipeline when a test fails.
+
+### With GitHub Actions
+
+Add the token in GitHub under Settings › Secrets and variables › Actions as `SAMURAI_TOKEN`. Then add this step to your workflow:
+
+```yaml
+- name: SAMURAI tests
+  env:
+    SAMURAI_TOKEN: ${{ secrets.SAMURAI_TOKEN }}
+    SAMURAI_SERVER: https://app.samuraitesting.com
+  run: npx samurai cloud run --env staging --publish --wait
+```
+
+### With another CI system
+
+Give your CI the token as the variable `SAMURAI_TOKEN`, kept secret. Then run:
+
+```sh
+export SAMURAI_TOKEN=<the token>
+export SAMURAI_SERVER=https://app.samuraitesting.com
+npx samurai cloud run --env staging --publish --wait
+```
+
+`SAMURAI_SERVER` is your cloud's address: `https://app.samuraitesting.com`, or the company's server on premises.
+
+### Publish only, or run only
+
+- `npx samurai cloud publish` publishes the tests from your repository.
+- `npx samurai cloud run --env staging` (without `--publish`) runs the latest published version on staging.
+
+### The options
+
+| Option                          | Meaning                                                          |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `--env <name>`                  | The environment to run on. Required for `cloud run`              |
+| `--group <name>`                | Only the tests of this group                                     |
+| `--browser chrome\|firefox`     | The browsers to run in; repeatable                               |
+| `--runs-on hosted\|company`     | The company's runners (the default), or SAMURAI's hosted runners |
+| `--publish`                     | Publish first, then run that version                             |
+| `--wait`                        | Follow the run until it ends                                     |
+| `--commit`, `--ref`, `--ci-url` | The commit, branch and CI job to show, instead of the CI's own   |
+
+### What it prints
+
+```text
+$ npx samurai cloud run --env staging --publish --wait
+Published · version 17 Dec, 14:01 · 142 tests · commit 9f3e2a1
+Queued on the company’s runners · 1st in line · https://app.samuraitesting.com/harbor-digital/harbor-shop/runs/4833
+Running on runner-eu · 12/40 tests
+Running on runner-eu · 31/40 tests
+Failed · 2 failed, 38 passed in 3m 12s · https://app.samuraitesting.com/harbor-digital/harbor-shop/runs/4833
+$ echo $?
+1
+```
+
+While it waits, it may also say `Queued · waiting for a hosted slot: 2 of 2 in use` or `Waiting for a runner · runner-ci is offline since 12:03`. Without `--wait` it prints the Queued line and ends.
+
+An error is one line, and says what to do:
+
+```text
+Harbor Shop has nothing published yet. Add --publish, or run samurai cloud publish first.
+```
+
+### The commit
+
+The commit, its branch and a link to the CI job are shown with the run and the version. The command reads them by itself: `CI_COMMIT_SHA`, `CI_COMMIT_REF_NAME` and `CI_JOB_URL` on GitLab, `GITHUB_SHA`, `GITHUB_REF_NAME` and the run's URL on GitHub.
+
+### Exit codes of `samurai cloud`
+
+| Code | Meaning                              |
+| ---- | ------------------------------------ |
+| 0    | Passed (or queued, without `--wait`) |
+| 1    | A test failed                        |
+| 2    | A mistake: nothing ran               |
+| 3    | The run didn't finish                |
 
 ## forbidOnly
 

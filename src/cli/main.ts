@@ -4,6 +4,7 @@ import { parseRunnerFlags, parseRunOverrides } from "./args.js";
 import { askEnvironment, Cancelled, showSame } from "./ask.js";
 import { offerBrowsers } from "./browser-downloads.js";
 import { browsersCommand, installCommand } from "./browsers.js";
+import { cloudCommand } from "./cloud.js";
 import { readCommandLine, type Invocation } from "./commands.js";
 import { ConsoleReporter } from "./console-reporter.js";
 import { fixturesCommand } from "./fixtures.js";
@@ -67,6 +68,8 @@ async function runCommand(invocation: Invocation, io: Io): Promise<number> {
       return browsersCommand(invocation, io);
     case "mcp":
       return mcpCommand(invocation, io);
+    case "cloud":
+      return cloudCommand(invocation, io);
     case "migrate":
       return migrateCommand(invocation.positionals[0] ?? ".", io);
   }
