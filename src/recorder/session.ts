@@ -5,6 +5,7 @@ import type Page from "../browser/page.js";
 import { loadRawConfig, projectDir } from "../config/config.js";
 import { loadSecrets } from "../config/secrets.js";
 import { filesFolder, isFolderIgnored } from "../project/index.js";
+import type { PreparedRun } from "../runner/prepare-run.js";
 import { withProject, type ProjectOptions } from "../runner/project.js";
 import type { SupportedBrowser } from "../types/browser.js";
 import type { FixtureEvent } from "../types/test.js";
@@ -38,6 +39,7 @@ import {
   type RecordUse,
 } from "./spec-source.js";
 import { restartRecording } from "./session-restart.js";
+import { withRecordingServers } from "./session-servers.js";
 import { writeWithReferences } from "./output-references.js";
 
 export { pickTest } from "./spec-source.js";
@@ -173,202 +175,215 @@ export interface RecordResult {
 
 /**
  * Opens a browser window and records what the person does into a spec file, step by step, until `signal`
- * aborts or the window is closed. Every step is written to the file as it happens, as a minimal edit.
+ * aborts or the window is closed. Every step is written to the file as it happens, as a minimal edit. The config's
+ * `webServer`s that don't answer yet are started first and stopped at the end.
  * @example
  *  await recordSpec({ file: "tests/login.spec.ts", create: "signs in", environment: "staging" });
  */
 export async function recordSpec(
   options: RecordSpecOptions,
 ): Promise<RecordResult> {
-  return withProject(options, async (run) => {
-    const { settings } = run;
-    const file = path.resolve(projectDir(), options.file);
-    const existing = readSpec(file, options);
-    // Before the spec is touched: a recording without its browser changes nothing
-    const browserName = await prepareRecordingBrowser(options);
-    const spec = prepareSpec(file, existing, options);
-    const { testIndex, at } = spec;
-    const continuing = options.replay === true && options.create === undefined;
-    const withFixtures =
-      continuing ||
-      spec.test.use?.fixtures !== undefined ||
-      spec.test.use?.fixtureOptions !== undefined;
-    const writer = new SpecWriter(spec.source, file, testIndex);
+  return withProject(options, async (run) =>
+    withRecordingServers(
+      {
+        config: await loadRawConfig(),
+        settings: run.settings,
+        projectDir: projectDir(),
+        signal: options.signal,
+      },
+      () => record(options, run),
+    ),
+  );
+}
 
-    const use = await recordingUse(
-      options.create !== undefined ? undefined : { file, name: spec.testName },
-    );
-    const { browser, page } = await launchRecordingBrowser(browserName, {
-      ...options,
-      headless: options.headless ?? false,
-      use,
-      baseURL: settings.baseURL,
-    });
-    const loaded = await loadRawConfig();
-    const folder = filesFolder(projectDir(), loaded.filesDir);
-    const hadFolder = existsSync(folder.absolute);
-    let recorder: Recorder | undefined;
-    let fixtures: Awaited<ReturnType<typeof recordingFixtures>> = undefined;
-    // A restart running now: the teardown at the end waits for it
-    let restarting: Promise<unknown> | undefined;
-    const addedSecrets = new Set<string>();
-    // Statuses that come while `onStarted` runs wait behind the first one, which is always the first
-    let waiting: Status[] | undefined = [];
-    let toolbarLoaded = true;
-    const onStatus = (status: Status) => {
-      toolbarLoaded = status.toolbar;
-      if (waiting) waiting.push(status);
-      else options.onStatus?.(status);
-    };
-    let stopRequested!: () => void;
-    const stopped = new Promise<void>((resolve) => (stopRequested = resolve));
-    let windowClosed = false;
-    void browser.exited.then(() => (windowClosed = true));
-    // The person stops: the signal, the window or the toolbar's Stop
-    const ended = new Promise<void>((resolve) => {
-      if (options.signal?.aborted) return resolve();
-      options.signal?.addEventListener("abort", () => resolve(), {
-        once: true,
-      });
-      void browser.exited.then(resolve);
-      void stopped.then(resolve);
-    });
-    // Only a test with steps before `at` is replayed; an empty one records at once
-    const replaying = continuing && at > 0;
-    try {
-      const start = options.url ?? settings.baseURL;
-      // The test's fixtures first, as in a run: before the page goes anywhere
-      if (withFixtures)
-        fixtures = await recordingFixtures({
-          file,
-          test: spec.test,
-          page,
-          browser,
-          browserName,
-          run,
-          ...(options.onFixture && { onFixture: options.onFixture }),
-          ...(options.without && { without: options.without }),
-        });
-      if (options.url !== undefined) await page.goto(options.url);
-      else if (settings.baseURL !== undefined)
-        await page.navigateTo(settings.baseURL);
-      recorder = await page.record({
-        at,
-        initialGoto: at === 0 && start !== undefined,
-        replaying,
-        ...(settings.baseURL !== undefined && { baseURL: settings.baseURL }),
-        toolbar: {
-          ...(await toolbarOptions(
-            run,
-            spec.source,
-            projectDir(),
-            loaded,
-            testIndex,
-          )),
-          projectDir: projectDir(),
-          ...(options.onStatus && { onStatus }),
-          onSecretAdded: (name) => addedSecrets.add(name),
-          ...(options.onStored && { onStored: options.onStored }),
-          ...(options.loginCheck && { loginCheck: options.loginCheck }),
-          ...(options.onLoginCheck && { onLoginCheck: options.onLoginCheck }),
-          onStop: () => stopRequested(),
-        },
-        files: {
-          projectDir: projectDir(),
-          ...(loaded.filesDir !== undefined && { filesDir: loaded.filesDir }),
-          onMissing: (file) =>
-            options.onMissingFile?.(
-              file,
-              missingFileText(file, folder.relative),
-            ),
-        },
-        onEvent: (recorded) => {
-          const { event, text } = writeWithReferences(
-            writer,
-            recorded,
-            fixtures?.outputs,
-          );
-          options.onEvent?.(event, text);
-        },
-      });
-      const from = replaying
-        ? await replayInto({
-            test: spec.test,
-            at,
-            page,
-            browserName,
-            run,
-            recorder,
-            ended,
-            onStep: options.onReplay,
-            onStored: options.onStored,
-            onFailed: options.onReplayFailed,
-            fixtures: fixtures?.values,
-          })
-        : at;
-      // Stopped during the replay (or after a step failed): nothing was recorded
-      if (from === undefined)
-        return emptyResult(file, spec.testName, folder, useOf(spec.test));
-      if (replaying)
-        await recorder.startRecording(from, from === 0 && start !== undefined);
-      const live = recorder;
-      const restart = async (next: RecordUse) => {
-        await restarting?.catch(() => undefined);
-        const current = fixtures;
-        fixtures = undefined;
-        const running = restartRecording({
-          use: next,
-          writer,
-          testIndex,
-          file,
-          page,
-          browser,
-          browserName,
-          run,
-          recorder: live,
-          fixtures: current,
-          onFixture: options.onFixture,
-        });
-        restarting = running;
-        fixtures = await running;
-      };
-      await options.onStarted?.({ page, browser, restart });
-      const queued = waiting ?? [];
-      waiting = undefined;
-      options.onStatus?.({ state: "recording", toolbar: toolbarLoaded });
-      for (const status of queued) options.onStatus?.(status);
+/** {@link recordSpec} in its prepared project, with the web servers up */
+async function record(
+  options: RecordSpecOptions,
+  run: PreparedRun,
+): Promise<RecordResult> {
+  const { settings } = run;
+  const file = path.resolve(projectDir(), options.file);
+  const existing = readSpec(file, options);
+  // Before the spec is touched: a recording without its browser changes nothing
+  const browserName = await prepareRecordingBrowser(options);
+  const spec = prepareSpec(file, existing, options);
+  const { testIndex, at } = spec;
+  const continuing = options.replay === true && options.create === undefined;
+  const withFixtures =
+    continuing ||
+    spec.test.use?.fixtures !== undefined ||
+    spec.test.use?.fixtureOptions !== undefined;
+  const writer = new SpecWriter(spec.source, file, testIndex);
 
-      await ended;
-    } finally {
-      // With the window gone there is nothing to ask: what was reported before is in the file
-      if (recorder && !windowClosed)
-        await recorder.stop().catch(() => undefined);
-      await restarting?.catch(() => undefined);
-      await fixtures?.teardown().catch(() => undefined);
-      await browser.close().catch(() => undefined);
-    }
-
-    const secrets = resultSecrets(writer.events, addedSecrets);
-    // Read again: the toolbar may have written new ones to the .env file
-    const set = loadSecrets(settings.environment);
-    const unsetSecrets = secrets.filter((name) => !set.has(name));
-    const files = recorder?.storedFiles ?? [];
-    const missingFiles = recorder?.missingFiles ?? [];
-    return {
-      file,
-      test: spec.testName,
-      events: writer.events,
-      secrets,
-      unsetSecrets,
-      files,
-      missingFiles,
-      filesFolder: folder.relative,
-      filesIgnored:
-        files.length + missingFiles.length > 0 &&
-        (await isFolderIgnored(projectDir(), folder.relative)),
-      firstFiles: !hadFolder && files.length > 0,
-      // As the spec has it now: a restart may have changed it
-      use: useOf(parseSpec(writer.content)[testIndex] ?? spec.test),
-    };
+  const use = await recordingUse(
+    options.create !== undefined ? undefined : { file, name: spec.testName },
+  );
+  const { browser, page } = await launchRecordingBrowser(browserName, {
+    ...options,
+    headless: options.headless ?? false,
+    use,
+    baseURL: settings.baseURL,
   });
+  const loaded = await loadRawConfig();
+  const folder = filesFolder(projectDir(), loaded.filesDir);
+  const hadFolder = existsSync(folder.absolute);
+  let recorder: Recorder | undefined;
+  let fixtures: Awaited<ReturnType<typeof recordingFixtures>> = undefined;
+  // A restart running now: the teardown at the end waits for it
+  let restarting: Promise<unknown> | undefined;
+  const addedSecrets = new Set<string>();
+  // Statuses that come while `onStarted` runs wait behind the first one, which is always the first
+  let waiting: Status[] | undefined = [];
+  let toolbarLoaded = true;
+  const onStatus = (status: Status) => {
+    toolbarLoaded = status.toolbar;
+    if (waiting) waiting.push(status);
+    else options.onStatus?.(status);
+  };
+  let stopRequested!: () => void;
+  const stopped = new Promise<void>((resolve) => (stopRequested = resolve));
+  let windowClosed = false;
+  void browser.exited.then(() => (windowClosed = true));
+  // The person stops: the signal, the window or the toolbar's Stop
+  const ended = new Promise<void>((resolve) => {
+    if (options.signal?.aborted) return resolve();
+    options.signal?.addEventListener("abort", () => resolve(), {
+      once: true,
+    });
+    void browser.exited.then(resolve);
+    void stopped.then(resolve);
+  });
+  // Only a test with steps before `at` is replayed; an empty one records at once
+  const replaying = continuing && at > 0;
+  try {
+    const start = options.url ?? settings.baseURL;
+    // The test's fixtures first, as in a run: before the page goes anywhere
+    if (withFixtures)
+      fixtures = await recordingFixtures({
+        file,
+        test: spec.test,
+        page,
+        browser,
+        browserName,
+        run,
+        ...(options.onFixture && { onFixture: options.onFixture }),
+        ...(options.without && { without: options.without }),
+      });
+    if (options.url !== undefined) await page.goto(options.url);
+    else if (settings.baseURL !== undefined)
+      await page.navigateTo(settings.baseURL);
+    recorder = await page.record({
+      at,
+      initialGoto: at === 0 && start !== undefined,
+      replaying,
+      ...(settings.baseURL !== undefined && { baseURL: settings.baseURL }),
+      toolbar: {
+        ...(await toolbarOptions(
+          run,
+          spec.source,
+          projectDir(),
+          loaded,
+          testIndex,
+        )),
+        projectDir: projectDir(),
+        ...(options.onStatus && { onStatus }),
+        onSecretAdded: (name) => addedSecrets.add(name),
+        ...(options.onStored && { onStored: options.onStored }),
+        ...(options.loginCheck && { loginCheck: options.loginCheck }),
+        ...(options.onLoginCheck && { onLoginCheck: options.onLoginCheck }),
+        onStop: () => stopRequested(),
+      },
+      files: {
+        projectDir: projectDir(),
+        ...(loaded.filesDir !== undefined && { filesDir: loaded.filesDir }),
+        onMissing: (file) =>
+          options.onMissingFile?.(file, missingFileText(file, folder.relative)),
+      },
+      onEvent: (recorded) => {
+        const { event, text } = writeWithReferences(
+          writer,
+          recorded,
+          fixtures?.outputs,
+        );
+        options.onEvent?.(event, text);
+      },
+    });
+    const from = replaying
+      ? await replayInto({
+          test: spec.test,
+          at,
+          page,
+          browserName,
+          run,
+          recorder,
+          ended,
+          onStep: options.onReplay,
+          onStored: options.onStored,
+          onFailed: options.onReplayFailed,
+          fixtures: fixtures?.values,
+        })
+      : at;
+    // Stopped during the replay (or after a step failed): nothing was recorded
+    if (from === undefined)
+      return emptyResult(file, spec.testName, folder, useOf(spec.test));
+    if (replaying)
+      await recorder.startRecording(from, from === 0 && start !== undefined);
+    const live = recorder;
+    const restart = async (next: RecordUse) => {
+      await restarting?.catch(() => undefined);
+      const current = fixtures;
+      fixtures = undefined;
+      const running = restartRecording({
+        use: next,
+        writer,
+        testIndex,
+        file,
+        page,
+        browser,
+        browserName,
+        run,
+        recorder: live,
+        fixtures: current,
+        onFixture: options.onFixture,
+      });
+      restarting = running;
+      fixtures = await running;
+    };
+    await options.onStarted?.({ page, browser, restart });
+    const queued = waiting ?? [];
+    waiting = undefined;
+    options.onStatus?.({ state: "recording", toolbar: toolbarLoaded });
+    for (const status of queued) options.onStatus?.(status);
+
+    await ended;
+  } finally {
+    // With the window gone there is nothing to ask: what was reported before is in the file
+    if (recorder && !windowClosed) await recorder.stop().catch(() => undefined);
+    await restarting?.catch(() => undefined);
+    await fixtures?.teardown().catch(() => undefined);
+    await browser.close().catch(() => undefined);
+  }
+
+  const secrets = resultSecrets(writer.events, addedSecrets);
+  // Read again: the toolbar may have written new ones to the .env file
+  const set = loadSecrets(settings.environment);
+  const unsetSecrets = secrets.filter((name) => !set.has(name));
+  const files = recorder?.storedFiles ?? [];
+  const missingFiles = recorder?.missingFiles ?? [];
+  return {
+    file,
+    test: spec.testName,
+    events: writer.events,
+    secrets,
+    unsetSecrets,
+    files,
+    missingFiles,
+    filesFolder: folder.relative,
+    filesIgnored:
+      files.length + missingFiles.length > 0 &&
+      (await isFolderIgnored(projectDir(), folder.relative)),
+    firstFiles: !hadFolder && files.length > 0,
+    // As the spec has it now: a restart may have changed it
+    use: useOf(parseSpec(writer.content)[testIndex] ?? spec.test),
+  };
 }

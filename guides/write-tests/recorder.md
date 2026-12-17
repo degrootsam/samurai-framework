@@ -11,6 +11,8 @@ npx samurai record login "signs in" -e staging
 
 Stop with **Stop** in the toolbar, Ctrl+C or by closing the window. Options are in [Command line](/framework/reference/cli/#samurai-record-spec). New to it? Start with [Record a test](/framework/get-started/record/).
 
+With a [`webServer`](/framework/reference/configuration/#web-server) in your config, the recorder starts your app first when it isn't running yet, and stops it when you stop.
+
 ## What it records
 
 | You…                       | Step                                                             |

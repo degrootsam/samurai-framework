@@ -335,8 +335,9 @@ export interface SamuraiTestConfig {
   /**
    * Servers the run starts before the first test and stops after the last. Each waits until its `url` answers or
    * its `port` accepts connections. When no `baseURL` is configured (project or environment), the first server's
-   * `url` origin (or `http://localhost:<port>`) becomes the base URL. Only a run (`samurai run`, `runTests`)
-   * starts them, not `list` or the recorder.
+   * `url` origin (or `http://localhost:<port>`) becomes the base URL. A run (`samurai run`, `runTests`) starts
+   * them, and so does the recorder, which uses a server that already answers whatever `reuseExistingServer` says;
+   * `list` and flows don't.
    */
   webServer?: WebServerConfig | WebServerConfig[];
   /**

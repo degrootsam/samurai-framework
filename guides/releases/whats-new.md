@@ -14,6 +14,7 @@ What each release added. Changes you have to act on are also in [Upgrade notes](
 - **Check a fixture:** `samurai fixtures check <name>` tries one fixture on its own. See [Check a fixture](/framework/write-tests/fixtures/#check-a-fixture).
 - **Fixture outputs in steps:** use `order.id` in a URL, a field or a check. See [Use a fixture's outputs in steps](/framework/write-tests/fixtures/#use-a-fixtures-outputs-in-steps).
 - **Record with fixtures:** fixtures are set up before the recording starts.
+- **Record with `webServer`:** the recorder starts your app when it isn't running yet. See [Web server](/framework/reference/configuration/#web-server).
 - **Fixtures reach every test,** recorded ones too.
 - **Save a session:** `context.storageState()` returns cookies and local storage for `use.storageState`.
 - **Embedding:** list, rename and remove fixtures, and see what uses them. See [Fixtures from code](/framework/reference/embedding/#fixtures-from-code).
