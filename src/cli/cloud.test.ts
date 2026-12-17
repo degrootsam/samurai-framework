@@ -135,4 +135,55 @@ describe("samurai cloud run", () => {
     assert.equal(result.code, 2);
     assert.equal(calls.length, 0);
   });
+
+  it("needs --env, and names the project's environments", async () => {
+    const calls = fakeCloud(() =>
+      json(200, {
+        ...TOKEN_INFO,
+        environments: ["production", "staging", "dev"],
+      }),
+    );
+    const result = await cloud(["run", "--wait"], { SAMURAI_TOKEN: "smpt_x" });
+    assert.equal(
+      result.err,
+      "samurai cloud run needs --env. Harbor Shop’s environments: production, staging, dev.\n",
+    );
+    assert.equal(result.code, 2);
+    assert.equal(calls.length, 1);
+  });
+
+  it("refuses an unknown option and a value a flag doesn't take, before anything is sent", async () => {
+    const calls = fakeCloud(() => json(200, TOKEN_INFO));
+    const unknown = await cloud(["run", "--enviroment", "staging"], {
+      SAMURAI_TOKEN: "smpt_x",
+    });
+    assert.equal(
+      unknown.err,
+      "Unknown option --enviroment. Did you mean --env? See samurai cloud run --help.\n",
+    );
+    assert.equal(unknown.code, 2);
+    const bad = await cloud(["run", "-e", "staging", "--runs-on", "cloud"], {
+      SAMURAI_TOKEN: "smpt_x",
+    });
+    assert.equal(bad.err, "--runs-on takes hosted or company, not “cloud”.\n");
+    assert.equal(bad.code, 2);
+    assert.equal(calls.length, 0);
+  });
+
+  it("says a hosted run can't go to a protected environment, naming it", async () => {
+    fakeCloud((method, path) =>
+      path === "/api/ci/token"
+        ? json(200, TOKEN_INFO)
+        : json(409, { error: "x", code: "hosted_protected" }),
+    );
+    const result = await cloud(
+      ["run", "-e", "production", "--runs-on", "hosted"],
+      { SAMURAI_TOKEN: "smpt_x" },
+    );
+    assert.equal(
+      result.err,
+      "SAMURAI’s hosted runners don’t run protected environments like production. Use --runs-on company.\n",
+    );
+    assert.equal(result.code, 2);
+  });
 });

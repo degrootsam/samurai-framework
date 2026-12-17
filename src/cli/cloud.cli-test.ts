@@ -29,14 +29,13 @@ describe("samurai cloud, from the command line", () => {
     const cases: [string[], RegExp][] = [
       [[], /publish or run/],
       [["deploy"], /publish or run/],
-      [["run"], /--env/],
       [
         ["run", "-e", "staging", "--runs-on", "cloud"],
-        /--runs-on is hosted or company/,
+        /--runs-on takes hosted or company/,
       ],
       [
         ["run", "-e", "staging", "-b", "safari"],
-        /--browser is chrome or firefox/,
+        /--browser takes chrome or firefox/,
       ],
       [["run", "-e", "staging", "--group", "a", "--group", "b"], /one --group/],
       [["run", "-e", "staging", "--commit", "main"], /--commit/],
@@ -161,6 +160,70 @@ test("browses", async () => {});`,
       const tar = zstdDecompressSync(seen[2]!.body);
       assert.ok(tar.includes('test("pays"'));
       assert.ok(!tar.includes("SECRET=1"));
+    } finally {
+      server.close();
+    }
+  });
+
+  it("says nothing changed when the same version is complete already, and runs it with --publish", async () => {
+    const seen: { method: string; url: string; body: Buffer }[] = [];
+    const completedAt = new Date(2026, 11, 17, 14, 1).toISOString();
+    const server = createServer(async (req, res) => {
+      seen.push({ method: req.method!, url: req.url!, body: await body(req) });
+      const send = (status: number, value: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(value));
+      };
+      if (req.url === "/api/ci/token")
+        send(200, {
+          organization: { id: "o1", name: "Harbor Digital", slug: "harbor" },
+          project: { id: "p1", name: "Harbor Shop" },
+          token: {
+            name: "ci",
+            scopes: ["publish", "run"],
+            protected: false,
+            protectedLost: false,
+            expiresAt: null,
+          },
+          projectUrl: "http://example.test/harbor/projects/p1",
+        });
+      else if (req.url!.endsWith("/jobs"))
+        send(201, {
+          job: {
+            id: "j1",
+            state: "queued",
+            hosted: false,
+            runId: "4833",
+            position: 1,
+            hostedWait: null,
+          },
+        });
+      else send(200, { snapshot: { completedAt }, upload: null });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      const result = await inProjectFolder(
+        {
+          "samurai.config.ts": `import { defineConfig } from ${API};
+export default defineConfig({ srcDir: "./tests", environments: { staging: {} } });`,
+          "tests/shop.spec.ts": `import { test } from ${API};
+test("pays", async () => {});`,
+        },
+        () =>
+          samurai(["run", "--env", "staging", "--publish"], {
+            SAMURAI_SERVER: `http://127.0.0.1:${port}`,
+          }),
+      );
+      assert.equal(result.err, "");
+      assert.equal(
+        result.out,
+        "Published · nothing changed since 17 Dec, 14:01\nQueued on the company’s runners · 1st in line · http://example.test/harbor/projects/p1/runs/4833\n",
+      );
+      assert.equal(result.code, 0);
+      assert.ok(!seen.some((s) => s.url.endsWith("/complete")));
+      const started = JSON.parse(seen[seen.length - 1]!.body.toString());
+      assert.equal(started.snapshot, seen[1]!.url.split("/").pop());
     } finally {
       server.close();
     }

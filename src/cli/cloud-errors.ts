@@ -32,6 +32,14 @@ export function scopeLine(action: "run" | "publish", project: string): string {
     : `This token can’t publish: it may only run. Make one with Publish in ${project} › Settings › API tokens.`;
 }
 
+/** `samurai cloud run` without --env, with the environments of the project's newest version */
+export function needsEnvLine(info: TokenInfo): string {
+  const names = info.environments ?? [];
+  return names.length > 0
+    ? `samurai cloud run needs --env. ${info.project.name}’s environments: ${names.join(", ")}.`
+    : "samurai cloud run needs --env.";
+}
+
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value ? value : undefined;
 
@@ -114,6 +122,24 @@ export function errorLine(error: unknown, context: RefusalContext): string {
         project &&
           context.group &&
           `${project} has no group “${context.group}”. Its groups: ${list(body.groups)}.`,
+      );
+    case "framework_too_old":
+      return named(
+        project && text(body.frameworkVersion) && text(body.minimum)
+          ? `${project} uses @revektory/samurai-framework ${text(body.frameworkVersion)}; cloud runs need ${text(body.minimum)} or later. Update it: npm install @revektory/samurai-framework@latest`
+          : undefined,
+      );
+    case "hosted_protected":
+      return named(
+        env &&
+          `SAMURAI’s hosted runners don’t run protected environments like ${env}. Use --runs-on company.`,
+      );
+    case "storage_unavailable":
+      return "SAMURAI can’t store runs right now, so nothing was started. Try again in a few minutes.";
+    case "bucket_unreachable":
+      return named(
+        text(body.company) &&
+          `${text(body.company)}’s own storage bucket can’t be reached, so nothing was started. An Owner can check it under Company › Storage.`,
       );
     case "no_snapshot":
       return named(

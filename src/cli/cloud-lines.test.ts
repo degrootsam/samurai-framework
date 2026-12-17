@@ -10,6 +10,8 @@ import {
   publishedLine,
   queuedLine,
   runningLine,
+  tooLargeLine,
+  unchangedLine,
   waitingLine,
 } from "./cloud-lines.js";
 
@@ -48,6 +50,21 @@ describe("the words of samurai cloud run", () => {
     assert.equal(
       publishedLine({ completedAt, testCount: 142 }),
       "Published · version 17 Dec, 14:01 · 142 tests",
+    );
+  });
+
+  it("says when a publish changed nothing, since when", () => {
+    assert.equal(
+      unchangedLine(at(11, 17, 14, 1)),
+      "Published · nothing changed since 17 Dec, 14:01",
+    );
+  });
+
+  it("says what is too large to publish", () => {
+    const MB = 1024 * 1024;
+    assert.equal(
+      tooLargeLine(63 * MB, { name: "fixtures/videos", bytes: 41 * MB }),
+      "Too large to publish: 63 MB, the limit is 50 MB. The largest folder is fixtures/videos (41 MB). Leave large files out in .samuraiignore.",
     );
   });
 

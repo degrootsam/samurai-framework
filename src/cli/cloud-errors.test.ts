@@ -5,7 +5,11 @@ import {
   CloudUnreachable,
   type TokenInfo,
 } from "../cloud/index.js";
-import { errorLine, type RefusalContext } from "./cloud-errors.js";
+import {
+  errorLine,
+  needsEnvLine,
+  type RefusalContext,
+} from "./cloud-errors.js";
 
 const info: TokenInfo = {
   organization: { id: "o1", name: "Harbor Digital", slug: "harbor-digital" },
@@ -130,6 +134,7 @@ describe("the errors of samurai cloud", () => {
       errorLine(new CloudUnreachable(run.server), run),
       "Couldn’t reach https://app.samuraitesting.com. Check SAMURAI_SERVER and your network.",
     );
+    // Without the versions the cloud sends, the framework line has nothing to name
     assert.equal(
       line(409, { code: "framework_too_old" }),
       "The cloud's own sentence.",
@@ -138,6 +143,41 @@ describe("the errors of samurai cloud", () => {
     assert.equal(
       line(402, { code: "plan_required" }, { ...run, info: undefined }),
       "The cloud's own sentence.",
+    );
+  });
+
+  it("words an old framework, protected environments on hosted runners and the storage", () => {
+    assert.equal(
+      line(409, {
+        code: "framework_too_old",
+        minimum: "0.24.0",
+        frameworkVersion: "0.22.1",
+      }),
+      "Harbor Shop uses @revektory/samurai-framework 0.22.1; cloud runs need 0.24.0 or later. Update it: npm install @revektory/samurai-framework@latest",
+    );
+    assert.equal(
+      line(409, { code: "hosted_protected" }),
+      "SAMURAI’s hosted runners don’t run protected environments like production. Use --runs-on company.",
+    );
+    assert.equal(
+      line(503, { code: "storage_unavailable" }, { ...run, action: "publish" }),
+      "SAMURAI can’t store runs right now, so nothing was started. Try again in a few minutes.",
+    );
+    assert.equal(
+      line(503, { code: "bucket_unreachable", company: "Harbor Digital B.V." }),
+      "Harbor Digital B.V.’s own storage bucket can’t be reached, so nothing was started. An Owner can check it under Company › Storage.",
+    );
+    // A bucket refusal that does not name the company: the cloud's own sentence
+    assert.equal(
+      line(503, { code: "bucket_unreachable" }),
+      "The cloud's own sentence.",
+    );
+  });
+
+  it("words a run without --env with the project's environments", () => {
+    assert.equal(
+      needsEnvLine({ ...info, environments: ["production", "staging", "dev"] }),
+      "samurai cloud run needs --env. Harbor Shop’s environments: production, staging, dev.",
     );
   });
 });

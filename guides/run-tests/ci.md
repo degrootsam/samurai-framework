@@ -87,6 +87,7 @@ samurai:
   variables:
     SAMURAI_SERVER: https://app.samuraitesting.com
   script:
+    - npm ci
     - npx samurai cloud run --env staging --publish --wait
 ```
 
@@ -94,9 +95,14 @@ Runs the tests on staging after publishing them, and fails the pipeline when a t
 
 ### With GitHub Actions
 
-Add the token in GitHub under Settings › Secrets and variables › Actions as `SAMURAI_TOKEN`. Then add this step to your workflow:
+Add the token in GitHub under Settings › Secrets and variables › Actions as `SAMURAI_TOKEN`. Then add these steps to your job:
 
 ```yaml
+- uses: actions/checkout@v4
+- uses: actions/setup-node@v4
+  with:
+    node-version: 24
+- run: npm ci
 - name: SAMURAI tests
   env:
     SAMURAI_TOKEN: ${{ secrets.SAMURAI_TOKEN }}
@@ -106,15 +112,26 @@ Add the token in GitHub under Settings › Secrets and variables › Actions as 
 
 ### With another CI system
 
-Give your CI the token as the variable `SAMURAI_TOKEN`, kept secret. Then run:
+Give your CI the token as the variable `SAMURAI_TOKEN`, kept secret. Then run, in the test project’s folder:
 
 ```sh
 export SAMURAI_TOKEN=<the token>
 export SAMURAI_SERVER=https://app.samuraitesting.com
+npm ci
 npx samurai cloud run --env staging --publish --wait
 ```
 
 `SAMURAI_SERVER` is your cloud's address: `https://app.samuraitesting.com`, or the company's server on premises.
+
+### Install first
+
+`npm ci` comes first, so `npx samurai` runs the project's own `@revektory/samurai-framework`. With another package manager's lockfile, use its line instead, and its command for `npx`:
+
+| Package manager | Install                          | Instead of `npx` |
+| --------------- | -------------------------------- | ---------------- |
+| pnpm            | `pnpm install --frozen-lockfile` | `pnpm exec`      |
+| Yarn            | `yarn install --immutable`       | `yarn`           |
+| Bun             | `bun install --frozen-lockfile`  | `bunx`           |
 
 ### Publish only, or run only
 
@@ -146,7 +163,7 @@ $ echo $?
 1
 ```
 
-While it waits, it may also say `Queued · waiting for a hosted slot: 2 of 2 in use` or `Waiting for a runner · runner-ci is offline since 12:03`. Without `--wait` it prints the Queued line and ends.
+While it waits, it may also say `Queued · waiting for a hosted slot: 2 of 2 in use` or `Waiting for a runner · runner-ci is offline since 12:03`. Without `--wait` it prints the Queued line and ends. When the same version is published already, the first line is `Published · nothing changed since 17 Dec, 14:01`, and the run goes on with that version.
 
 An error is one line, and says what to do:
 

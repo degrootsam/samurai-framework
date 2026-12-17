@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { FLAGS, type FlagName } from "./flags.js";
+import { refuseUnknownOption } from "./cloud-args.js";
 import type { Io } from "./io.js";
 import {
   commandValues,
@@ -330,6 +331,8 @@ export function readCommandLine(
   let invocation: Invocation | undefined;
   const root = program(io, (read) => (invocation = { ...read, argv: typed }));
   refuseMissingValues(typed);
+  if (typed[0] === "cloud")
+    refuseUnknownOption(typed.slice(1), flagsOf("cloud"));
   root.parse(typed, { from: "user" });
   return invocation;
 }

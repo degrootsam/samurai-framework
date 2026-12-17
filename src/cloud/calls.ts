@@ -20,6 +20,8 @@ export interface TokenInfo {
   };
   /** The project's page in the web app; a run's page is `<projectUrl>/runs/<runId>` */
   projectUrl: string;
+  /** The environments of the project's newest version, by name; none before anything is published */
+  environments?: string[];
 }
 
 /** How far a running job is, as its runner last said */
@@ -109,7 +111,8 @@ export const readToken = (client: CloudClient): Promise<TokenInfo> =>
 
 /**
  * Publishes a packed project: declares it, sends the archive to the address the cloud gives (none when the same
- * content is complete already) and completes it. Resolves with when the version was completed.
+ * content is there already) and completes it. Resolves with when the version was completed, and `changed: false`
+ * when the same version was complete already (nothing was sent).
  * @param client the cloud and the token
  * @param info where the token belongs
  * @param packed the archive and its declaration
@@ -118,16 +121,19 @@ export async function publishPacked(
   client: CloudClient,
   info: TokenInfo,
   packed: PackedProject,
-): Promise<{ completedAt: string | null }> {
+): Promise<{ completedAt: string | null; changed: boolean }> {
   const path = `${projectPath(info)}/snapshots/${packed.sha}`;
   const declared = await cloudRequest<{
+    snapshot?: { completedAt: string | null };
     upload: { url: string; headers?: Record<string, string> } | null;
   }>(client, "PUT", path, packed.declaration);
+  if (!declared.upload && declared.snapshot?.completedAt)
+    return { completedAt: declared.snapshot.completedAt, changed: false };
   if (declared.upload) await upload(client, declared.upload, packed.archive);
   const done = await cloudRequest<{
     snapshot: { completedAt: string | null };
   }>(client, "POST", `${path}/complete`, {});
-  return { completedAt: done.snapshot.completedAt };
+  return { completedAt: done.snapshot.completedAt, changed: true };
 }
 
 async function upload(

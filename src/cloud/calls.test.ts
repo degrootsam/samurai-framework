@@ -53,6 +53,7 @@ describe("the cloud calls of a token", () => {
     ]);
     assert.deepEqual(await publishPacked(client, info, packed), {
       completedAt: "2026-12-17T14:01:00.000Z",
+      changed: true,
     });
     assert.deepEqual(
       calls.map((c) => `${c.init.method} ${c.url}`),
@@ -67,12 +68,29 @@ describe("the cloud calls of a token", () => {
     });
   });
 
-  it("sends nothing when the same content is published already", async () => {
+  it("sends nothing when the same content is published already, and says since when", async () => {
     const { client, calls } = cloud([
-      json(200, { upload: null }),
-      json(200, { snapshot: { completedAt: null } }),
+      json(200, {
+        snapshot: { completedAt: "2026-12-17T14:01:00.000Z" },
+        upload: null,
+      }),
     ]);
-    await publishPacked(client, info, packed);
+    assert.deepEqual(await publishPacked(client, info, packed), {
+      completedAt: "2026-12-17T14:01:00.000Z",
+      changed: false,
+    });
+    assert.equal(calls.length, 1);
+  });
+
+  it("completes a version declared before whose files are there, without sending them again", async () => {
+    const { client, calls } = cloud([
+      json(200, { snapshot: { completedAt: null }, upload: null }),
+      json(200, { snapshot: { completedAt: "2026-12-17T14:01:00.000Z" } }),
+    ]);
+    assert.deepEqual(await publishPacked(client, info, packed), {
+      completedAt: "2026-12-17T14:01:00.000Z",
+      changed: true,
+    });
     assert.equal(calls.length, 2);
   });
 

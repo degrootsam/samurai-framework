@@ -1,4 +1,8 @@
-import type { JobEvent, JobView } from "../cloud/index.js";
+import {
+  MAX_ARCHIVE_BYTES,
+  type JobEvent,
+  type JobView,
+} from "../cloud/index.js";
 
 // The words of `samurai cloud run` and `samurai cloud publish`, one line per event (board CiTriggers)
 
@@ -58,6 +62,21 @@ export function publishedLine(input: {
     `${input.testCount} tests`,
     ...(input.commit ? [`commit ${input.commit.slice(0, 7)}`] : []),
   ].join(" · ");
+}
+
+/** "Published · nothing changed since 17 Dec, 14:01": the same version was complete already */
+export function unchangedLine(completedAt: string): string {
+  return `Published · nothing changed since ${dayMonth(completedAt)}, ${clock(completedAt)}`;
+}
+
+const MB = 1024 * 1024;
+
+/** "Too large to publish: 63 MB, the limit is 50 MB. The largest folder is fixtures/videos (41 MB). …" */
+export function tooLargeLine(
+  archiveBytes: number,
+  largest: { name: string; bytes: number },
+): string {
+  return `Too large to publish: ${Math.round(archiveBytes / MB)} MB, the limit is ${MAX_ARCHIVE_BYTES / MB} MB. The largest folder is ${largest.name} (${Math.round(largest.bytes / MB)} MB). Leave large files out in .samuraiignore.`;
 }
 
 /** "Queued on the company’s runners · 1st in line · <link>" */
