@@ -52,12 +52,19 @@ function portOf(server: WebServerConfig): number {
 /**
  * `SAMURAI_WEB_SERVER_REPORT` names a file that gets one JSON line per server of the run, as it is ready:
  * `{"port":3000,"pid":1234,"reused":false}`. `pid` is the started command's process, the leader of its process
- * group (absent for a server that was already running and is reused). A program that runs `samurai run` (a cloud
- * runner) learns from it which local ports belong to the run's own servers.
+ * group (absent for a server that was already running and is reused). A server that failed to start gets
+ * `{"port":3000,"reused":false,"failed":true,"command":"npm run dev"}`. A program that runs `samurai run` (a cloud
+ * runner) learns from it which local ports belong to the run's own servers, and what failed.
  */
 function reportServer(
   env: Readonly<Record<string, string | undefined>>,
-  entry: { port: number; pid?: number | undefined; reused: boolean },
+  entry: {
+    port: number;
+    pid?: number | undefined;
+    reused: boolean;
+    failed?: true;
+    command?: string;
+  },
 ): void {
   const file = env.SAMURAI_WEB_SERVER_REPORT?.trim();
   if (!file) return;
@@ -221,6 +228,12 @@ async function startOne(
   }
 
   // Capture what the server printed before it is stopped
+  reportServer(env, {
+    port: portOf(server),
+    reused: false,
+    failed: true,
+    command: server.command,
+  });
   const exited = started.hasExited();
   const how = exited ? started.describeExit() : "";
   await started.stop();

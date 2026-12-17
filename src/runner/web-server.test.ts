@@ -290,6 +290,25 @@ describe("startWebServers", () => {
     }
   });
 
+  it("reports a server that failed to start, with its command", async () => {
+    const port = await freePort();
+    const report = path.join(dir, `report-failed-${port}.jsonl`);
+    const command = `node -e "process.exit(3)"`;
+    await assert.rejects(
+      startWebServers([{ command, port, timeout: 15000 }], {
+        projectDir: dir,
+        env: { SAMURAI_WEB_SERVER_REPORT: report },
+      }),
+      /webServer\(\): the process exited \(code 3\)/,
+    );
+    assert.deepEqual(JSON.parse(readFileSync(report, "utf8")), {
+      port,
+      reused: false,
+      failed: true,
+      command,
+    });
+  });
+
   it("starts nothing when SAMURAI_WEB_SERVER_OFF says why", async () => {
     const port = await freePort();
     const marker = path.join(dir, `off-${port}`);
