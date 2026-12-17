@@ -68,6 +68,8 @@ describe("the Chrome proxy (SAMURAI_CHROME_PROXY)", () => {
   it("sends Chrome's traffic through the proxy it is given", () => {
     const flags = chromeFlags({ ...launch, proxy: "http://127.0.0.1:41237" });
     assert.ok(flags.includes("--proxy-server=http://127.0.0.1:41237"));
+    // Chrome skips the proxy for localhost unless told not to: the proxy decides about loopback too
+    assert.ok(flags.includes("--proxy-bypass-list=<-loopback>"));
     assert.ok(
       chromeCapabilities({
         ...launch,

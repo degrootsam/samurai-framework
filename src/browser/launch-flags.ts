@@ -119,6 +119,44 @@ const browserProfiles: Record<SupportedBrowser, string> = {
  * keeps a pref a user.js set in the profile, so a run without `use` would otherwise inherit the one before it.
  */
 function usePrefs(use?: UseOptions): string {
+  return schemePrefs(use) + proxyPrefs();
+}
+
+/**
+ * `SAMURAI_FIREFOX_PROXY` (e.g. `http://127.0.0.1:41237`): every request of Firefox goes through that proxy, the
+ * loopback addresses included (Firefox otherwise goes to `localhost` directly). Unset: Firefox's own defaults
+ */
+function proxyPrefs(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const text = env.SAMURAI_FIREFOX_PROXY?.trim();
+  let proxy: URL | undefined;
+  try {
+    proxy = text ? new URL(text) : undefined;
+  } catch {
+    logger.warn("SAMURAI_FIREFOX_PROXY is not an address: %s", text);
+  }
+  if (!proxy)
+    return `
+    user_pref("network.proxy.type", 5);
+    user_pref("network.proxy.allow_hijacking_localhost", false);
+  `;
+  const host = JSON.stringify(proxy.hostname.replace(/^\[|\]$/g, ""));
+  const port = Number(proxy.port || 80);
+  return `
+    user_pref("network.proxy.type", 1);
+    user_pref("network.proxy.http", ${host});
+    user_pref("network.proxy.http_port", ${port});
+    user_pref("network.proxy.ssl", ${host});
+    user_pref("network.proxy.ssl_port", ${port});
+    user_pref("network.proxy.share_proxy_settings", true);
+    user_pref("network.proxy.no_proxies_on", "");
+    user_pref("network.proxy.allow_hijacking_localhost", true);
+    user_pref("network.proxy.socks_remote_dns", true);
+  `;
+}
+
+function schemePrefs(use?: UseOptions): string {
   const scheme = { light: 1, dark: 0, "no-preference": 2 }[
     use?.colorScheme ?? "no-preference"
   ];

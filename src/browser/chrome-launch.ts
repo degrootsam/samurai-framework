@@ -23,7 +23,11 @@ interface ChromeLaunch {
   headless: boolean;
   /** Keep Chrome's own sandbox on (`SAMURAI_CHROME_SANDBOX=1`). Off by default: Chrome refuses to start sandboxed as root and in containers without user namespaces */
   sandbox?: boolean | undefined;
-  /** Send all of Chrome's traffic through this proxy (`SAMURAI_CHROME_PROXY`, e.g. `http://127.0.0.1:41237`). Chrome only: a Firefox launch ignores the variable */
+  /**
+   * Send all of Chrome's traffic through this proxy (`SAMURAI_CHROME_PROXY`, e.g. `http://127.0.0.1:41237`), the
+   * loopback addresses included (Chrome otherwise goes to `localhost` directly). Firefox has its own variable,
+   * `SAMURAI_FIREFOX_PROXY` (launch-flags.ts)
+   */
   proxy?: string | undefined;
   commandTimeout: number | undefined;
   /** The `use` options that are fixed when the browser starts */
@@ -49,7 +53,9 @@ export const chromeFlags = ({
   "headless" | "profileDir" | "sandbox" | "proxy"
 >): string[] => [
   ...(sandbox ? [] : ["--no-sandbox"]),
-  ...(proxy ? [`--proxy-server=${proxy}`] : []),
+  ...(proxy
+    ? [`--proxy-server=${proxy}`, "--proxy-bypass-list=<-loopback>"]
+    : []),
   "--no-first-run",
   "--no-default-browser-check",
   "--disable-search-engine-choice-screen",

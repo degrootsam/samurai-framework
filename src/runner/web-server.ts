@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import path from "node:path";
 import {
   DEFAULT_GRACEFUL_TIMEOUT,
@@ -35,6 +36,40 @@ function targetOf(server: WebServerConfig): ReadyTarget {
         ...(server.ignoreHTTPSErrors && { ignoreHTTPSErrors: true }),
       }
     : { port: server.port! };
+}
+
+/** The port a server answers on: its `port`, or its URL's port (the scheme's default when the URL names none) */
+function portOf(server: WebServerConfig): number {
+  if (server.url === undefined) return server.port!;
+  const url = new URL(server.url);
+  return url.port !== ""
+    ? Number(url.port)
+    : url.protocol === "https:"
+      ? 443
+      : 80;
+}
+
+/**
+ * `SAMURAI_WEB_SERVER_REPORT` names a file that gets one JSON line per server of the run, as it is ready:
+ * `{"port":3000,"pid":1234,"reused":false}`. `pid` is the started command's process, the leader of its process
+ * group (absent for a server that was already running and is reused). A program that runs `samurai run` (a cloud
+ * runner) learns from it which local ports belong to the run's own servers.
+ */
+function reportServer(
+  env: Readonly<Record<string, string | undefined>>,
+  entry: { port: number; pid?: number | undefined; reused: boolean },
+): void {
+  const file = env.SAMURAI_WEB_SERVER_REPORT?.trim();
+  if (!file) return;
+  try {
+    appendFileSync(file, `${JSON.stringify(entry)}\n`);
+  } catch (error) {
+    logger.warn(
+      "Could not write the web server report %s: %s",
+      file,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
 }
 
 /** The base URL a server stands for: its URL's origin, or `http://localhost:<port>` */
@@ -140,14 +175,27 @@ class StartedServer {
   }
 }
 
+interface StartContext {
+  projectDir: string;
+  signal?: AbortSignal | undefined;
+  /** Where `SAMURAI_WEB_SERVER_REPORT` and `SAMURAI_WEB_SERVER_OFF` are read (tests); `process.env` by default */
+  env?: Readonly<Record<string, string | undefined>> | undefined;
+}
+
 async function startOne(
   server: WebServerConfig,
-  context: { projectDir: string; signal?: AbortSignal | undefined },
+  context: StartContext,
 ): Promise<StartedServer | undefined> {
   const target = targetOf(server);
   const name = describeTarget(target);
+  const env = context.env ?? process.env;
+  const off = env.SAMURAI_WEB_SERVER_OFF?.trim();
+  if (off) fail(off);
   if (await answers(target)) {
-    if (server.reuseExistingServer) return undefined;
+    if (server.reuseExistingServer) {
+      reportServer(env, { port: portOf(server), reused: true });
+      return undefined;
+    }
     fail(
       `${name} is already in use: stop what runs there, or set reuseExistingServer: true`,
     );
@@ -167,7 +215,10 @@ async function startOne(
     ...(context.signal && { signal: context.signal }),
     stopped: () => started.hasExited(),
   });
-  if (verdict === "ready") return started;
+  if (verdict === "ready") {
+    reportServer(env, { port: portOf(server), pid: child.pid, reused: false });
+    return started;
+  }
 
   // Capture what the server printed before it is stopped
   const exited = started.hasExited();
@@ -184,11 +235,12 @@ async function startOne(
 
 /**
  * Starts the servers one after the other and waits for each. A server that fails to start stops the ones already
- * started and throws `webServer(): what is wrong`, with the last lines of its output.
+ * started and throws `webServer(): what is wrong`, with the last lines of its output. With `SAMURAI_WEB_SERVER_OFF`
+ * set (a cloud runner that may not start servers), no server starts: the run fails with `webServer(): <its text>`.
  */
 export async function startWebServers(
   servers: readonly WebServerConfig[],
-  context: { projectDir: string; signal?: AbortSignal | undefined },
+  context: StartContext,
 ): Promise<RunningServers> {
   const started: StartedServer[] = [];
   const stop = async () => {

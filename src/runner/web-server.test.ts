@@ -223,4 +223,92 @@ describe("startWebServers", () => {
       /webServer\(\): aborted while waiting for localhost:\d+/,
     );
   });
+  it("reports each server's port and process group to SAMURAI_WEB_SERVER_REPORT", async () => {
+    const started = await freePort();
+    const existing = http.createServer((_req, res) => res.end("ok"));
+    await new Promise<void>((resolve) => existing.listen(0, resolve));
+    const reused = (existing.address() as { port: number }).port;
+    const report = path.join(dir, `report-${started}.jsonl`);
+    try {
+      const running = await startWebServers(
+        [
+          {
+            command: serve(started),
+            url: `http://127.0.0.1:${started}/`,
+            timeout: 15000,
+          },
+          { command: "exit 1", port: reused, reuseExistingServer: true },
+        ],
+        { projectDir: dir, env: { SAMURAI_WEB_SERVER_REPORT: report } },
+      );
+      try {
+        const lines = readFileSync(report, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as Record<string, unknown>);
+        assert.equal(lines.length, 2);
+        assert.deepEqual(lines[1], { port: reused, reused: true });
+        assert.equal(lines[0]!.port, started);
+        assert.equal(lines[0]!.reused, false);
+        const pid = lines[0]!.pid as number;
+        // the reported process leads its own group: the whole server tree is in it
+        assert.ok(alive(pid));
+        process.kill(-pid, 0);
+      } finally {
+        await running.stop();
+      }
+    } finally {
+      await new Promise((resolve) => existing.close(resolve));
+    }
+  });
+
+  it("reports a reused server by its URL's port", async () => {
+    const report = path.join(dir, "report-scheme.jsonl");
+    const existing = http.createServer((_req, res) => res.end("ok"));
+    await new Promise<void>((resolve) => existing.listen(0, resolve));
+    const port = (existing.address() as { port: number }).port;
+    try {
+      // reused: only the port is reported; the URL's own port wins over the scheme
+      await (
+        await startWebServers(
+          [
+            {
+              command: "exit 1",
+              url: `http://localhost:${port}`,
+              reuseExistingServer: true,
+            },
+          ],
+          { projectDir: dir, env: { SAMURAI_WEB_SERVER_REPORT: report } },
+        )
+      ).stop();
+      assert.deepEqual(JSON.parse(readFileSync(report, "utf8")), {
+        port,
+        reused: true,
+      });
+    } finally {
+      await new Promise((resolve) => existing.close(resolve));
+    }
+  });
+
+  it("starts nothing when SAMURAI_WEB_SERVER_OFF says why", async () => {
+    const port = await freePort();
+    const marker = path.join(dir, `off-${port}`);
+    await assert.rejects(
+      startWebServers(
+        [
+          {
+            command: `node -e "require('fs').writeFileSync('${marker}', '')"`,
+            port,
+            timeout: 15000,
+          },
+        ],
+        {
+          projectDir: dir,
+          env: { SAMURAI_WEB_SERVER_OFF: "app servers are off here" },
+        },
+      ),
+      /^Error: webServer\(\): app servers are off here$/,
+    );
+    assert.equal(existsSync(marker), false);
+  });
 });

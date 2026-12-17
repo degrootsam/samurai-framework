@@ -75,3 +75,35 @@ test("worker 0 keeps the browser's profile folder, the others get their own", ()
     setActiveProject(undefined);
   }
 });
+
+test("firefox sends everything through SAMURAI_FIREFOX_PROXY, localhost included, and forgets it when unset", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "samurai-proxy-prefs-"));
+  const userJs = path.join(dir, "user.js");
+  const before = process.env.SAMURAI_FIREFOX_PROXY;
+  try {
+    process.env.SAMURAI_FIREFOX_PROXY = "http://127.0.0.1:41237";
+    ensureBrowserProfile("firefox", userJs);
+    const on = readFileSync(userJs, "utf8");
+    assert.match(on, /user_pref\("network\.proxy\.type", 1\);/);
+    assert.match(on, /user_pref\("network\.proxy\.http", "127\.0\.0\.1"\);/);
+    assert.match(on, /user_pref\("network\.proxy\.ssl_port", 41237\);/);
+    assert.match(on, /user_pref\("network\.proxy\.no_proxies_on", ""\);/);
+    assert.match(
+      on,
+      /user_pref\("network\.proxy\.allow_hijacking_localhost", true\);/,
+    );
+
+    delete process.env.SAMURAI_FIREFOX_PROXY;
+    ensureBrowserProfile("firefox", userJs);
+    const off = readFileSync(userJs, "utf8");
+    assert.match(off, /user_pref\("network\.proxy\.type", 5\);/);
+    assert.match(
+      off,
+      /user_pref\("network\.proxy\.allow_hijacking_localhost", false\);/,
+    );
+  } finally {
+    if (before === undefined) delete process.env.SAMURAI_FIREFOX_PROXY;
+    else process.env.SAMURAI_FIREFOX_PROXY = before;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
