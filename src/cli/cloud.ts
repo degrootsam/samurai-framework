@@ -145,7 +145,7 @@ async function runJob(
 ): Promise<number> {
   const job = await startJob(client, info, {
     environment: run.environment,
-    target: run.target,
+    ...(run.target && { target: run.target }),
     ...(snapshot && { snapshot }),
     ...(run.group !== undefined && { group: run.group }),
     ...(run.browsers && { browsers: run.browsers }),

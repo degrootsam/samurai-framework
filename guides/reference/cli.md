@@ -340,17 +340,17 @@ npx samurai cloud run --env staging                     # run the latest publish
 npx samurai cloud run --env staging --publish --wait    # publish, run and wait for the result
 ```
 
-| Option                        | Meaning                                                          |
-| ----------------------------- | ---------------------------------------------------------------- |
-| `-e`, `--env <name>`          | The environment to run on. Required for `run`                    |
-| `--group <name>`              | Only the tests of this group                                     |
-| `-b`, `--browser <name>`      | `chrome` or `firefox`; repeatable                                |
-| `--runs-on <hosted\|company>` | The company's runners (the default), or SAMURAI's hosted runners |
-| `--publish`                   | Publish first, then run that version                             |
-| `--wait`                      | Follow the run until it ends                                     |
-| `--commit <sha>`              | The commit to show, instead of the CI's own                      |
-| `--ref <name>`                | The branch or tag to show, instead of the CI's own               |
-| `--ci-url <url>`              | The CI job to link to, instead of the CI's own                   |
+| Option                        | Meaning                                                                                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-e`, `--env <name>`          | The environment to run on. Required for `run`                                                                                                            |
+| `--group <name>`              | Only the tests of this group                                                                                                                             |
+| `-b`, `--browser <name>`      | `chrome` or `firefox`; repeatable                                                                                                                        |
+| `--runs-on <hosted\|company>` | Where the run goes. Without it, SAMURAI picks: your company’s runners when one is online, otherwise SAMURAI’s hosted runners when they can take the run. |
+| `--publish`                   | Publish first, then run that version                                                                                                                     |
+| `--wait`                      | Follow the run until it ends                                                                                                                             |
+| `--commit <sha>`              | The commit to show, instead of the CI's own                                                                                                              |
+| `--ref <name>`                | The branch or tag to show, instead of the CI's own                                                                                                       |
+| `--ci-url <url>`              | The CI job to link to, instead of the CI's own                                                                                                           |
 
 `SAMURAI_TOKEN` is the project API token (required). `SAMURAI_SERVER` is the cloud's address (default `https://app.samuraitesting.com`).
 

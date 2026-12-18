@@ -156,6 +156,10 @@ describe("the errors of samurai cloud", () => {
       "Harbor Shop uses @revektory/samurai-framework 0.22.1; cloud runs need 0.24.0 or later. Update it: npm install @revektory/samurai-framework@latest",
     );
     assert.equal(
+      line(409, { code: "hosted_chrome_only" }),
+      "SAMURAI’s hosted runners run Chrome only. Use --runs-on company for Firefox.",
+    );
+    assert.equal(
       line(409, { code: "hosted_protected" }),
       "SAMURAI’s hosted runners don’t run protected environments like production. Use --runs-on company.",
     );

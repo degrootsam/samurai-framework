@@ -53,6 +53,18 @@ export interface JobView {
     | "lost"
     | "missed";
   hosted: boolean;
+  /** Why the cloud put a job without a target where it did, when that is worth saying; only in the answer to its start */
+  picked?: {
+    reason:
+      | "no_runner_online"
+      | "protected"
+      | "chrome_only"
+      | "hours_used"
+      | "hosted_closed"
+      | "no_hosted_plan";
+    environment?: string;
+    until?: string;
+  } | null;
   runId: string;
   runner: { id: string; name: string | null } | null;
   /** The place in the line for a company runner (1 is next) */
@@ -95,7 +107,8 @@ export interface JobRequest {
   snapshot?: string;
   group?: string;
   browsers?: string[];
-  target: "any-company-runner" | "hosted";
+  /** Left out, the cloud picks: the company's runners when one is online, else hosted where it may run (an older cloud: the company's runners) */
+  target?: "any-company-runner" | "hosted";
   ci?: CiContext;
 }
 

@@ -79,11 +79,37 @@ export function tooLargeLine(
   return `Too large to publish: ${Math.round(archiveBytes / MB)} MB, the limit is ${MAX_ARCHIVE_BYTES / MB} MB. The largest folder is ${largest.name} (${Math.round(largest.bytes / MB)} MB). Leave large files out in .samuraiignore.`;
 }
 
-/** "Queued on the company’s runners · 1st in line · <link>" */
+/** Why the cloud picked where it did (board RunsOnAuto), or nothing: "no company runner online", "hosted runners don’t run production" */
+function pickedReason(picked: JobView["picked"]): string | undefined {
+  switch (picked?.reason) {
+    case "no_runner_online":
+      return "no company runner online";
+    case "protected":
+      return picked.environment
+        ? `hosted runners don’t run ${picked.environment}`
+        : undefined;
+    case "chrome_only":
+      return "hosted runners run Chrome only";
+    case "hours_used":
+      return picked.until
+        ? `the hosted hours are used until ${dayMonth(picked.until)}`
+        : "the hosted hours are used";
+    case "hosted_closed":
+      return "hosted runners aren’t taking new runs";
+    case "no_hosted_plan":
+      return "the plan has no hosted runners";
+    default:
+      return undefined;
+  }
+}
+
+/** "Queued on the company’s runners · 1st in line · <link>", with the reason after the place when the cloud picked it */
 export function queuedLine(job: JobView, link: string): string {
   const position = job.hosted ? job.hostedWait?.position : job.position;
+  const reason = pickedReason(job.picked);
   return [
     `Queued on ${job.hosted ? "hosted runners" : "the company’s runners"}`,
+    ...(reason ? [reason] : []),
     ...(position ? [`${ordinal(position)} in line`] : []),
     link,
   ].join(" · ");
