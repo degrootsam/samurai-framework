@@ -163,21 +163,19 @@ describe("the errors of samurai cloud", () => {
       line(503, { code: "storage_unavailable" }, { ...run, action: "publish" }),
       "SAMURAI can’t store runs right now, so nothing was started. Try again in a few minutes.",
     );
-    assert.equal(
-      line(503, { code: "bucket_unreachable", company: "Harbor Digital B.V." }),
-      "Harbor Digital B.V.’s own storage bucket can’t be reached, so nothing was started. An Owner can check it under Company › Storage.",
-    );
-    // A bucket refusal that does not name the company: the cloud's own sentence
-    assert.equal(
-      line(503, { code: "bucket_unreachable" }),
-      "The cloud's own sentence.",
-    );
   });
 
   it("words a run without --env with the project's environments", () => {
     assert.equal(
       needsEnvLine({ ...info, environments: ["production", "staging", "dev"] }),
       "samurai cloud run needs --env. Harbor Shop’s environments: production, staging, dev.",
+    );
+  });
+
+  it("words a run without --env on a project that has nothing published", () => {
+    assert.equal(
+      needsEnvLine({ ...info, environments: [] }),
+      "samurai cloud run needs --env, and --publish too: Harbor Shop has nothing published yet, so it has no environments. For example: samurai cloud run --publish --env staging",
     );
   });
 });

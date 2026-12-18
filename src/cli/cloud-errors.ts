@@ -32,12 +32,13 @@ export function scopeLine(action: "run" | "publish", project: string): string {
     : `This token can’t publish: it may only run. Make one with Publish in ${project} › Settings › API tokens.`;
 }
 
-/** `samurai cloud run` without --env, with the environments of the project's newest version */
+/** `samurai cloud run` without --env, with the environments of the project's newest version, or how to publish one when there is none */
 export function needsEnvLine(info: TokenInfo): string {
   const names = info.environments ?? [];
   return names.length > 0
     ? `samurai cloud run needs --env. ${info.project.name}’s environments: ${names.join(", ")}.`
-    : "samurai cloud run needs --env.";
+    : // Nothing published, so no environments to name (board `CiTriggersGaps`, approved by the owner on 18 Dec)
+      `samurai cloud run needs --env, and --publish too: ${info.project.name} has nothing published yet, so it has no environments. For example: samurai cloud run --publish --env staging`;
 }
 
 const text = (value: unknown): string | undefined =>
@@ -136,11 +137,6 @@ export function errorLine(error: unknown, context: RefusalContext): string {
       );
     case "storage_unavailable":
       return "SAMURAI can’t store runs right now, so nothing was started. Try again in a few minutes.";
-    case "bucket_unreachable":
-      return named(
-        text(body.company) &&
-          `${text(body.company)}’s own storage bucket can’t be reached, so nothing was started. An Owner can check it under Company › Storage.`,
-      );
     case "no_snapshot":
       return named(
         project &&
