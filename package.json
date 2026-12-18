@@ -1,6 +1,6 @@
 {
   "name": "@revektory/samurai-framework",
-  "version": "0.25.5",
+  "version": "0.25.6",
   "description": "Browser test framework over WebDriver BiDi: auto-waiting locators, environments and secrets, a recorder, and a command line.",
   "main": "dist/api.js",
   "exports": {
@@ -67,6 +67,10 @@
     "./mcp": {
       "types": "./dist/mcp/index.d.ts",
       "default": "./dist/mcp/index.js"
+    },
+    "./cloud": {
+      "types": "./dist/cloud/index.d.ts",
+      "default": "./dist/cloud/index.js"
     },
     "./package.json": "./package.json"
   },

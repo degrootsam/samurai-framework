@@ -1,3 +1,14 @@
+## 0.25.6 (2026-12-18)
+
+### 🚀 Features
+
+- **framework:** the CLI words of board CiTriggersGaps and snippets that install first
+- **framework:** samurai cloud publish and samurai cloud run
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.5 (2026-12-16)
 
 ### 🚀 Features
