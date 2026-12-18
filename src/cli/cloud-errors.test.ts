@@ -180,4 +180,11 @@ describe("the errors of samurai cloud", () => {
       "samurai cloud run needs --env. Harbor Shop’s environments: production, staging, dev.",
     );
   });
+
+  it("words a run without --env on a project that has nothing published", () => {
+    assert.equal(
+      needsEnvLine({ ...info, environments: [] }),
+      "samurai cloud run needs --env, and --publish too: Harbor Shop has nothing published yet, so it has no environments. For example: samurai cloud run --publish --env staging",
+    );
+  });
 });
