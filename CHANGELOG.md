@@ -1,3 +1,21 @@
+## 0.25.7 (2026-12-18)
+
+### 🚀 Features
+
+- **runner:** end every process a job started, never reuse a foreign server
+- **runner:** send what a hosted limit measured with the finish
+- **runner:** tell an app server that failed to start from other refusals
+- **framework:** report a run's web servers, route loopback through the browser proxy
+
+### 🩹 Fixes
+
+- **framework:** samurai cloud no longer maps bucket_unreachable
+- **framework:** samurai cloud run without --env says to publish when nothing is published
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.6 (2026-12-18)
 
 ### 🚀 Features
