@@ -4,7 +4,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { startWebServers } from "./web-server.js";
+import { serverEnv, startWebServers } from "./web-server.js";
 import { answers } from "./wait-for-url.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "samurai-webserver-"));
@@ -354,5 +354,15 @@ describe("startWebServers", () => {
       /^Error: webServer\(\): app servers are off here$/,
     );
     assert.equal(existsSync(marker), false);
+  });
+
+  it("gives a server the run's environment and its own, without ELECTRON_RUN_AS_NODE", () => {
+    assert.deepEqual(
+      serverEnv(
+        { PATH: "/usr/bin", ELECTRON_RUN_AS_NODE: "1", A: "1" },
+        { A: "2" },
+      ),
+      { PATH: "/usr/bin", A: "2" },
+    );
   });
 });
