@@ -46,6 +46,7 @@ The runner opens no port, so nothing needs to come in. Allow these outbound conn
 | `registry.yarnpkg.com`   | Yarn projects whose lockfile points there                                           |
 | `storage.googleapis.com` | `browsers install`: Chrome for Testing and its chromedriver                         |
 | `archive.mozilla.org`    | `browsers install`: Firefox                                                         |
+| Your git host            | Projects that run from git: the repository's host (`github.com`, `gitlab.com`, …)   |
 
 The tests also reach the sites they test, on those sites' own ports.
 
