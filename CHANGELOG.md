@@ -1,3 +1,18 @@
+## 0.25.9 (2026-12-18)
+
+### 🚀 Features
+
+- **framework:** start the webServer when recording
+
+### 🩹 Fixes
+
+- **runner:** navigations to the machine itself are never unverified
+- **framework:** a web server doesn't inherit ELECTRON_RUN_AS_NODE
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.8 (2026-12-18)
 
 ### 🩹 Fixes
