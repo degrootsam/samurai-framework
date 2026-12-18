@@ -137,11 +137,6 @@ export function errorLine(error: unknown, context: RefusalContext): string {
       );
     case "storage_unavailable":
       return "SAMURAI can’t store runs right now, so nothing was started. Try again in a few minutes.";
-    case "bucket_unreachable":
-      return named(
-        text(body.company) &&
-          `${text(body.company)}’s own storage bucket can’t be reached, so nothing was started. An Owner can check it under Company › Storage.`,
-      );
     case "no_snapshot":
       return named(
         project &&
