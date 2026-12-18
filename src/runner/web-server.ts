@@ -79,6 +79,19 @@ function reportServer(
   }
 }
 
+/**
+ * The server's environment: the run's, then its own `env`. Without `ELECTRON_RUN_AS_NODE`, which a run inside an
+ * Electron app (the SAMURAI desktop app's engine) has for itself: an Electron program the command starts would otherwise
+ * run as plain Node
+ */
+export function serverEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  own: Record<string, string> | undefined,
+): NodeJS.ProcessEnv {
+  const { ELECTRON_RUN_AS_NODE: _electron, ...rest } = env;
+  return { ...rest, ...own } as NodeJS.ProcessEnv;
+}
+
 /** The base URL a server stands for: its URL's origin, or `http://localhost:<port>` */
 function baseURLOf(server: WebServerConfig): string {
   return server.url !== undefined
@@ -220,7 +233,7 @@ async function startOne(
   const child = spawn(server.command, {
     shell: true,
     cwd: path.resolve(context.projectDir, server.cwd ?? "."),
-    env: { ...process.env, ...server.env },
+    env: serverEnv(process.env, server.env),
     stdio: ["ignore", "pipe", "pipe"],
     detached: !windows,
   });
