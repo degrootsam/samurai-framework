@@ -4,6 +4,7 @@ import {
   type TokenInfo,
 } from "../cloud/index.js";
 import { dayMonth } from "./cloud-lines.js";
+import { HOSTED_CHROME_ONLY } from "./cloud-args.js";
 
 // The errors of `samurai cloud`, as the board CiTriggers words them: one line on stderr, then exit 2 (nothing ran)
 
@@ -130,6 +131,8 @@ export function errorLine(error: unknown, context: RefusalContext): string {
           ? `${project} uses @revektory/samurai-framework ${text(body.frameworkVersion)}; cloud runs need ${text(body.minimum)} or later. Update it: npm install @revektory/samurai-framework@latest`
           : undefined,
       );
+    case "hosted_chrome_only":
+      return HOSTED_CHROME_ONLY;
     case "hosted_protected":
       return named(
         env &&

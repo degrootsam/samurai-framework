@@ -186,7 +186,7 @@ export const FLAGS = {
   "runs-on": {
     usage: "--runs-on <hosted|company>",
     kind: "value",
-    help: "the company’s runners (the default) or SAMURAI’s hosted runners",
+    help: "Where the run goes. Without it, SAMURAI picks: your company’s runners when one is online, otherwise SAMURAI’s hosted runners when they can take the run.",
   },
   publish: {
     usage: "--publish",

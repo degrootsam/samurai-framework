@@ -8,10 +8,15 @@ export interface RunAsked {
   environment?: string;
   group?: string;
   browsers?: string[];
-  target: JobRequest["target"];
+  /** Unset without --runs-on: the cloud picks (the company's runners when one is online, else hosted when it can run there) */
+  target?: JobRequest["target"];
   publish: boolean;
   wait: boolean;
 }
+
+/** Hosted runners run Chrome only (board RunsOnAuto): `--runs-on hosted --browser firefox` is a mistake, exit 2 */
+export const HOSTED_CHROME_ONLY =
+  "SAMURAI’s hosted runners run Chrome only. Use --runs-on company for Firefox.";
 
 /** "--runs-on takes hosted or company, not “cloud”." */
 const takes = (flag: string, allowed: [string, string], value: string) =>
@@ -25,14 +30,18 @@ export function readRun(values: CommandValues): RunAsked {
   for (const b of browsers)
     if (b !== "chrome" && b !== "firefox")
       throw takes("browser", ["chrome", "firefox"], b);
-  const runsOn = values["runs-on"] ?? "company";
-  if (runsOn !== "company" && runsOn !== "hosted")
+  const runsOn = values["runs-on"];
+  if (runsOn !== undefined && runsOn !== "company" && runsOn !== "hosted")
     throw takes("runs-on", ["hosted", "company"], runsOn);
+  if (runsOn === "hosted" && browsers.includes("firefox"))
+    throw new Error(HOSTED_CHROME_ONLY);
   return {
     ...(values.env !== undefined && { environment: values.env }),
     ...(groups[0] !== undefined && { group: groups[0] }),
     ...(browsers.length > 0 && { browsers: [...new Set(browsers)] }),
-    target: runsOn === "hosted" ? "hosted" : "any-company-runner",
+    ...(runsOn !== undefined && {
+      target: runsOn === "hosted" ? "hosted" : "any-company-runner",
+    }),
     publish: values.publish === true,
     wait: values.wait === true,
   };

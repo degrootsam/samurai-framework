@@ -77,6 +77,8 @@ npx samurai run --env staging
 
 Your CI can publish the tests from your repository to SAMURAI and start a run there, on the company's runners or SAMURAI's. It needs a project API token: an Owner or Admin makes one in the project's Settings › API tokens. The token works only for its project, and only for what was ticked: Publish, Run, or both.
 
+`--runs-on` says where the run goes. Without it, SAMURAI picks: your company’s runners when one is online, otherwise SAMURAI’s hosted runners when they can take the run. Hosted runners run Chrome only, and never on a protected environment.
+
 ### With GitLab CI
 
 Add the token in GitLab under Settings › CI/CD › Variables as `SAMURAI_TOKEN`, masked and protected. Then add this job to `.gitlab-ci.yml`:
@@ -151,15 +153,15 @@ A publish holds the files of the test project's folder, except:
 
 ### The options
 
-| Option                          | Meaning                                                          |
-| ------------------------------- | ---------------------------------------------------------------- |
-| `--env <name>`                  | The environment to run on. Required for `cloud run`              |
-| `--group <name>`                | Only the tests of this group                                     |
-| `--browser chrome\|firefox`     | The browsers to run in; repeatable                               |
-| `--runs-on hosted\|company`     | The company's runners (the default), or SAMURAI's hosted runners |
-| `--publish`                     | Publish first, then run that version                             |
-| `--wait`                        | Follow the run until it ends                                     |
-| `--commit`, `--ref`, `--ci-url` | The commit, branch and CI job to show, instead of the CI's own   |
+| Option                          | Meaning                                                                                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--env <name>`                  | The environment to run on. Required for `cloud run`                                                                                                      |
+| `--group <name>`                | Only the tests of this group                                                                                                                             |
+| `--browser chrome\|firefox`     | The browsers to run in; repeatable                                                                                                                       |
+| `--runs-on hosted\|company`     | Where the run goes. Without it, SAMURAI picks: your company’s runners when one is online, otherwise SAMURAI’s hosted runners when they can take the run. |
+| `--publish`                     | Publish first, then run that version                                                                                                                     |
+| `--wait`                        | Follow the run until it ends                                                                                                                             |
+| `--commit`, `--ref`, `--ci-url` | The commit, branch and CI job to show, instead of the CI's own                                                                                           |
 
 ### What it prints
 

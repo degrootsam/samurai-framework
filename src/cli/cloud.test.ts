@@ -67,9 +67,9 @@ describe("samurai cloud run", () => {
     );
     assert.equal(result.code, 0);
     assert.equal(calls[0]!.url, "https://app.samuraitesting.com/api/ci/token");
+    // no --runs-on: no target, so the cloud picks the company's runners or hosted
     assert.deepEqual(calls[1]!.body, {
       environment: "staging",
-      target: "any-company-runner",
       group: "Checkout",
       ci: { commit: "9f3e2a1c", ref: "main" },
     });
@@ -82,17 +82,7 @@ describe("samurai cloud run", () => {
         : json(409, { error: "x", code: "hosted_not_available" }),
     );
     const result = await cloud(
-      [
-        "run",
-        "-e",
-        "staging",
-        "--runs-on",
-        "hosted",
-        "-b",
-        "chrome",
-        "-b",
-        "firefox",
-      ],
+      ["run", "-e", "staging", "--runs-on", "hosted", "-b", "chrome"],
       {
         SAMURAI_TOKEN: "smpt_x",
         SAMURAI_SERVER: "https://samurai.example.com/",
@@ -105,13 +95,27 @@ describe("samurai cloud run", () => {
     assert.deepEqual(calls[1]!.body, {
       environment: "staging",
       target: "hosted",
-      browsers: ["chrome", "firefox"],
+      browsers: ["chrome"],
     });
     assert.equal(
       result.err,
       "SAMURAI’s hosted runners aren’t taking new runs right now. Use --runs-on company, or try again later.\n",
     );
     assert.equal(result.code, 2);
+  });
+
+  it("refuses Firefox on hosted runners before anything is sent", async () => {
+    const calls = fakeCloud(() => json(200, TOKEN_INFO));
+    const result = await cloud(
+      ["run", "-e", "staging", "--runs-on", "hosted", "-b", "firefox"],
+      { SAMURAI_TOKEN: "smpt_x" },
+    );
+    assert.equal(
+      result.err,
+      "SAMURAI’s hosted runners run Chrome only. Use --runs-on company for Firefox.\n",
+    );
+    assert.equal(result.code, 2);
+    assert.equal(calls.length, 0);
   });
 
   it("refuses a token that may not do it before anything is sent", async () => {

@@ -92,6 +92,52 @@ describe("the words of samurai cloud run", () => {
     );
   });
 
+  it("says why, between the place and the place in line, only when the cloud picked (board RunsOnAuto)", () => {
+    const hosted = job({
+      hosted: true,
+      position: null,
+      picked: { reason: "no_runner_online" },
+      hostedWait: {
+        slots: 2,
+        inUse: 0,
+        position: 1,
+        hoursUsed: false,
+        resetsAt: null,
+      },
+    });
+    assert.equal(
+      queuedLine(hosted, LINK),
+      `Queued on hosted runners · no company runner online · 1st in line · ${LINK}`,
+    );
+    const company = (picked: JobView["picked"]) =>
+      queuedLine(job({ picked }), LINK);
+    assert.equal(
+      company({ reason: "protected", environment: "production" }),
+      `Queued on the company’s runners · hosted runners don’t run production · 1st in line · ${LINK}`,
+    );
+    assert.equal(
+      company({ reason: "chrome_only" }),
+      `Queued on the company’s runners · hosted runners run Chrome only · 1st in line · ${LINK}`,
+    );
+    assert.equal(
+      company({ reason: "hours_used", until: at(0, 1, 12, 0) }),
+      `Queued on the company’s runners · the hosted hours are used until 1 Jan · 1st in line · ${LINK}`,
+    );
+    assert.equal(
+      company({ reason: "hosted_closed" }),
+      `Queued on the company’s runners · hosted runners aren’t taking new runs · 1st in line · ${LINK}`,
+    );
+    assert.equal(
+      company({ reason: "no_hosted_plan" }),
+      `Queued on the company’s runners · the plan has no hosted runners · 1st in line · ${LINK}`,
+    );
+    // a runner online, or --runs-on given: nothing added
+    assert.equal(
+      company(null),
+      `Queued on the company’s runners · 1st in line · ${LINK}`,
+    );
+  });
+
   it("names a full hosted pool and an offline runner, and nothing else", () => {
     const hosted = job({
       hosted: true,

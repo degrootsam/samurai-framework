@@ -44,6 +44,38 @@ describe("the command line of samurai cloud", () => {
     });
   });
 
+  it("refuses Firefox on hosted runners, which run Chrome only (board RunsOnAuto)", () => {
+    assert.throws(
+      () =>
+        readRun({
+          env: "staging",
+          "runs-on": "hosted",
+          browser: ["chrome", "firefox"],
+        }),
+      {
+        message:
+          "SAMURAI’s hosted runners run Chrome only. Use --runs-on company for Firefox.",
+      },
+    );
+    // without --runs-on the cloud sends a Firefox run to the company's runners
+    assert.deepEqual(
+      readRun({ env: "staging", browser: ["firefox"] }).browsers,
+      ["firefox"],
+    );
+  });
+
+  it("sends no target without --runs-on, and the one named with it", () => {
+    assert.equal(readRun({ env: "staging" }).target, undefined);
+    assert.equal(
+      readRun({ env: "staging", "runs-on": "company" }).target,
+      "any-company-runner",
+    );
+    assert.equal(
+      readRun({ env: "staging", "runs-on": "hosted" }).target,
+      "hosted",
+    );
+  });
+
   it("reads a run without --env, which the command answers once it knows the environments", () => {
     assert.deepEqual(readRun({ "runs-on": "hosted", wait: true }), {
       target: "hosted",
