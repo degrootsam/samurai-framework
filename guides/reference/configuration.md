@@ -195,7 +195,7 @@ webServer: {
 A runner installs the project's dependencies, then starts `webServer`, then runs the tests.
 
 - On SAMURAI's hosted runners install scripts don't run: `preinstall`, `install` and `postinstall`, in your project and in every dependency. A package that builds or downloads its native part at install time (sharp, prisma's client, esbuild) can then fail. Put that step in `command`, or run on your own runner.
-- On hosted runners the browser reaches `localhost` only on the ports of the servers the run started, and only while those servers listen there.
+- On hosted runners the browser reaches `localhost` only on the ports of the servers the run started, and only while those servers listen there. A local address (`localhost`, `127.0.0.1`) needs no verification.
 - Hosted runners start your app only on a paid plan, or when the organisation has a verified address.
 - A hosted run that keeps its CPUs busy for 10 minutes without a break is stopped, as is one that sends more than 2 GB out.
 
