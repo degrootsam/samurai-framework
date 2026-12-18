@@ -12,6 +12,25 @@ import { NavigationError } from "./navigation-error.js";
 const stops: Array<() => void> = [];
 afterEach(() => stops.splice(0).forEach((stop) => stop()));
 
+/** Long enough for a busy CI machine: the tests below never wait it out */
+const WAIT = 10_000;
+
+/**
+ * Sends an event until the watcher has taken it: the watcher listens only once its `session.subscribe` is answered, which on a loaded
+ * machine can come later than any fixed pause, and an event sent before that is lost
+ */
+async function emitUntilSettled(waiting: Promise<unknown>, emit: () => void) {
+  let settled = false;
+  void waiting.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
+  while (!settled) {
+    emit();
+    await tick(10);
+  }
+}
+
 function setup(readyState: string) {
   const ws = new FakeWebSocket();
   const connector = makeConnector(ws);
@@ -42,48 +61,51 @@ describe("DocumentWatcher.progressOf", () => {
 describe("DocumentWatcher.waitForState", () => {
   it("resolves at once when the document is already there", async () => {
     const { watcher } = setup("complete");
-    await watcher.waitForState("load", 1000, undefined);
-    await watcher.waitForState("domcontentloaded", 1000, undefined);
+    await watcher.waitForState("load", WAIT, undefined);
+    await watcher.waitForState("domcontentloaded", WAIT, undefined);
   });
 
   it("an interactive document counts for domcontentloaded, not for load", async () => {
     const { ws, watcher } = setup("interactive");
-    await watcher.waitForState("domcontentloaded", 1000, undefined);
-    const waiting = watcher.waitForState("load", 1000, undefined);
-    await tick(20);
-    ws.emitEvent("browsingContext.load", {
-      context: "top",
-      navigation: "nav-1",
-      timestamp: 0,
-      url: "https://example.test/",
-    });
+    await watcher.waitForState("domcontentloaded", WAIT, undefined);
+    const waiting = watcher.waitForState("load", WAIT, undefined);
+    await emitUntilSettled(waiting, () =>
+      ws.emitEvent("browsingContext.load", {
+        context: "top",
+        navigation: "nav-1",
+        timestamp: 0,
+        url: "https://example.test/",
+      }),
+    );
     await waiting;
   });
 
   it("a navigation we saw fall short of the state beats the document that is showing", async () => {
     const { ws, watcher } = setup("complete");
     watcher.progressOf("nav-1"); // started, nothing reached yet
-    const waiting = watcher.waitForState("load", 1000, "nav-1");
-    await tick(20);
-    ws.emitEvent("browsingContext.load", {
-      context: "top",
-      navigation: "nav-1",
-      timestamp: 0,
-      url: "https://example.test/",
-    });
+    const waiting = watcher.waitForState("load", WAIT, "nav-1");
+    await emitUntilSettled(waiting, () =>
+      ws.emitEvent("browsingContext.load", {
+        context: "top",
+        navigation: "nav-1",
+        timestamp: 0,
+        url: "https://example.test/",
+      }),
+    );
     await waiting;
   });
 
   it("rejects with a NavigationError when the awaited navigation fails", async () => {
     const { ws, watcher } = setup("loading");
-    const waiting = watcher.waitForState("load", 1000, "nav-1");
-    await tick(20);
-    ws.emitEvent("browsingContext.navigationFailed", {
-      context: "top",
-      navigation: "nav-1",
-      timestamp: 0,
-      url: "https://example.test/gone",
-    });
+    const waiting = watcher.waitForState("load", WAIT, "nav-1");
+    await emitUntilSettled(waiting, () =>
+      ws.emitEvent("browsingContext.navigationFailed", {
+        context: "top",
+        navigation: "nav-1",
+        timestamp: 0,
+        url: "https://example.test/gone",
+      }),
+    );
     await assert.rejects(waiting, (err: unknown) => {
       assert.ok(err instanceof NavigationError);
       assert.match(
@@ -96,26 +118,27 @@ describe("DocumentWatcher.waitForState", () => {
 
   it("ignores the failure of another navigation or another page", async () => {
     const { ws, watcher } = setup("loading");
-    const waiting = watcher.waitForState("load", 1000, "nav-2");
-    await tick(20);
-    ws.emitEvent("browsingContext.navigationFailed", {
-      context: "top",
-      navigation: "nav-1",
-      timestamp: 0,
-      url: "https://example.test/old",
-    });
-    ws.emitEvent("browsingContext.navigationFailed", {
-      context: "other",
-      navigation: "nav-2",
-      timestamp: 0,
-      url: "https://example.test/else",
-    });
-    await tick(20);
-    ws.emitEvent("browsingContext.load", {
-      context: "top",
-      navigation: "nav-2",
-      timestamp: 0,
-      url: "https://example.test/",
+    const waiting = watcher.waitForState("load", WAIT, "nav-2");
+    // each round sends the two failures that are not its own before its load: a watcher that took one would reject
+    await emitUntilSettled(waiting, () => {
+      ws.emitEvent("browsingContext.navigationFailed", {
+        context: "top",
+        navigation: "nav-1",
+        timestamp: 0,
+        url: "https://example.test/old",
+      });
+      ws.emitEvent("browsingContext.navigationFailed", {
+        context: "other",
+        navigation: "nav-2",
+        timestamp: 0,
+        url: "https://example.test/else",
+      });
+      ws.emitEvent("browsingContext.load", {
+        context: "top",
+        navigation: "nav-2",
+        timestamp: 0,
+        url: "https://example.test/",
+      });
     });
     await waiting;
   });
