@@ -1,3 +1,13 @@
+## 0.25.8 (2026-12-18)
+
+### 🩹 Fixes
+
+- **framework:** leave caches and .gitignored files out of a publish, take long paths
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.7 (2026-12-18)
 
 ### 🚀 Features
