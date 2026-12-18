@@ -185,6 +185,7 @@ webServer: {
 
 - Servers start before the first test and stop at the end, also when the run fails or you press Ctrl-C.
 - A server that doesn't get ready fails the run, with the last lines of its output.
+- `command` gets the environment that started the run, plus `env`. A `PORT` in that environment (for example in the terminal that started the SAMURAI app) reaches your server too. If your server reads `PORT`, set it in `env` to the port of `url`: `env: { PORT: "3000" }`.
 - Without a `baseURL`, the first server's address becomes the base URL.
 - Only runs start servers; `list`, the recorder and flows don't.
 - There are no separate pre-start scripts. Put setup steps in `command` (`npx prisma generate && npm run dev`, `npm run db:migrate && npm run start`), or in your app's own `predev` script.
