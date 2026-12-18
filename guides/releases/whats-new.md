@@ -18,6 +18,7 @@ What each release added. Changes you have to act on are also in [Upgrade notes](
 - **Save a session:** `context.storageState()` returns cookies and local storage for `use.storageState`.
 - **Embedding:** list, rename and remove fixtures, and see what uses them. See [Fixtures from code](/framework/reference/embedding/#fixtures-from-code).
 - **Fix:** tests inside `describe` blocks show and edit correctly in the app.
+- **Fix:** a publish leaves out your `.gitignore`d files and package managers' caches, such as an npm cache in `.cache/npm`, and takes paths of any length. See [What a publish holds](/framework/run-tests/ci/#what-a-publish-holds).
 
 ## 0.24
 

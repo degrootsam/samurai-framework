@@ -139,6 +139,16 @@ npx samurai cloud run --env staging --publish --wait
 - `npx samurai cloud publish` publishes the tests from your repository.
 - `npx samurai cloud run --env staging` (without `--publish`) runs the latest published version on staging.
 
+### What a publish holds
+
+A publish holds the files of the test project's folder, except:
+
+- what your `.gitignore` files leave out, in the folder, its subfolders and the folders above it up to the repository root;
+- `.git`, `node_modules` and `.env` files;
+- `result/`, `logs/`, `samurai/` and `browsers/` at the top of the folder;
+- package managers' caches: `.cache`, `.npm`, `.pnpm-store`, `.yarn/cache` and `.yarn/unplugged`. So a CI cache inside the project, such as `npm ci --cache .cache/npm`, is fine;
+- what you list in a `.samuraiignore` file at the top of the folder: one file or folder per line, relative to the folder, `#` for a comment.
+
 ### The options
 
 | Option                          | Meaning                                                          |
