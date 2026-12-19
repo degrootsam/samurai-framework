@@ -1,3 +1,13 @@
+## 0.25.10 (2026-12-19)
+
+### 🚀 Features
+
+- **framework:** let the cloud pick where samurai cloud run goes
+
+### ❤️ Thank You
+
+- Sam
+
 ## 0.25.9 (2026-12-18)
 
 ### 🚀 Features
